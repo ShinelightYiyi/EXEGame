@@ -93,11 +93,19 @@ namespace Neon.Pulse
         public void Close()
         {
             Room.Close();
-            ResetFairness();
-            error = "";
             phase = DuelPhase.Offline;
+            MatchNumber = 1;
+            link = 0;
+            ResetMatch();
+        }
+
+        void ResetMatch()
+        {
+            ResetFairness();
+            ClearVotes();
+            error = "";
             Fight = null;
-            link = clockTicks = WinsA = WinsB = DrawStreak = seed = 0;
+            clockTicks = WinsA = WinsB = DrawStreak = seed = 0;
             fraction = retry = 0;
             Round = 1;
             Winner = -1;
@@ -240,7 +248,8 @@ namespace Neon.Pulse
             catch (InvalidDataException) { Abort("联机消息或战斗状态不一致，请重新开房"); return; }
             catch (EndOfStreamException) { Abort("联机消息不完整，请重新开房"); return; }
             if (!Room.Connected) return;
-            if (phase != DuelPhase.Finished && timer.ElapsedMilliseconds - lastPeerAt > SilentMs)
+            if ((phase != DuelPhase.Finished || RematchLocked) &&
+                timer.ElapsedMilliseconds - lastPeerAt > SilentMs)
             {
                 Room.DisconnectPeer();
                 NoteLoss();

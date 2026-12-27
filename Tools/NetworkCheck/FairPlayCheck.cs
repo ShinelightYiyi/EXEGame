@@ -143,8 +143,7 @@ internal static partial class SessionCheck
                 // Sample an exact simulation tick even when jitter delivers multiple
                 // ticks during one render frame. Normal guard tests below use Pump.
                 if (f.Tick != sameTick) return;
-                Require(g.Room.SendInput(new byte[] { 1, new Order(Act.Guard).Code,
-                    (byte)(f.Tick & 255), (byte)(f.Tick >> 8) }), "Same-tick guard send");
+                Require(g.Room.SendInput(GuestEdge(g, Act.Guard, f.Tick)), "Same-tick guard send");
                 sentSame = true;
             }
             var timer = Stopwatch.StartNew();
@@ -214,7 +213,7 @@ internal static partial class SessionCheck
                             lag.StallGuest();
                             b = new Order(Act.Guard);
                         }
-                        else Require(g.Room.SendInput(new byte[] { 1, new Order(Act.Guard).Code, 0, 0 }), "Stale test");
+                        else Require(g.Room.SendInput(GuestEdge(g, Act.Guard, 0)), "Stale test");
                         staleSent = true;
                     }
                     if (tick >= 505 && g.DroppedInputs == 1) break;

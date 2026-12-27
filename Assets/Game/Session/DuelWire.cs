@@ -15,23 +15,26 @@ namespace Neon.Pulse
 
         bool Submit(Loadout choice)
         {
-            using (var stream = new MemoryStream(18))
+            using (var stream = new MemoryStream(20))
             using (var w = new BinaryWriter(stream))
             {
                 w.Write(SelectDeck); w.Write((byte)Round);
                 choice.Write(w, book);
+                w.Write((ushort)MatchNumber);
                 return Room.SendControl(stream.ToArray());
             }
         }
 
         bool SendOrder(Order order, int observed) => Room.SendInput(new[] {
-            (byte)Round, order.Code, (byte)(observed & 255), (byte)(observed >> 8)
+            (byte)Round, order.Code, (byte)(observed & 255), (byte)(observed >> 8),
+            (byte)(MatchNumber & 255), (byte)(MatchNumber >> 8)
         });
 
         void SendStatus()
         {
             if (!Room.SendControl(new[] { Status, (byte)Round, (byte)phase, Flags,
-                (byte)(clockTicks & 255), (byte)(clockTicks >> 8), (byte)warmup, (byte)InputDelayTicks }))
+                (byte)(clockTicks & 255), (byte)(clockTicks >> 8), (byte)warmup, (byte)InputDelayTicks,
+                (byte)(MatchNumber & 255), (byte)(MatchNumber >> 8) }))
                 Abort("无法发送房间状态，请重新开房");
         }
 
@@ -61,6 +64,7 @@ namespace Neon.Pulse
                     w.Write(history, 0, 2 * tick);
                     w.Write(Fingerprint());
                 }
+                w.Write((ushort)MatchNumber);
                 if (!Room.SendSnapshot(stream.ToArray())) Abort("无法发送房间快照，请重新开房");
             }
         }
@@ -68,7 +72,7 @@ namespace Neon.Pulse
         bool SendSteps(int start)
         {
             int count = Fight.Tick - start;
-            var data = new byte[9 + 2 * count];
+            var data = new byte[11 + 2 * count];
             data[0] = Batch;
             data[1] = (byte)Round;
             data[2] = (byte)(start & 255);
@@ -80,6 +84,8 @@ namespace Neon.Pulse
                 for (int i = 0; i < 4; i++) data[5 + i] = (byte)(stamp >> (8 * i));
             }
             Buffer.BlockCopy(history, start * 2, data, 9, count * 2);
+            data[data.Length - 2] = (byte)(MatchNumber & 255);
+            data[data.Length - 1] = (byte)(MatchNumber >> 8);
             return Room.SendSnapshot(data);
         }
 
@@ -111,7 +117,24 @@ namespace Neon.Pulse
         void ReadMessage(RoomMessage msg, Action<Fight> stepped)
         {
             byte[] d = msg.Data;
-            Check(d.Length > 0);
+            // Every message carries a match number, including retransmitted ready and
+            // input data. A delayed frame from round 1 of an older match is harmless.
+            Check(d.Length >= 3);
+            int game = Short(d, d.Length - 2);
+            if (game < MatchNumber) return;
+            if (game != MatchNumber)
+            {
+                Check(game == MatchNumber + 1 && LocalSide == 1 && RematchLocked &&
+                    phase == DuelPhase.Finished && msg.Kind == RoomKind.Snapshot &&
+                    d[0] == World && d[1] == (byte)DuelPhase.Preparing);
+                NewMatch();
+                awaitingWorld = true;
+            }
+            if (msg.Kind == RoomKind.Control && (d[0] == Vote || d[0] == Offer || d[0] == Confirm))
+            {
+                ReadVote(d);
+                return;
+            }
             if (msg.Kind == RoomKind.Control && d[0] == Ack)
             {
                 Check(!awaitingWorld);
@@ -122,12 +145,12 @@ namespace Neon.Pulse
             {
                 if (msg.Kind == RoomKind.Input)
                 {
-                    if (d.Length != 4 || !Order.Decode(d[1], out var order)) throw new InvalidDataException();
+                    if (d.Length != 6 || !Order.Decode(d[1], out var order)) throw new InvalidDataException();
                     if (phase != DuelPhase.Fighting || Resuming || d[0] != Round || order.Key == Act.Idle) return;
                     Schedule(1, Short(d, 2), order);
                     return;
                 }
-                Check(msg.Kind == RoomKind.Control && d.Length == 18 && d[0] == SelectDeck);
+                Check(msg.Kind == RoomKind.Control && d.Length == 20 && d[0] == SelectDeck);
                 if ((phase != DuelPhase.Preparing && phase != DuelPhase.Intermission) ||
                     d[1] != Round || guestReady || Resuming) return;
                 using (var r = new BinaryReader(new MemoryStream(d, 2, 16, false)))
@@ -150,7 +173,7 @@ namespace Neon.Pulse
             Check(!awaitingWorld);
             if (d[0] == Status)
             {
-                Check(msg.Kind == RoomKind.Control && d.Length == 8 && d[1] == Round && d[3] <= 3);
+                Check(msg.Kind == RoomKind.Control && d.Length == 10 && d[1] == Round && d[3] <= 3);
                 var next = (DuelPhase)d[2];
                 Check(next == phase || (phase == DuelPhase.Countdown && next == DuelPhase.Fighting));
                 phase = next;
@@ -164,10 +187,10 @@ namespace Neon.Pulse
                 guestReady |= (d[3] & 2) != 0;
                 return;
             }
-            Check(msg.Kind == RoomKind.Snapshot && d[0] == Batch && d.Length >= 11);
+            Check(msg.Kind == RoomKind.Snapshot && d[0] == Batch && d.Length >= 13);
             Check(phase == DuelPhase.Fighting && d[1] == Round && Short(d, 2) == Fight.Tick);
             int count = d[4];
-            Check(count > 0 && count <= MaxBatch && d.Length == 9 + count * 2 && Fight.Tick + count <= MaxTicks);
+            Check(count > 0 && count <= MaxBatch && d.Length == 11 + count * 2 && Fight.Tick + count <= MaxTicks);
             for (int i = 0; i < count; i++) Replay(d[9 + 2 * i], d[10 + 2 * i], stepped);
             int stamp = Short(d, 5) | (Short(d, 7) << 16);
             Check(stamp == Fingerprint());
@@ -178,13 +201,16 @@ namespace Neon.Pulse
         {
             if (Fight.Ended || !Order.Decode(first, out var a) || !Order.Decode(second, out var b))
                 throw new InvalidDataException();
+            int offset = Fight.Tick * 2;
+            history[offset] = first;
+            history[offset + 1] = second;
             Fight.Step(a, b);
             callback?.Invoke(Fight);
         }
 
         void ReadWorld(byte[] d)
         {
-            using (var stream = new MemoryStream(d, false))
+            using (var stream = new MemoryStream(d, 0, d.Length - 2, false))
             using (var r = new BinaryReader(stream))
             {
                 r.ReadByte();

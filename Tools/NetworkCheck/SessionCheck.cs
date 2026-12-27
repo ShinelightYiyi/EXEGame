@@ -96,6 +96,13 @@ internal static partial class SessionCheck
         catch (NotSupportedException) { }
     }
 
+    static byte[] GuestEdge(DuelSession client, Act key, int tick, int round = 1, int game = 0)
+    {
+        if (game == 0) game = client.MatchNumber;
+        return new byte[] { (byte)round, new Order(key).Code, (byte)(tick & 255), (byte)(tick >> 8),
+            (byte)(game & 255), (byte)(game >> 8) };
+    }
+
     static void InputFlow()
     {
         using (var p = new Pair())
@@ -133,7 +140,7 @@ internal static partial class SessionCheck
             for (int i = 0; i < 100; i++) p.Pump(0);
             for (int i = 0; i < 10; i++) p.Pump(1f / Fight.Hz);
             Require(h.Fight.A.LastGuard == start && h.Fight.B.LastGuard == start, "Guard lost at equal tick");
-            Require(g.Room.SendInput(new byte[] { 1, new Order(Act.Shot).Code, 0, 0 }), "Late shot send");
+            Require(g.Room.SendInput(GuestEdge(g, Act.Shot, 0)), "Late shot send");
             var w = Stopwatch.StartNew();
             while (w.ElapsedMilliseconds < 1000 && g.DroppedInputs < 2) { p.Pump(0); Thread.Sleep(1); }
             Require(h.LocalMissedEdges == 1 && h.RemoteMissedEdges == 1 && h.RemoteLateShotCount == 1 &&

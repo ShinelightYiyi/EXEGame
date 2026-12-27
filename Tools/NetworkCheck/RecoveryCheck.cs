@@ -134,7 +134,7 @@ internal static partial class SessionCheck
             PublicDeck(p.H, main);
             Require(p.G.Round == 2 && p.G.Fight.A.Cell == 9 && p.G.Fight.B.Cell == 9, "Wrong resumed spawn");
             int t = p.G.Fight.Tick;
-            Require(p.G.Room.SendInput(new byte[] { 1, new Order(Act.Guard).Code, (byte)t, (byte)(t >> 8) }),
+            Require(p.G.Room.SendInput(GuestEdge(p.G, Act.Guard, t)),
                 "Old-round fixture");
             p.Pump(0); p.Pump(0); p.Pump(.25f);
             Sync(p);
@@ -365,5 +365,6 @@ internal static partial class SessionCheck
         RepeatedRooms();
         SeatBinding();
         Console.WriteLine("RECOVERY_CHECK_OK " + recoveryGroups + " groups");
+        RematchChecks();
     }
 }

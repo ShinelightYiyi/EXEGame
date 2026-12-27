@@ -171,8 +171,8 @@ namespace Neon.Pulse
 
         void NoteLoss()
         {
-            if (lostAt >= 0 || phase == DuelPhase.Waiting || phase == DuelPhase.Finished ||
-                phase == DuelPhase.Offline) return;
+            if (phase == DuelPhase.Finished) { ClearVotes(); return; }
+            if (lostAt >= 0 || phase == DuelPhase.Waiting || phase == DuelPhase.Offline) return;
             ResetInput();
             warmup = 0;
             if (phase == DuelPhase.Preparing)
@@ -228,13 +228,14 @@ namespace Neon.Pulse
                 Ack, (byte)Round, (byte)(tick & 255), (byte)(tick >> 8),
                 (byte)(edgesA & 255), (byte)(edgesA >> 8), (byte)(edgesB & 255), (byte)(edgesB >> 8),
                 (byte)(lateShotsA & 255), (byte)(lateShotsA >> 8), (byte)(lateShotsB & 255), (byte)(lateShotsB >> 8),
-                (byte)(peerAge & 255), (byte)(peerAge >> 8), (byte)(RecentLate ? 1 : 0) }))
+                (byte)(peerAge & 255), (byte)(peerAge >> 8), (byte)(RecentLate ? 1 : 0),
+                (byte)(MatchNumber & 255), (byte)(MatchNumber >> 8) }))
                 Room.DisconnectPeer();
         }
 
         void ReadAck(byte[] data)
         {
-            Check(data.Length == 15 && data[14] <= 1);
+            Check(data.Length == 17 && data[14] <= 1);
             if (data[1] != Round) return;
             int tick = Short(data, 2);
             Check(tick <= (Fight?.Tick ?? 0));

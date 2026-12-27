@@ -36,6 +36,7 @@ $files = @(
     (Join-Path $PSScriptRoot 'SessionCheck.cs'),
     (Join-Path $PSScriptRoot 'FairPlayCheck.cs'),
     (Join-Path $PSScriptRoot 'RecoveryCheck.cs'),
+    (Join-Path $PSScriptRoot 'RematchCheck.cs'),
     (Join-Path $game 'Data\CombatBook.cs'),
     (Join-Path $game 'Data\SignalDeck.cs'),
     (Join-Path $game 'Data\SignalRules.cs'),

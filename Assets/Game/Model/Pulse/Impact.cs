@@ -28,6 +28,8 @@ namespace Neon.Pulse
             }
             foreach(var u in Units)
             {
+                // A dodge rewards a later attack. Both seats can still spend an older bonus this tick.
+                if(u.LastDodge==Tick)u.BonusUntil=Tick+Rules.dodgeBonus;
                 if(u.LastHit==Tick)u.LastTargets=0;
                 if(u.Hp<=0&&u.HitAt==Tick)Emit(PulseEvent.Drop,u);
             }
@@ -165,7 +167,7 @@ namespace Neon.Pulse
                             u.SkyBonus=6;
                         if(Tick-v.MovedAt<Rules.dodgeWindow && v.LastDodge!=Tick)
                         {
-                            v.LastDodge=Tick; v.BonusUntil=Tick+Rules.dodgeBonus;
+                            v.LastDodge=Tick;
                             v.Stats.Evades++;Emit(PulseEvent.Dodge,v,0,u,h);
                         }
                     }

@@ -46,14 +46,15 @@ namespace Neon.Pulse
         {
             var h=new Strike{Owner=u,Cast=cast,Beat=beat,At=Tick+beat.tick,
                 Warn=Tick+beat.warn,Locked=Tick+beat.lockAt};
-            h.Mask=Area(u,cast.Origin,beat,out h.AimedAt);
+            // Reading a same-tick move reservation here would let seat 1 see an input seat 0 could not see.
+            h.Mask=Area(u,cast.Origin,beat,out h.AimedAt,atCast:true);
             if(cast.Action==Act.Blade&&Board.X(cast.Origin)<2)h.Mask&=0xcccc;
             Pending.Add(h);
             if(h.Warn==Tick && h.Attack)Emit(PulseEvent.Warn,u,beat.tick,null,h,h.Mask);
         }
         public int PreviewArea(Unit u,Beat b)=>Area(u,u.Cell,b,out _);
         public int PreviewArea(Unit u,Beat b,out int target)=>Area(u,u.Cell,b,out target);
-        int Area(Unit u,int origin,Beat b,out int target)
+        int Area(Unit u,int origin,Beat b,out int target,bool atCast=false)
         {
             int row=Board.Row(origin);
             int nearest=origin, score=int.MaxValue;
@@ -87,7 +88,7 @@ namespace Neon.Pulse
                     for(int d=1;d<=4;d+=3)
                     {
                         int q=p+d;
-                        if(q>=16||Board.Dist(p,q)!=1||!Vacant(1-u.Side,p)||!Vacant(1-u.Side,q))continue;
+                        if(q>=16||Board.Dist(p,q)!=1||!Vacant(1-u.Side,p,atCast)||!Vacant(1-u.Side,q,atCast))continue;
                         int dist=Board.Dist(p,nearest)+Board.Dist(q,nearest);
                         if(dist<best){candidate=(1<<p)|(1<<q);best=dist;}
                     }
@@ -95,9 +96,9 @@ namespace Neon.Pulse
                 default:return 0;
             }
         }
-        bool Vacant(int side,int cell)
+        bool Vacant(int side,int cell,bool atCast=false)
         {
-            foreach(var v in Units)if(v.Side==side&&v.Alive&&(v.Cell==cell||v.Moving&&v.Destination==cell))return false;
+            foreach(var v in Units)if(v.Side==side&&v.Alive&&(v.Cell==cell||v.Moving&&v.Destination==cell&&(!atCast||v.Depart<Tick)))return false;
             foreach(var wall in Walls)if(wall.Side==side&&wall.Cell==cell)return false;
             return true;
         }
@@ -111,7 +112,7 @@ namespace Neon.Pulse
             bool ult=e.ultEvery>0&&u.Stacks>=e.ultEvery&&(!e.eliteOnly||u.Elite)&&e.ultimate.beats.Count>0;
             int cost=phase?Math.Max(1,e.skillCost-1):e.skillCost;
             bool special=!ult && u.Sp>=cost;
-            bool second=e.alternate.beats.Count>0 && (phase ? (pattern.PhaseSkills&1)==0 :
+            bool second=e.alternate?.beats?.Count>0 && (phase ? (pattern.PhaseSkills&1)==0 :
                 (e.phaseAt<=0 || Duel) && ((u.Specials+(u.Hp*2<=u.Max ? 1:0))&1)!=0);
             Skill attack=ult?e.ultimate:special?(second?e.alternate:e.special):e.normal;
             bool replacement=false;

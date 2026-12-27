@@ -33,3 +33,9 @@ Unity EditMode 测试通过，包含 20 个回归用例与 BalanceReport。设�
 3. 构建前自动调用 DesignerChecks.Run，检查掩码、复制、重命名、手感还原、镜头范围与主数据库。构建失败时查看第一条编译或着色器错误。批处理入口为 `-quit -executeMethod Neon.Editor.ProjectTools.Build`。
 4. 运行 `Builds/Windows/NeonRelay.exe -relayVerify`。该模式会先预览裂界、以 Unity 虚拟键盘同帧按下并放开 D、J、U，然后通过战斗指令跑完四战，在改装车间强化技能。查看日志中的 RELAY_LAB_OK、RELAY_INPUT_OK 与 RELAY_END Victory。Verification 中的截图来自独立的相机渲染目标，便于隐藏窗口验证，设计器后来加上的 IMGUI 自定义图标需要在实际窗口复查。
 5. 交付前在前台切到训练场，分别试按三次 J、按住 K、用 U 或 I 出牌，再按 G 练闪避。记录键盘、显示刷新率和速度倍率。脚本模拟无法替代真人手感评价。
+
+### Windows 验证记录
+
+在 1600 × 900 下运行自动验证，裂界命中两只假人，共 200 伤害。D、J、U 三次短按均触发，正常路线击破 8 个目标、完美闪避 7 次、出牌 40 次后通关，进程退出码为 0。不同随机种子、帧率和版本的计数可以不同。截图见 [首领战](Battle.png)。
+
+退出时 Unity 日志出现一次 `GarbageCollector disposing of ComputeBuffer` 警告。战斗代码没有直接分配 ComputeBuffer。当前尚未定位警告来源，复查时建议用 Unity Profiler 区分关卡切换期间的资源使用与进程退出时的清理。

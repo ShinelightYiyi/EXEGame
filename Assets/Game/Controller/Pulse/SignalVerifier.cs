@@ -158,6 +158,11 @@ namespace Neon.Pulse
                 var f=d.Fight;
                 if(d.Age>.12f&&d.Age<.3f)Snap("Entry");
                 if(d.Age>.30f&&d.Age<.46f)Snap("Opening");
+                if(d.Mode==Mode.Journey&&game.BoardView.SequenceActive)
+                {
+                    if(d.Sector==3&&f.Tick==0&&d.Age>.21f)Snap("BossArrival");
+                    if(f.Ended&&game.BoardView.TrySequenceFrame("rails",out var rails)&&rails.Progress>.45f)Snap("ReturnRail");
+                }
                 if(f.Tick>60&&!practice)Snap("Area"+d.Sector);
                 if(f.Tick>186&&d.PlayingDuel&&!local&&d.Mode!=Mode.Playback)
                 {
@@ -508,7 +513,13 @@ namespace Neon.Pulse
                 case Panel.Connect:
                     if(!host&&Time.realtimeSinceStartup-started<2)break;
                     if(d.Age>12){End(false,"connect "+d.Status);break;}
-                    d.RoomCode="053487";d.Address="127.0.0.1";game.Activate(host?2:3);break;
+                    const string invite="NR 127.0.0.1:29651 #053487";
+                    if(!game.LoadInvitation(invite)||d.Page!=Panel.Connect){End(false,"invitation parse");return;}
+                    Snap("Connect");
+                    game.Activate(host?2:3);
+                    if(host&&(!game.TryInvitation(out var published)||published!=invite))
+                        End(false,"invitation export");
+                    break;
                 case Panel.Pairing:case Panel.Interval:
                     if(d.Ready)return;
                     if(local&&d.Page==Panel.Interval&&button==0)
@@ -527,7 +538,18 @@ namespace Neon.Pulse
                     }
                     game.Activate(8);break;
                 case Panel.Result:
+                    if(network&&baseline==null&&d.Age>.78f&&!d.ShowLink)
+                    {game.Activate(5);return;}
+                    if(network&&d.ShowLink&&d.Age>.86f)Snap("LinkReport");
                     if(d.Age<1.3f)return;
+                    if(network&&baseline==null)
+                    {
+                        var m=d.LinkMatch;
+                        Debug.Log($"PULSE_LINK samples={m.RttSamples} median={m.MedianMs} p95={m.P95Ms} late={m.MissedEdges} stalls={m.Stalls} disconnects={m.Disconnects}");
+                        if(!d.ShowLink||m.RttSamples==0||m.BufferMs<=0||d.LinkRound.RttSamples==0)
+                        {End(false,"link observations");return;}
+                        game.Activate(5);
+                    }
                     if(baseline==null)
                     {
                         baseline=d.Fight;game.Activate(2);return;

@@ -108,18 +108,21 @@ namespace Neon.Pulse
             {
                 Label("连接信息",107,237,27,Snow,L,true);
                 Label("房主地址仅在加入时使用",785,237,17,Dust,R);
-                RoomField(0,282,"房主 IPv4 地址",d.Address);
-                RoomField(1,422,"房间码",d.RoomCode);
-                Label(d.Edit<0?"选中输入框后按确认键开始编辑。":"输入完成后按回车。",106,599,19,Fog);
+                RoomField(0,274,"房主 IPv4 地址",d.Address,104,436);
+                RoomField(1,410,"六位房间码",d.RoomCode,104,436);
                 Label("连接步骤",888,239,27,Snow,L,true);
                 RuleLine(888,274,598);
-                RoomHint(319,"01","房主","填写房间码后创建房间。");
-                RoomHint(430,"02","分享","把房主的局域网地址和房间码发给好友。");
-                RoomHint(541,"03","加入","好友填写相同的地址与房间码，选择加入。");
-                Button("建立局域网房",70,676,362,64,"HOST",true);
+                RoomHint(319,"01","房主","保留随机码或自定六位数字，选择创建房间。");
+                RoomHint(430,"02","分享","建房后复制邀请，只发给受邀的对手。");
+                RoomHint(541,"03","加入","粘贴邀请或手动填写，核对地址后再加入。");
+                Button(d.LocalOnly?"建立本机房":"建立局域网房",70,676,362,64,"HOST",true);
                 Button("加入房间",448,676,377,64,"JOIN");
                 Button("返回",1304,676,226,64,"ESC");
-                Footer("数字与小数点输入地址     ENTER 确认     ESC 返回");
+                RoomField(2,274,"TCP 端口",d.PortText,563,228);
+                Button("换一个码",563,450,228,69,"随机");
+                Button("粘贴邀请",104,554,315,56,"CTRL + V");
+                Button(d.LocalOnly?"建房范围    仅本机":"建房范围    局域网",435,554,356,56,d.PinLocal?"固定":"切换");
+                Footer("输入数字或小数点     TAB 切栏     DEL 清空     ENTER 确认     ESC 返回");
             }
             else
             {
@@ -129,7 +132,7 @@ namespace Neon.Pulse
                 RuleLine(106,378,678);
                 bool loopback=d.RoomAddress.StartsWith("127.");
                 Label(loopback?"房主地址   /   仅同机":"房主局域网地址",107,421,17,Dust,L,true);
-                Label(DuelTrim(d.RoomAddress,42),107,463,26,Snow,L,true);
+                Label(DuelTrim(d.RoomAddress,42)+"  :  "+d.PortText,107,463,26,Snow,L,true);
                 bool more=d.Host&&!string.IsNullOrEmpty(d.Peers);
                 Label(more?"其他局域网地址":d.Host&&!loopback?"同机测试地址":"连接范围",107,535,17,Dust,L,true);
                 Label(more?DuelTrim(d.Peers,62):loopback?"仅限本机":d.Host?"127.0.0.1   /   仅同机":"局域网直连",107,578,19,Fog);
@@ -146,11 +149,17 @@ namespace Neon.Pulse
                 Label(d.Rtt>=0?"往返延迟   "+d.Rtt+" ms":"往返延迟   —",1189,583,19,Ice,C,true);
                 string hint=resuming?"连接已恢复，保留原先的换牌剩余时间。":d.Rejoin?"连接恢复后继续。":
                     loopback?"当前地址仅用于本机测试。":d.Host?"把与对手在同一网段的地址和房间码发给对手。":"连接完成后进入赛前配牌。";
-                Label(hint,70,705,20,Fog);
                 Button("返回",1304,676,226,64,"ESC");
+                if(d.Host&&!d.Rejoin&&!resuming)
+                {
+                    Button("复制邀请",70,676,249,64,"",true);
+                    if(more)Button("切换地址",342,676,226,64);
+                    Label(more?"选择与对方同一网段的地址后复制。":hint,more?605:355,706,19,Fog);
+                }
+                else Label(hint,70,705,20,Fog);
                 Footer("ESC  离开房间");
             }
-            if (!string.IsNullOrEmpty(d.Status)) Label(DuelTrim(d.Status,121),70,781,18,Ice);
+            if (d.NoticeTime<=0&&!string.IsNullOrEmpty(d.Status)) Label(DuelTrim(d.Status,121),70,781,18,Ice);
         }
 
         void RoomHint(float y,string number,string title,string note)
@@ -160,18 +169,18 @@ namespace Neon.Pulse
             Label(note,939,y+37,19,Fog);
         }
 
-        void RoomField(int slot,float y,string title,string value)
+        void RoomField(int slot,float y,string title,string value,float x,float width)
         {
-            bool hot=Hit(104,y,687,116,out float amount);
+            bool hot=Hit(x,y,width,116,out float amount);
             bool edit=d.Edit==slot;
-            Label(title,106,y+14,19,hot||edit?Ice:Fog,L,true);
-            Label(edit?"编辑中":"编辑",783,y+14,16,hot||edit?Ice:Dust,R);
-            PanelCut(104,y+40,687,69,Color.Lerp(Void,Deck,amount));
-            p.Rect(104,y+40,4,69,hot||edit?Ice:Rule);
+            Label(title,x+2,y+14,19,hot||edit?Ice:Fog,L,true);
+            Label(edit?"编辑中":"编辑",x+width-8,y+14,16,hot||edit?Ice:Dust,R);
+            PanelCut(x,y+40,width,69,Color.Lerp(Void,Deck,amount));
+            p.Rect(x,y+40,4,69,hot||edit?Ice:Rule);
             string contents=value??"";
             if (edit && (Reduced || Sin(6*Time)>0)) contents+="|";
             int font=Clamp(960/Max(1,contents.Length),14,29);
-            Label(contents.Length>0?contents:"点击输入",126,y+74,font,contents.Length>0?Snow:Dust,L,true);
+            Label(contents.Length>0?contents:"点击输入",x+22,y+74,font,contents.Length>0?Snow:Dust,L,true);
         }
 
         Skill DuelSlot(int i)

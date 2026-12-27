@@ -85,6 +85,7 @@ namespace Neon.Pulse
             {
                 if(d.Edit==0&&d.Address.Length<15)d.Address+=ch;
                 if(d.Edit==1&&d.RoomCode.Length<6)d.RoomCode+=ch;
+                if(d.Edit==2&&d.PortText.Length<5)d.PortText+=ch;
             }
         }
         static bool Down(ButtonControl b)=>b!=null&&b.wasPressedThisFrame;
@@ -220,12 +221,13 @@ namespace Neon.Pulse
                 }
                 return;
             }
+            if(d.Page==Panel.Connect&&Held(k?.ctrlKey)&&Down(k?.vKey)){PasteInvitation();return;}
             if(d.Page==Panel.Connect&&d.Edit>=0)
             {
-                ref string value=ref(d.Edit==0?ref d.Address:ref d.RoomCode);
+                ref string value=ref EditField();
                 if(Down(k?.backspaceKey)&&value.Length>0)value=value.Substring(0,value.Length-1);
                 if(Down(k?.deleteKey)||Held(k?.ctrlKey)&&Down(k?.aKey))value="";
-                if(Down(k?.tabKey))d.Edit=1-d.Edit;
+                if(Down(k?.tabKey))d.Edit=d.Edit==0?2:d.Edit==2?1:0;
                 if(confirm||escape)d.Edit=-1;
                 return;
             }
@@ -247,6 +249,8 @@ namespace Neon.Pulse
                     d.ReplayRate=d.ReplayRate<1?1:d.ReplayRate<1.5f?1.5f:.5f;
                 return;
             }
+            if(d.Page==Panel.Result&&d.Mode==Mode.Network&&(Down(k?.tabKey)||Down(pad?.buttonNorth)))
+            {Activate(5);return;}
             if(d.Rehearsing)
             {
                 if(Down(k?.tKey)||Down(pad?.selectButton)){RestartRehearsal();return;}

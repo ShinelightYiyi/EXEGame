@@ -99,6 +99,32 @@ namespace Neon.Pulse
             }
             if(row==0)Label("未使用技能",x,start,19,Dust);
         }
+        void LinkReport()
+        {
+            Sheet(1,Ice);
+            var round=d.LinkRound;var match=d.LinkMatch;
+            Label("本机联机记录",816,240,24,Snow,L,true);
+            Label("末局",1230,240,18,Ice,R,true);
+            Label("整场",1476,240,18,Snow,R,true);
+            void Row(int i,string title,int a,int b,string suffix="")
+            {
+                float y=292+i*44;
+                Label(title,816,y,18,Fog);
+                Label(a<0?"—":a+suffix,1230,y,19,Ice,R,true);
+                Label(b<0?"—":b+suffix,1476,y,19,Snow,R,true);
+                RuleLine(816,y+21,660);
+            }
+            Row(0,"往返延迟中位数",round.MedianMs,match.MedianMs," ms");
+            Row(1,"往返延迟 P95",round.P95Ms,match.P95Ms," ms");
+            Row(2,"最大输入缓冲",round.BufferMs,match.BufferMs," ms");
+            Row(3,"未采纳操作",round.MissedEdges,match.MissedEdges);
+            Row(4,"迟到连射",round.LateShots,match.LateShots);
+            Row(5,"停顿 ≥ 100 ms",round.Stalls,match.Stalls);
+            Row(6,"一次推进 ≥ 6 刻",round.Bursts,match.Bursts);
+            Row(7,"中断连接",round.Disconnects,match.Disconnects);
+            Label("延迟采样 "+match.RttSamples+" 次。停顿和未采纳操作也可能源于本机或同刻输入。",816,649,16,Dust);
+            p.EndGroup();
+        }
         string Cause()
         {
             foreach(var e in d.Fight.Events)
@@ -131,7 +157,9 @@ namespace Neon.Pulse
                 Label("委托   "+JobName(j.Contract)+"      /      "+reward,608,90,20,j.ContractWon?Ice:Fog,L,true);
             }
             var stats=!duel&&full?j.Totals:d.Player.Stats;
-            Breakdown(stats,full);CardBreakdown(stats);
+            Breakdown(stats,full);
+            if(d.Mode==Mode.Network&&d.ShowLink)LinkReport();
+            else CardBreakdown(stats);
             if(!full)
             {
                 Button("领取奖励",1135,737,381,61,"ENTER",true);
@@ -149,6 +177,12 @@ namespace Neon.Pulse
                     Button(d.VoteLocked?"确认复赛中":!d.CanRematch?"复赛不可用":d.Voted?"取消复赛":d.PeerVoted?"接受复赛":"发起复赛",
                         1190,736,332,62,"",d.CanRematch&&!d.Voted,!d.CanRematch||d.VoteLocked);
                 else if(!duel)Button("重玩同一种子",1190,736,332,62);
+            }
+            if(d.Mode==Mode.Network)
+            {
+                Button(d.ShowLink?"技能表现":"联机记录",689,61,244,56,d.Keys.Pad?"Y":"TAB",d.ShowLink);
+                if(!d.ShowLink&&d.LinkMatch.MissedEdges>0)
+                    Label("未采纳操作 "+d.LinkMatch.MissedEdges,963,89,17,Rose,L,true);
             }
             Footer(full?(duel?d.Detail:"种子    "+j.Seed+"       战斗用时    "+(j.Ticks/120f).ToString("0.0")+" 秒"):"ENTER 确认");
         }

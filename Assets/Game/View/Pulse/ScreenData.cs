@@ -36,13 +36,15 @@ namespace Neon.Pulse
         public int Lesson, Level=1, Winner=-1, Edit=-1, ReplayEnd, BoardPreview, ScoreDraws;
         public bool Muted,Reduced,Slow,Swap,Mouse,Host,Ready,PeerReady,Rejoin,Paused,Shared,Win,Learning;
         public float Clock,Age,NoticeTime,Power=1;
-        public string Notice="",Tip="",Address="127.0.0.1",RoomCode="123456",NetworkLabel="",Peers="",Status="",Detail="";
+        public string Notice="",Tip="",Address="127.0.0.1",RoomCode="",NetworkLabel="",Peers="",Status="",Detail="";
         public readonly List<string> Main=new(),Spare=new(),Rival=new(),RivalSpare=new();
         public readonly List<string> PublicCards=new();
         public bool Inspect,Reviewing,FreezeReplay,CanReplay,CanRematch,Voted,PeerVoted,VoteLocked;
         public int MatchNo=1;
         public float ReplayRate=1;
-        public string RoomAddress="",SeedInput="";
+        public string RoomAddress="",SeedInput="",PortText="28625";
+        public bool LocalOnly,PinLocal,ShowLink;
+        public LinkSummary LinkRound,LinkMatch;
         public int LastTick, LastTiming=999, Countdown, HeldCard=-1;
         public int InputDelay=1;
         public int PracticeTick,PracticeStart,ReferenceHp,PracticeHp=-1;

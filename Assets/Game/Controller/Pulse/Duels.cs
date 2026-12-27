@@ -9,6 +9,7 @@ namespace Neon.Pulse
     {
         readonly List<string> previousMain=new(),previousSpare=new();
         DuelPhase seen;
+        readonly LinkHistory linkHistory=new();
         float swapClock;
         bool changed,keepPairing;
         public int Port=LanRoom.DefaultPort;
@@ -36,7 +37,7 @@ namespace Neon.Pulse
                         d.Rival.AddRange(d.Main);d.RivalSpare.AddRange(d.Spare);
                         d.Detail="";modeSeed=Environment.TickCount;
                         Go(Panel.Pairing);break;
-                    case 2:d.Status="局域网直连使用 TCP "+Port+"，限可信网络。";Go(Panel.Connect);break;
+                    case 2:BeginConnectionSetup();break;
                     case 3:d.Level=(d.Level+1)%3;PlayerPrefs.SetInt("relay.cpu",d.Level);break;
                     case 4:Transition(Home);break;
                 }
@@ -44,13 +45,23 @@ namespace Neon.Pulse
             }
             if(d.Page==Panel.Connect)
             {
-                if(i==0||i==1){d.Edit=i;return;}
+                if(i==0||i==1||i==5){d.Edit=i==5?2:i;return;}
+                d.Edit=-1;
                 if(i==4){Back();return;}
-                if(d.RoomCode.Length!=6){Message("请输入六位数字房间码");return;}
+                if(i==6){d.RoomCode=NextRoomCode();return;}
+                if(i==7){PasteInvitation();return;}
+                if(i==8){d.LocalOnly=LoopbackOnly||!d.LocalOnly;return;}
+                if(i!=2&&i!=3)return;
+                if(!RoomInvite.ValidCode(d.RoomCode)){Message("请输入六位数字房间码");return;}
+                if(!RoomInvite.ValidPort(d.PortText,out int port)){Message("TCP 端口可填 1024 至 65535");return;}
                 d.Host=i==2;
-                bool ok=d.Host?net.Host(Port,d.RoomCode,!LoopbackOnly):net.Join(d.Address,Port,d.RoomCode);
+                if(!d.Host&&(!RoomInvite.Local(d.Address)||LoopbackOnly&&!d.Address.StartsWith("127.",StringComparison.Ordinal)))
+                {Message("请输入本机或局域网的 IPv4 地址");return;}
+                Port=port;d.LocalOnly|=LoopbackOnly;
+                bool ok=d.Host?net.Host(Port,d.RoomCode,!d.LocalOnly):net.Join(d.Address,Port,d.RoomCode);
                 if(!ok){Message(net.LastError,3);return;}
                 Application.runInBackground=true;
+                linkHistory.Reset();d.LinkMatch=d.LinkRound=default;d.ShowLink=false;
                 d.Side=net.LocalSide;d.Mode=Mode.Network;d.Trip=null;
                 // The guest address field belongs to the user. Keep it intact when hosting.
                 d.RoomAddress=d.Address;d.Peers="";
@@ -61,14 +72,14 @@ namespace Neon.Pulse
                         ??Array.Find(local,ip=>!ip.StartsWith("127."))??"127.0.0.1";
                     d.Peers=string.Join("     ",Array.FindAll(local,ip=>ip!=d.RoomAddress&&!ip.StartsWith("127.")));
                 }
-                d.Status=d.Host&&LoopbackOnly?"仅接受本机连接。":"在同一局域网中使用相同房间码。";
+                d.Status=d.Host&&d.LocalOnly?"仅接受本机连接。":"在同一局域网中使用相同房间码。";
                 d.NetworkLabel=d.Host?"房间已创建":"正在连接";
                 d.Countdown=0;settling=keepPairing=false;
                 d.Rejoin=d.Paused=false;d.Rtt=-1;d.Winner=-1;d.Fight=null;
                 seen=DuelPhase.Waiting;Switch(Panel.Room);
                 return;
             }
-            if(d.Page==Panel.Room){Back();return;}
+            if(d.Page==Panel.Room){RoomAction(i);return;}
             if(d.Page==Panel.DeckShelf){ShelfClick(i);return;}
             if(d.Page==Panel.Loadout)
             {
@@ -207,6 +218,14 @@ namespace Neon.Pulse
         {
             if(Automated&&SimulatedA.Key!=Act.Idle)first=SimulatedA;
             net.Pump(dt,d.Page==Panel.Field&&!settling&&!d.Reviewing?first:default,Present);
+            linkHistory.Observe(Time.realtimeSinceStartupAsDouble,net.MatchNumber,net.Round,
+                net.Phase==DuelPhase.Fighting,net.Fight?.Tick??0,net.Room.RttMs,net.InputDelayMs,
+                net.LocalMissedEdges,net.LateShotCount,net.DisconnectCount);
+            if(net.Phase==DuelPhase.Finished)
+            {
+                d.LinkRound=linkHistory.Round;
+                d.LinkMatch=linkHistory.Match;
+            }
             first=SimulatedA=default;
             d.Rtt=net.Room.RttMs;d.InputDelay=net.InputDelayTicks;
             d.ScoreA=d.Side==0?net.WinsA:net.WinsB;d.ScoreB=d.Side==0?net.WinsB:net.WinsA;
@@ -256,7 +275,7 @@ namespace Neon.Pulse
                 {
                     if(keepPairing&&!net.LocalReady)CheckDeck();
                     else {NetworkDeck();d.Detail="";}
-                    keepPairing=false;d.Status="";d.Fight=null;d.CanReplay=false;
+                    keepPairing=false;d.Status="";d.Fight=null;d.CanReplay=d.ShowLink=false;
                     settling=false;d.ReplayEnd=0;
                     Switch(Panel.Pairing);
                 }

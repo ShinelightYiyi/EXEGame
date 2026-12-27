@@ -270,6 +270,7 @@ namespace Neon.Pulse
                         string seed=d.Trip.Seed.ToString();
                         Transition(()=>{Home();d.SeedInput=seed;Switch(Panel.Presets);});
                     }
+                    if(index==5&&d.Mode==Mode.Network)d.ShowLink=!d.ShowLink;
                     if(index==4&&d.Mode==Mode.Network)
                     {
                         if(!net.SetRematch(!net.LocalRematch))Message("复赛未能更改，请确认对方仍在房间内");

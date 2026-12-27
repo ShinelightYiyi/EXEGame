@@ -1,0 +1,7 @@
+{
+  "name": "Neon.Session",
+  "rootNamespace": "Neon.Pulse",
+  "references": [ "Neon.Network", "Neon.Model", "Neon.Data" ],
+  "includePlatforms": [],
+  "autoReferenced": true
+}

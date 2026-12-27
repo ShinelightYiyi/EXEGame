@@ -25,3 +25,25 @@ if ($LASTEXITCODE -ne 0) { throw 'Network assembly compile failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Loopback check compile failed' }
 & $mono $exe
 if ($LASTEXITCODE -ne 0) { throw "Loopback check failed ($LASTEXITCODE)" }
+
+# Attach only small stand-ins for UnityEngine asset types. Compile the real v2 data,
+# rules, models, session sources and TCP transport unchanged.
+$game = Join-Path $root 'Assets\Game'
+$session = Join-Path $out 'SessionCheck.exe'
+$files = @(
+    (Join-Path $PSScriptRoot 'CheckTypes.cs'),
+    (Join-Path $PSScriptRoot 'SessionCheck.cs'),
+    (Join-Path $game 'Data\CombatBook.cs'),
+    (Join-Path $game 'Data\SignalDeck.cs'),
+    (Join-Path $game 'Data\SignalRules.cs'),
+    (Join-Path $game 'Data\SignalDefaults.cs'),
+    (Join-Path $game 'Model\Board.cs')
+)
+foreach ($file in @('Fight.cs','Fighter.cs','Actions.cs','Impact.cs','Duel.cs')) {
+    $files += Join-Path $game "Model\Pulse\$file"
+}
+$files += Get-ChildItem -LiteralPath (Join-Path $game 'Session') -Filter '*.cs' -File | Select-Object -ExpandProperty FullName
+& $dotnet $compiler @shared '/target:exe' "/reference:$lib" "/out:$session" @files
+if ($LASTEXITCODE -ne 0) { throw 'Session check compile failed' }
+& $mono $session
+if ($LASTEXITCODE -ne 0) { throw "Session check failed ($LASTEXITCODE)" }

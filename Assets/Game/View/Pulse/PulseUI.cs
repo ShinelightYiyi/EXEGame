@@ -40,7 +40,7 @@ namespace Neon.Pulse
         {
             last=-1; chosen=-1;confirm=0;
             System.Array.Clear(heat,0,heat.Length); System.Array.Clear(hover,0,hover.Length);
-            if(d.Page is Panel.Loot or Panel.Presets or Panel.Route or Panel.Versus)
+            if(d.Page is Panel.Loot or Panel.Presets or Panel.Route or Panel.Versus or Panel.Result or Panel.Recap)
                 deal=field.PlayCue(MotionIds.Deal);
         }
         public void Confirm(int slot){chosen=slot;confirm=field.PlayCue(MotionIds.Confirm);}

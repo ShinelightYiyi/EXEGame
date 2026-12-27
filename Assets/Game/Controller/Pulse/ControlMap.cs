@@ -128,6 +128,16 @@ namespace Neon.Pulse
                 return;
             }
             if(escape){Back();return;}
+            if(d.Reviewing)
+            {
+                if(confirm||Down(pad?.buttonEast))EndReplay();
+                else if(Down(k?.spaceKey)||Down(pad?.buttonSouth))d.FreezeReplay=!d.FreezeReplay;
+                else if(Down(k?.leftArrowKey)||Down(pad?.dpad.left))SeekReplay(d.Fight.Tick-Fight.Hz);
+                else if(Down(k?.rightArrowKey)||Down(pad?.dpad.right))SeekReplay(d.Fight.Tick+Fight.Hz);
+                else if(Down(k?.tabKey)||Down(pad?.buttonNorth))
+                    d.ReplayRate=d.ReplayRate<1?1:d.ReplayRate<1.5f?1.5f:.5f;
+                return;
+            }
             if(Down(k?.tabKey))
             {
                 if(d.Page==Panel.Library){Back();return;}
@@ -138,10 +148,6 @@ namespace Neon.Pulse
             if(d.Page==Panel.Field)
             {
                 d.Inspect=d.PlayingDuel&&(Held(k?.tabKey)||Held(pad?.selectButton));
-                if(d.Mode==Mode.Playback)
-                {
-                    if(confirm||Down(pad?.buttonSouth))EndReplay();return;
-                }
                 if(d.Mode==Mode.Training||d.Mode==Mode.Drill)
                 {
                     if(Down(k?.tKey)){Restart();return;}

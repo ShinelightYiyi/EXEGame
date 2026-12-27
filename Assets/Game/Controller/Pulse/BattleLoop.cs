@@ -10,6 +10,11 @@ namespace Neon.Pulse
         void StartField(Fight fight,bool fast=false)
         {
             d.Fight=fight;
+            if(!d.Reviewing)
+            {
+                d.CanReplay=false;
+                if(d.Mode is Mode.Local or Mode.Cpu)roundInputs.Clear();
+            }
             d.Inspect=false;d.PublicCards.Clear();
             if(d.PlayingDuel)
             {
@@ -23,11 +28,12 @@ namespace Neon.Pulse
             hover=-1;stopAt=-1;
             field.Begin(fight,d.Side,fast);
             Switch(Panel.Field);
-            audio.Play(new Feedback(Signal.Ready,0));
+            if(!d.Reviewing)audio.Play(new Feedback(Signal.Ready,0));
         }
         public void Preview(string id)
         {
             if(d.Mode==Mode.Network){net.Close();Application.runInBackground=background;}
+            ClearReview();
             d.Mode=Mode.Training; d.Side=0;d.Trip=null;d.InputDelay=1;
             var f=new Fight(d.Book,1,false,true);
             f.AddHero(0,6);f.A.Sp=f.Rules.maxPoints;f.A.Fuel=f.Rules.ultMax;
@@ -114,17 +120,6 @@ namespace Neon.Pulse
             else if(d.Mode==Mode.Training)Preview(null);
             else if(d.Trip!=null)StartField(d.Trip.Retry());
         }
-        void Replay()
-        {
-            var trip=d.Trip;
-            d.Mode=Mode.Playback;d.Side=0;
-            d.ReplayEnd=trip.Tape.Count;
-            StartField(trip.Rebuild(Math.Max(0,d.ReplayEnd-3*Fight.Hz)),true);
-        }
-        void EndReplay()
-        {
-            d.Mode=Mode.Journey;d.Fight=d.Trip.Fight;Switch(Panel.Result);
-        }
         void Advance(float dt)
         {
             if(d.Mode==Mode.Network)return;
@@ -142,7 +137,7 @@ namespace Neon.Pulse
             {
                 hitStop=Math.Max(0,hitStop-dt);return;
             }
-            float rate=d.PlayingDuel?1:d.Mode==Mode.Playback?.8f:Mathf.Clamp(d.Book.feel.pace,.1f,3)*(d.Slow?.75f:1);
+            float rate=d.PlayingDuel?1:Mathf.Clamp(d.Book.feel.pace,.1f,3)*(d.Slow?.75f:1);
             accumulator+=dt*Fight.Hz*rate;
             while(accumulator>=1)
             {
@@ -157,18 +152,16 @@ namespace Neon.Pulse
                 if(Automated&&TestPilot!=null)first=TestPilot(f);
                 if(d.Mode==Mode.Cpu)second=auto[1].Think(f,f.B);
                 if(d.Mode==Mode.Journey)d.Trip.Play(first);
-                else if(d.Mode==Mode.Playback)
+                else
                 {
-                    if(f.Tick>=d.ReplayEnd){EndReplay();return;}
-                    Order.Decode(d.Trip.Tape[f.Tick],out var a);f.Step(a);
+                    if(d.Mode is Mode.Cpu or Mode.Local){roundInputs.Add(first.Code);roundInputs.Add(second.Code);}
+                    f.Step(first,second);
                 }
-                else f.Step(first,second);
                 first=second=default;
                 Present(f);
                 if(d.Mode==Mode.Drill)CheckLesson(f);
                 if(f.Ended)
                 {
-                    if(d.Mode==Mode.Playback){EndReplay();return;}
                     if(d.PlayingDuel)ScoreOffline();
                     EndField();break;
                 }
@@ -186,6 +179,7 @@ namespace Neon.Pulse
             settle+=dt;
             if(motion.IsPlaying(field.Result)||settle<(d.Reduced?.38f:.83f))return;
             settling=false;
+            d.CanReplay=d.Fight.Tick>0;
             if(d.PlayingDuel)
             {
                 if(d.Winner>=0)Switch(Panel.Result);

@@ -190,13 +190,17 @@ namespace Neon.Pulse
         void Pump(float dt)
         {
             if(Automated&&SimulatedA.Key!=Act.Idle)first=SimulatedA;
-            net.Pump(dt,d.Page==Panel.Field&&!settling?first:default,Present);
+            net.Pump(dt,d.Page==Panel.Field&&!settling&&!d.Reviewing?first:default,Present);
             first=SimulatedA=default;
             d.Rtt=net.Room.RttMs;d.InputDelay=net.InputDelayTicks;
             d.ScoreA=d.Side==0?net.WinsA:net.WinsB;d.ScoreB=d.Side==0?net.WinsB:net.WinsA;
             d.Round=net.Round;d.Winner=net.Winner;
             d.Ready=net.LocalReady;d.PeerReady=net.RemoteReady;
+            d.MatchNo=net.MatchNumber;d.CanRematch=net.CanRematch;
+            d.Voted=net.LocalRematch;d.PeerVoted=net.RemoteRematch;d.VoteLocked=net.RematchLocked;
             var phase=net.Phase;
+            if(phase==DuelPhase.Finished)d.CanReplay=net.ReplayTicks>0;
+            if(d.Reviewing&&phase!=DuelPhase.Finished)EndReplay();
             bool change=seen!=phase;seen=phase;
             if(phase==DuelPhase.Offline||phase==DuelPhase.Waiting&&
                 (net.Room.State==RoomState.Failed||net.Room.State==RoomState.Disconnected))
@@ -220,7 +224,7 @@ namespace Neon.Pulse
                 settling=false;d.Countdown=0;d.Rejoin=d.Paused=true;
                 int seconds=net.ReconnectSecondsLeft;
                 d.Status=seconds>0?"等待重连    "+seconds+" 秒":
-                    d.Host?"赛前连接中断，等待对手重新加入。":"正在重新连接房主，可按 ESC 离开。";
+                    d.Host?"等待原访客重连。如对方已退出，请重新开房。":"正在重新连接房主，可按 ESC 离开。";
                 d.NetworkLabel="连接中断";
                 if(d.Page!=Panel.Room)Switch(Panel.Room);
                 return;
@@ -232,7 +236,8 @@ namespace Neon.Pulse
                 {
                     if(keepPairing&&!net.LocalReady)CheckDeck();
                     else {NetworkDeck();d.Detail="";}
-                    keepPairing=false;d.Status="";
+                    keepPairing=false;d.Status="";d.Fight=null;d.CanReplay=false;
+                    settling=false;d.ReplayEnd=0;
                     Switch(Panel.Pairing);
                 }
                 return;

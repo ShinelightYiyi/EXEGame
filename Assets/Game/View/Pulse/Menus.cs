@@ -42,58 +42,6 @@ namespace Neon.Pulse
             else Footer();
         }
 
-        void Summary()
-        {
-            bool duel=d.PlayingDuel;
-            bool full=d.Page==Panel.Result;
-            var j=d.Trip;
-            var f=d.Fight;
-            bool win=duel?d.Winner==d.Side:full?j.Node==Node.Complete:f.Winner==0;
-            bool tie=duel&&d.Winner==2;
-            string headline=duel?(tie?"平局":d.Mode==Mode.Local?"P"+(d.Winner+1)+" 获胜":win?"对战胜利":"对战结束")
-                :full?(win?"远征完成":"远征中止"):"区域肃清";
-            Header(headline,duel?"对战结算":full?"远征结算":"战斗结算",
-                duel?d.ScoreA+"   /   "+d.ScoreB:(j.Battles+" 战    ·    "+j.Money+" 信用点"));
-            var stats=!duel&&full?j.Totals:d.Player.Stats;
-            var enter=Reduced?1:1-Pow(1-Clamp01(d.Age/.47f),3);
-            string[] keys={"有效伤害","完美格挡","主动命中","变招奖励","使用技能","释放终式"};
-            int[] values={stats.Damage,stats.Perfect,stats.Hits,stats.Links,stats.Skills,stats.Finishes};
-            PanelCut(76,204,665,483,Deep);
-            Label(duel?"末局数据":full?"本次远征":"本场数据",113,252,24,Snow,L,true);
-            for(int i=0;i<keys.Length;i++)
-            {
-                float y=324+56*i;
-                RuleLine(113,y+27,580);
-                Label(keys[i],113,y,20,Fog);
-                Label(RoundToInt(values[i]*enter).ToString(),692,y,23,i==1?Ice:Snow,R,true);
-            }
-            PanelCut(779,204,743,483,Deep);
-            Label("技能表现",816,252,24,Snow,L,true);
-            Label("生效 / 使用        平均持有",1478,252,17,Dust,R,true);
-            int row=0;
-            foreach(var kv in stats.Played)
-            {
-                var skill=d.Book.Find(kv.Key);
-                float y=314+45*row;
-                stats.Connected.TryGetValue(kv.Key,out int success);
-                stats.Held.TryGetValue(kv.Key,out int time);
-                Emblem(skill,840,y,41);
-                Label(skill.title,884,y,19,Snow,L,true);
-                Label(success+"  /  "+kv.Value,1332,y,18,Ice,R,true);
-                Label((time/(120f*Max(1,kv.Value))).ToString("0.0")+" 秒",1476,y,17,Dust,R);
-                if(++row==8)break;
-            }
-            if(row==0)Label("未使用技能",816,320,19,Dust);
-            if(!full)Button("领取奖励",1135,737,381,61,"ENTER",true);
-            else
-            {
-                Button(duel?"返回对战大厅":"再来一局",79,736,352,62,"ENTER",true);
-                Button("返回主菜单",445,736,269,62);
-                if(!duel&&!win)Button("复盘致死前 3 秒",1187,736,330,62);
-            }
-            Footer(full?(duel?d.Detail:"种子    "+j.Seed+"       逻辑用时    "+(j.Ticks/120f).ToString("0.0")+" 秒"):"ENTER 确认");
-        }
-
         void Practice()
         {
             Header("训练场","P R A C T I C E","免伤练习    /    可重复挑战");

@@ -17,6 +17,7 @@ namespace Neon.Pulse
             p.Rect(799,697,2,144,Rule);
             SharedStatus(d.Fight.A,70,false);SharedStatus(d.Fight.B,830,true);
             field.DrawPointTrails();
+            if(d.Reviewing){ReviewStrip();return;}
             RuleLine(70,850,1460);
             Label("P1     WASD    空格 冲刺    F 格挡    J / K 刀枪    U / I 出牌    R 换牌    Q 终式",70,876,16,Fog,L,true);
             Label("P2     方向键    0 冲刺    3 格挡    1 / 2 刀枪    4 / 5 出牌    7 换牌    6 终式",830,876,16,Fog,L,true);

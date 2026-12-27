@@ -89,6 +89,8 @@ namespace Neon.Pulse
         public void Home()
         {
             net.Close();Application.runInBackground=background;
+            ClearReview();
+            d.CanRematch=d.Voted=d.PeerVoted=d.VoteLocked=false;d.MatchNo=1;
             d.Fight=null;d.Trip=null;d.Mode=Mode.Journey;d.Side=0;d.Slow=false;
             d.InputDelay=1;
             d.Tip=d.Status=d.Detail="";d.Paused=d.Swap=d.Ready=d.PeerReady=d.Rejoin=false;
@@ -103,7 +105,7 @@ namespace Neon.Pulse
         {
             lostFocus=!focus;
             if(!focus&&!Application.isEditor&&d.Page==Panel.Field&&!d.PlayingDuel&&!Busy&&
-               d.Mode!=Mode.Playback&&!Automated)Back();
+               !d.Reviewing&&!Automated)Back();
         }
         public void Message(string text,float duration=1.42f){d.Notice=text;d.NoticeTime=duration;}
         public bool Automated {get;set;}
@@ -113,7 +115,7 @@ namespace Neon.Pulse
         {
             d.Age+=delta;d.Clock+=delta;d.NoticeTime-=delta;
             entered=false;
-            motion.Tick(delta);
+            motion.Tick(d.Reviewing&&!transitioning?(d.FreezeReplay?0:delta*d.ReplayRate):delta);
             StepWipe();
             if(closing&&!motion.IsPlaying(ui.ConfirmHandle))
             {
@@ -130,10 +132,14 @@ namespace Neon.Pulse
             guardA=guardB=false;
             Driver?.Invoke(this);
             if(d.Mode==Mode.Network)Pump(delta);
-            else if(d.Page==Panel.Interval&&!entered)BreakClock(delta);
-            else if((d.Page==Panel.Field||d.Page==Panel.Leave&&d.PlayingDuel)&&!entered)Advance(delta);
+            if(d.Reviewing)
+            {
+                if(d.Page==Panel.Field&&!entered&&!transitioning)AdvanceReplay(delta);
+            }
+            else if(d.Mode!=Mode.Network&&d.Page==Panel.Interval&&!entered)BreakClock(delta);
+            else if(d.Mode!=Mode.Network&&(d.Page==Panel.Field||d.Page==Panel.Leave&&d.PlayingDuel)&&!entered)Advance(delta);
             if(d.Page==Panel.Field)
-                field.Render(delta,d.Sector,hover,other,PreviewMask());
+                field.Render(d.Reviewing?(d.FreezeReplay?0:delta*d.ReplayRate):delta,d.Sector,hover,other,PreviewMask());
             ui.Draw(delta);
             ui.Wipe(wipe);ink.End();
             if(click&&!entered&&!Busy&&ui.Over>=0&&d.Mouse)
@@ -211,7 +217,12 @@ namespace Neon.Pulse
                 case Panel.Result:
                     if(index==0){bool duel=d.PlayingDuel;Transition(()=>{Home();Switch(duel?Panel.Versus:Panel.Presets);});}
                     if(index==1)Transition(Home);
-                    if(index==2&&d.Trip!=null)Replay();
+                    if(index==2)Replay();
+                    if(index==3)WatchRound(true);
+                    if(index==4&&d.Mode==Mode.Network)
+                    {
+                        if(!net.SetRematch(!net.LocalRematch))Message("复赛未能更改，请确认对方仍在房间内");
+                    }
                     break;
                 case Panel.Practice:
                     if(index==4)Go(Panel.Home);
@@ -241,7 +252,7 @@ namespace Neon.Pulse
                     if(index==1)Transition(Home);
                     break;
                 case Panel.Field:
-                    if(d.Mode==Mode.Playback)return;
+                    if(d.Reviewing||d.Countdown>0||motion.IsPlaying(field.Ready))return;
                     if(index<2){first=new Order(d.Swap?(index==0?Act.SwapLeft:Act.SwapRight):(index==0?Act.Left:Act.Right));d.Swap=false;}
                     if(index==2)d.Swap=!d.Swap;
                     if(index==3)first=new Order(Act.Finish);
@@ -298,7 +309,7 @@ namespace Neon.Pulse
             {
                 case Panel.Pause:case Panel.Leave:Switch(beforePause);break;
                 case Panel.Field:
-                    if(d.Mode==Mode.Playback){EndReplay();return;}
+                    if(d.Reviewing){EndReplay();return;}
                     if(d.Swap){d.Swap=false;return;}
                     beforePause=Panel.Field;
                     Switch(d.PlayingDuel?Panel.Leave:Panel.Pause);break;

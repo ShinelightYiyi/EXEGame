@@ -77,6 +77,7 @@ namespace Neon.Pulse
             string sub=d.Mode==Mode.Network?"联机     "+(d.Rtt<0?"--":d.Rtt.ToString())+" ms":d.Mode==Mode.Local?"同机对战":
                 d.Mode==Mode.Cpu?"人机对战":d.Mode==Mode.Journey?"0"+(1+d.Sector)+"    /    04":"P R A C T I C E";
             if(d.Mode==Mode.Network&&d.InputDelay>8)sub+="   /   缓冲 "+CeilToInt(d.InputDelay*1000f/Fight.Hz)+" ms";
+            if(d.Reviewing)sub="回看中    /    "+(d.FreezeReplay?"暂停":d.ReplayRate.ToString("0.0")+" 倍速");
             Label(sub,800,39,16,d.Mode==Mode.Network&&(d.Rtt>=60||d.InputDelay>=14)?Rose:Ice,C,true);
             if(d.PlayingDuel)
             {
@@ -172,6 +173,7 @@ namespace Neon.Pulse
                 Mode.Network or Mode.Cpu=>"WASD 移动    空格 冲刺    J / K 刀枪    F 格挡    U / I 出牌    R + U / I 换牌    Q 终式    按住 TAB 查看对方构筑",
                 _=>"WASD 移动      空格 冲刺      J 刀击      K 连射      F 格挡      U / I 出牌      R + U / I 换牌      Q 终式"
             };
+            if(d.Reviewing){ReviewStrip();return;}
             Label(help,72,870,17,Fog,L,true);
             if(d.Mode!=Mode.Training&&d.Mode!=Mode.Local&&d.Mode!=Mode.Drill)
                 Label(d.Mode==Mode.Network?"ESC 离开":"ESC 暂停",1528,870,17,Dust,R,true);
@@ -188,6 +190,12 @@ namespace Neon.Pulse
             if(field.Result>0)Closing();
         }
 
+        void ReviewStrip()
+        {
+            Gauge(70,839,1460,4,d.Fight.Tick/(float)Max(1,d.ReplayEnd),Ice);
+            Label("空格 播放或暂停       ← / → 跳转 1 秒       TAB 倍速       ENTER 返回结算",70,872,17,Fog,L,true);
+            Label((d.Fight.Tick/120f).ToString("0.0")+" / "+(d.ReplayEnd/120f).ToString("0.0")+" 秒",1529,872,17,Ice,R,true);
+        }
         void Hand(Unit u,int slot,float x)
         {
             bool focus=Hit(x,705,305,120,out float m);

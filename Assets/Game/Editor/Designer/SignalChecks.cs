@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Neon.Pulse;
 
 namespace Neon.Editor
 {
@@ -26,6 +27,9 @@ namespace Neon.Editor
             Test(r.bladeTicks?.Length == 3 && r.bladeDamage?.Length == 3 && r.bladeTicks.All(n=>n>0) &&
                 r.bladeDamage.All(n=>n>0) && r.shotTicks>0 && r.shotInterval>0 && r.shotDamage>0,
                 "普攻 · 需要三组刀击与一组射击数据，时间和伤害须为正。");
+            if (r.perfectTicks>0 && r.bladeTicks?.Length==3)
+                Test(r.shotTicks>=r.perfectTicks && r.bladeTicks.All(n=>n>=r.perfectTicks),
+                    $"普攻 · 各段刀击和射击的白圈预告不能短于完美格挡窗口（{r.perfectTicks} 刻）。");
             Test(r.comboWindow>0 && r.skillCancel>=0 && r.guardCancel>=0 && r.finisherExtra>=0,
                 "衔接 · 连段窗口为正，取消间隔不可为负。");
             Test(r.refillTicks>0 && r.shuffleTicks>0 && r.swapTicks>0 && r.swapCooldown>=r.swapTicks,
@@ -37,7 +41,7 @@ namespace Neon.Editor
                 if (s == null) { errors.Add("技能库存在空牌。"); continue; }
                 Test(!string.IsNullOrWhiteSpace(s.id) && ids.Add(s.id), "技能标识为空或重复「"+s.id+"」。");
                 Test(s.cost >= 0 && s.cost <= r.maxPoints, s.title+" · 技能点消耗超出可支付范围。");
-                ValidateAbility(s,s.title,true,errors);
+                ValidateAbility(book,s,s.title,true,errors);
             }
             Test(book.deck.Count>=5 && book.deck.Count<=9,"冒险起手牌组应为 5–9 张。");
             foreach (var id in book.deck) Test(ids.Contains(id),"起手牌引用失效「"+id+"」。");
@@ -49,7 +53,7 @@ namespace Neon.Editor
                 if (s==null) { errors.Add(name+"未配置。"); return; }
                 Test(!string.IsNullOrWhiteSpace(s.id) && ids.Add(s.id),name+"的标识与其他招式冲突。");
                 Test(s.charge == ChargeRule.None && s.cost==0,name+"不应扣玩家技能点或给终结槽充能。");
-                ValidateAbility(s,name,false,errors);
+                ValidateAbility(book,s,name,false,errors);
             }
             Ability(book.ultimate,"玩家大招",true);
             Test(book.enemies.Count==4,"敌方槽位需包含浮游哨、炮台、刃螳和首领。");
@@ -73,7 +77,7 @@ namespace Neon.Editor
             }
         }
 
-        static void ValidateAbility(Skill s,string name,bool card,List<string> errors)
+        static void ValidateAbility(CombatBook book,Skill s,string name,bool card,List<string> errors)
         {
             if (string.IsNullOrWhiteSpace(s.title)) errors.Add(name+" · 名称为空。");
             if (s.beats==null || s.beats.Count==0) { errors.Add(name+" · 至少需要一个事件。"); return; }
@@ -101,7 +105,8 @@ namespace Neon.Editor
             }
             int previous=-1;
             var groups=new Dictionary<int,AttackKind>();
-            var white=new Dictionary<int,int>();
+            int minimumWarn=Math.Max(1,book.rules.perfectTicks);
+            var white=new Dictionary<int,List<Beat>>();
             for(int i=0;i<s.beats.Count;i++)
             {
                 var b=s.beats[i];
@@ -133,16 +138,52 @@ namespace Neon.Editor
                 if(b.durationTicks<0 || (b.durationTicks==0 && (b.effect==Effect.Shield || b.effect==Effect.Mark ||
                     b.effect==Effect.BoostShot || b.effect==Effect.DelaySwap || b.effect==Effect.Fracture)))
                     errors.Add(prefix+"请填写有效的持续刻数。");
+                // Only damage creates a warning. Mark and delay ride on the matching hit.
+                if (b.Blockable && b.effect==Effect.Damage && (long)b.tick-b.warn<minimumWarn)
+                    errors.Add(prefix+$"白圈与红弧的预告不能短于完美格挡窗口（{minimumWarn} 刻）。");
                 if (b.kind==AttackKind.White)
                 {
                     if(b.tick-b.lockAt<36) errors.Add(prefix+"白刃必须至少提前 36 刻锁定。");
-                    white.TryGetValue(b.tick,out int mask);
-                    mask |= b.aim==Aim.All ? 65535 : b.aim==Aim.Mask ? b.mask : 0;
-                    white[b.tick]=mask;
-                    if(mask==65535) errors.Add(prefix+"白刃不能同时覆盖整个场地。");
+                    if (b.effect==Effect.Damage)
+                    {
+                        if (!white.TryGetValue(b.tick,out var hits))white[b.tick]=hits=new List<Beat>();
+                        hits.Add(b);
+                    }
                 }
                 if (b.effect==Effect.Fracture && b.aim!=Aim.EmptyPair && b.aim!=Aim.Mask)
                     errors.Add(prefix+"封格应选相邻空格或绘制掩码。");
+            }
+            foreach(var pair in white)ValidateWhiteCoverage(book,name,pair.Key,pair.Value,errors);
+        }
+
+        // A stationary pair is a reproducible counterexample even when lock times differ.
+        // Query the real duel geometry on an empty board. No simulation, deck draws or RNG.
+        static void ValidateWhiteCoverage(CombatBook book,string name,int tick,List<Beat> hits,List<string> errors)
+        {
+            string prefix=$"{name} · 第 {tick} 刻 · 白刃不能同时覆盖整个场地。";
+            int fixedMask=0;
+            foreach(var hit in hits)
+            {
+                if(hit.aim==Aim.All)fixedMask=65535;
+                if(hit.aim==Aim.Mask)fixedMask|=hit.mask&65535;
+            }
+            if(fixedMask==65535){errors.Add(prefix);return;}
+            // No single dynamic shape covers all cells.
+            if(hits.Count<2 || hits.TrueForAll(h=>h.aim==Aim.Mask))return;
+            var fight=new Fight(book,duel:true);
+            var owner=fight.AddHero(0,0,Array.Empty<string>());
+            var target=fight.AddHero(1,0,Array.Empty<string>());
+            for(int from=0;from<16;from++)
+            for(int to=0;to<16;to++)
+            {
+                owner.Cell=from;
+                target.Cell=to;
+                int mask=0;
+                foreach(var hit in hits)mask|=fight.PreviewArea(owner,hit);
+                if(mask!=65535)continue;
+                errors.Add(prefix+$"示例：出手者第 {Board.Y(from)+1} 行 {Board.X(from)+1} 列，"+
+                    $"目标第 {Board.Y(to)+1} 行 {Board.X(to)+1} 列。请缩小范围或错开命中刻。");
+                return;
             }
         }
     }

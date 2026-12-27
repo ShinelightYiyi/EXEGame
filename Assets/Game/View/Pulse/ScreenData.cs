@@ -24,6 +24,8 @@ namespace Neon.Pulse
         public float Clock,Age,NoticeTime,Power=1;
         public string Notice="",Tip="",Address="127.0.0.1",RoomCode="123456",NetworkLabel="",Peers="",Status="",Detail="";
         public readonly List<string> Main=new(),Spare=new(),Rival=new(),RivalSpare=new();
+        public readonly List<string> PublicCards=new();
+        public bool Inspect;
         public string RoomAddress="";
         public int LastTick, LastTiming=999, Countdown, HeldCard=-1;
         public int InputDelay=1;

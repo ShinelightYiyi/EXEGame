@@ -14,7 +14,7 @@ namespace Neon.Pulse
         }
         string UnitName(Unit u)
         {
-            if(u.Enemy!=null)return u.Enemy.title+(u.Elite?"   /   强化":"");
+            if(u.Enemy!=null)return u.Enemy.title+(d.Fight.SecondPhase(u)?"   /   二阶段":u.Elite?"   /   强化":"");
             if(d.Mode==Mode.Local)return u.Side==0?"P1    破晓":"P2    逆光";
             return u.Side==d.Side?"破晓":d.Mode==Mode.Cpu?"训练机":"逆光";
         }
@@ -76,13 +76,19 @@ namespace Neon.Pulse
             };
             string sub=d.Mode==Mode.Network?"联机     "+(d.Rtt<0?"--":d.Rtt.ToString())+" ms":d.Mode==Mode.Local?"同机对战":
                 d.Mode==Mode.Cpu?"人机对战":d.Mode==Mode.Journey?"0"+(1+d.Sector)+"    /    04":"P R A C T I C E";
-            Label(sub,800,39,16,Ice,C,true);
+            if(d.Mode==Mode.Network&&d.InputDelay>8)sub+="   /   缓冲 "+CeilToInt(d.InputDelay*1000f/Fight.Hz)+" ms";
+            Label(sub,800,39,16,d.Mode==Mode.Network&&(d.Rtt>=60||d.InputDelay>=14)?Rose:Ice,C,true);
             if(d.PlayingDuel)
             {
                 int sec=Max(0,((f.Overtime?Fight.RoundTicks+1200:Fight.RoundTicks)-f.Tick+119)/120);
                 header=(f.Overtime?"加时   ":header+"     ")+(sec/60).ToString("00")+" : "+(sec%60).ToString("00");
             }
             Label(header,800,78,28,Snow,C,true);
+            if(d.Mode==Mode.Local)
+            {
+                SharedPanel();
+                return;
+            }
             var threat=field.Threat(me);
             if(threat!=null)
             {
@@ -106,6 +112,11 @@ namespace Neon.Pulse
 
             p.Rect(-300,685,2200,400,Void);
             p.Rect(70,683,1460,1,Rule);
+            if(d.Inspect)
+            {
+                PublicPanel();
+                return;
+            }
             Label("技能点",74,724,23,Snow,L,true);
             Label(me.Sp+"   /   "+r.maxPoints,323,724,23,Ice,R,true);
             float step=255f/r.maxPoints;
@@ -158,6 +169,7 @@ namespace Neon.Pulse
                 Mode.Drill=>"F 合环格挡      WASD 移位      U 出牌      T 重试      ENTER 跳过",
                 Mode.Playback=>"致死前的最后 3 秒     /     ENTER 跳过",
                 Mode.Local=>"P1  WASD · J K · F · U I · Q      P2  手柄或方向键 · 小键盘 1 2 · 3 · 4 5 · 6",
+                Mode.Network or Mode.Cpu=>"WASD 移动    空格 冲刺    J / K 刀枪    F 格挡    U / I 出牌    R + U / I 换牌    Q 终式    按住 TAB 查看对方构筑",
                 _=>"WASD 移动      空格 冲刺      J 刀击      K 连射      F 格挡      U / I 出牌      R + U / I 换牌      Q 终式"
             };
             Label(help,72,870,17,Fog,L,true);

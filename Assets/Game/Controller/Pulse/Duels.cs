@@ -281,7 +281,8 @@ namespace Neon.Pulse
                 if(settling)SettleStep(dt);
                 if(phase==DuelPhase.Intermission)d.Seconds=(net.CountdownTicks+119)/120;
                 else if(d.Page==Panel.Result&&net.ForfeitSide<0)
-                    d.Detail="往返延迟  "+d.Rtt+" ms     /     输入缓冲  "+net.InputDelayTicks+" 刻     /     过期输入  "+net.DroppedInputs;
+                    d.Detail="往返  "+d.Rtt+" ms     /     输入缓冲  "+net.InputDelayMs+" ms     /     迟到操作  "+net.LocalMissedEdges+
+                        "     /     迟到连射  "+net.LateShotCount;
             }
         }
     }

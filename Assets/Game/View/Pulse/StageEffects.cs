@@ -122,13 +122,15 @@ namespace Neon.Pulse
                     v.Life=.56f;
                     RequestContact(e,right,v.Tone,1);break;
                 case PulseEvent.Point:
-                    if(right)return;
+                    if(right&&Screen?.Mode!=Mode.Local)return;
                     v.Handle=motion.Play(MotionIds.Point);
                     v.Life=motion.Duration(MotionIds.Point);
                     int slot=source.Sp-1;
                     foreach(var prior in particles)
                         if(prior.Event.Kind==PulseEvent.Point&&prior.Event.Tick==e.Tick&&prior.Event.Source==e.Source)slot--;
-                    v.End=new Vector2(71+255f*(Max(0,slot)+.5f)/Max(1,match.Rules.maxPoints),766);
+                    float fraction=(Max(0,slot)+.5f)/Max(1,match.Rules.maxPoints);
+                    v.End=Screen?.Mode==Mode.Local?new Vector2((right?937:177)+147*fraction,711):
+                        new Vector2(71+255f*fraction,766);
                     v.Tone=Ice;break;
                 case PulseEvent.Perfect:
                     v.Tone=Ice;v.Handle=motion.Play(MotionIds.Parry);
@@ -183,7 +185,7 @@ namespace Neon.Pulse
             {
                 if(v.Event.Kind!=PulseEvent.Point)continue;
                 var point=motion.Sample(v.Handle);
-                var center=Floor(v.Event.Cell,false,19);
+                var center=Floor(v.Event.Cell,match.Units[v.Event.Source].Side!=side,19);
                 var loc=Reduced?v.End:Vector2.Lerp(center,v.End,point.Progress)+Vector2.up*point.Y;
                 p.Disc(loc,12*point.Scale,Alpha(Ice,.19f));
                 p.Diamond(loc,7*point.Scale,Ice);

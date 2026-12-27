@@ -10,6 +10,13 @@ namespace Neon.Pulse
         void StartField(Fight fight,bool fast=false)
         {
             d.Fight=fight;
+            d.Inspect=false;d.PublicCards.Clear();
+            if(d.PlayingDuel)
+            {
+                if(d.Mode==Mode.Network)d.PublicCards.AddRange(net.OpponentDeck);
+                else d.PublicCards.AddRange(d.Rival);
+                d.PublicCards.Sort(StringComparer.Ordinal);
+            }
             d.Swap=false;d.Paused=false;
             d.Countdown=0;d.HeldCard=-1;d.Tip="";d.LastTiming=999;
             hitStop=post=settle=accumulator=0;settling=false;

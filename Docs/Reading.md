@@ -17,3 +17,5 @@
 [ReadingTrial](../Assets/Game/Model/Pulse/ReadingTrial.cs) 复制浮游哨普攻、浮游哨技能与轨道炮技能的单段事件，读取各段时长并统一训练用的锁定方式。三项原型需依次保持单段白圈、白刃与红弧。设计器将原型改成多段或调整种类后，入口会说明需要的配置，其他模式仍可用。战斗库资产不受练习影响。
 
 [Reading](../Assets/Game/View/Pulse/Reading.cs) 绘制每招成绩和建议。进入、暂停与重练使用常规战斗控制器。Windows 版可用 `Tools/SmokeSignal.ps1 -Mode Reading` 自动验证一组 18 分的答卷，另含一次提前、一次过晚和同组重练。
+
+![混合判读结算](Signal/Report.png)

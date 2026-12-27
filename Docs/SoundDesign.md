@@ -68,3 +68,5 @@ audio.PlayPreviewWarnings(fight, localSide, first);
 `PlayWarning(AttackKind)` 只适用于已自行确认实际警示开始的调用方。已经交给 `PlayPulse` 的预警无需再手动触发。
 
 自动化测试见 `Assets/Game/Tests/RelayAudioTests.cs`。测试覆盖事件配置、短音效长度和峰值、单声道预警差异、重复限流、时钟重置、经典版路由与实际警示刻。
+
+![分组音量控制](Signal/Mixer.png)

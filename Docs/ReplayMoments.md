@@ -73,3 +73,5 @@ int after = moments.NextTick(f.Tick);
 [ReplayRecoveryTests.cs](../Assets/Game/Tests/ReplayRecoveryTests.cs) 检查中段漏记、双方视角，以及标记数相同但格挡落空依据缺失的情况。[LinkProbe.cs](../Assets/Game/Controller/Pulse/LinkProbe.cs) 在首场第二局让本机测试客端于一次命中前停顿并断开，恢复后检查末局回看索引、目标刻定位、分数和两次回看的一致性。该停顿只作用于显式启用的回环探针。
 
 [ReplayMomentsTests.cs](../Assets/Game/Tests/ReplayMomentsTests.cs) 覆盖真实格挡边界、指令与纯事件的区别、移动和硬直、护盾、同刻混合伤害、双杀、终式、重复回看、多人敌阵、训练与环形容量。16 个用例在本机内存中使用实际战斗源码与 NUnit 断言通过。离线运行用简化的 Unity 资源容器承载配置，另以工程 Unity 程序集编译模型和测试。本轮没有运行 Unity 编辑器、播放器或界面验收。
+
+![回看关键时刻](Signal/Moment.png)

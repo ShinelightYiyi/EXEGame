@@ -16,7 +16,7 @@ namespace Neon.Pulse
         readonly HashSet<string> saved=new();
         string directory,pending,identity;
         float started;
-        int stage,lastRound,button;
+        int stage,lastRound,button,phaseStart=-1;
         bool network,host,local,cpu,practice,done,keyboardMode,loss,risk,watched;
         Fight baseline;
         int challenge,resumes;
@@ -162,6 +162,11 @@ namespace Neon.Pulse
                 {
                     if(d.Sector==3&&f.Tick==0&&d.Age>.21f)Snap("BossArrival");
                     if(f.Ended&&game.BoardView.TrySequenceFrame("rails",out var rails)&&rails.Progress>.45f)Snap("ReturnRail");
+                }
+                if(d.Mode==Mode.Journey&&d.Sector==3&&!f.Ended&&f.SecondPhase(f.B))
+                {
+                    if(phaseStart<0)phaseStart=f.Tick;
+                    if(f.Tick-phaseStart>=44)Snap("BossPhase");
                 }
                 if(f.Tick>60&&!practice)Snap("Area"+d.Sector);
                 if(f.Tick>186&&d.PlayingDuel&&!local&&d.Mode!=Mode.Playback)

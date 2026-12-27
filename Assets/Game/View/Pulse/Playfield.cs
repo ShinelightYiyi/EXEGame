@@ -163,6 +163,7 @@ namespace Neon.Pulse
             }
             FloorPanels(hover,other,preview);
             DrawSequenceRails();
+            DrawPhaseArt();
             EnemyPlans();
             Warnings();
             p.Plane(null);

@@ -2,6 +2,7 @@ param(
     [ValidateRange(1,2048)][int]$Count = 64,
     [ValidateRange(1,2000000000)][int]$StartSeed = 1,
     [switch]$RiftOnly,
+    [switch]$Curve,
     [switch]$Historical,
     [ValidateRange(1,2000000000)][int]$ValidationSeed = 1001,
     [string]$EditorData = 'E:\Unity data\6000.0.28.6\Editor\Data'
@@ -9,6 +10,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $out = Join-Path $root 'Logs\BalanceCheck'
+if ($Curve -and ($RiftOnly -or $Historical)) { throw 'Run -Curve separately from -RiftOnly and -Historical.' }
+if ($Curve) {
+    $out = Join-Path $out 'Curve'
+    if ($StartSeed -ne 1 -or $Count -ne 64) { $out = Join-Path $out "$StartSeed-$Count" }
+}
 if ($Historical -and $RiftOnly) { throw '-RiftOnly already includes both release timings. Run -Historical separately.' }
 if ($Historical) { $out = Join-Path $out 'Historical' }
 $game = Join-Path $root 'Assets\Game'
@@ -31,6 +37,7 @@ $files = @(
     (Join-Path $root 'Tools\NetworkCheck\CheckTypes.cs'),
     (Join-Path $PSScriptRoot 'Bench.cs'),
     (Join-Path $PSScriptRoot 'RiftStudy.cs'),
+    (Join-Path $PSScriptRoot 'CurveStudy.cs'),
     (Join-Path $game 'Data\CombatBook.cs'),
     (Join-Path $game 'Data\SignalRules.cs'),
     (Join-Path $game 'Data\SignalDefaults.cs'),
@@ -44,7 +51,9 @@ foreach ($file in @('Fight','Fighter','Actions','EnemySteps','Impact','Duel','Jo
 if ($LASTEXITCODE -ne 0) { throw "Balance check compile failed ($LASTEXITCODE)" }
 $config = '{"runtimeOptions":{"framework":{"name":"Microsoft.NETCore.App","version":"' + $fx.Name + '"}}}'
 [IO.File]::WriteAllText((Join-Path $out 'BalanceCheck.runtimeconfig.json'), $config, [Text.Encoding]::ASCII)
-if ($RiftOnly) {
+if ($Curve) {
+    & $dotnet $program $out $StartSeed $Count 'curve'
+} elseif ($RiftOnly) {
     & $dotnet $program $out $StartSeed $Count $ValidationSeed
 } elseif ($Historical) {
     & $dotnet $program $out $StartSeed $Count 'historical'
@@ -52,7 +61,9 @@ if ($RiftOnly) {
     & $dotnet $program $out $StartSeed $Count
 }
 if ($LASTEXITCODE -ne 0) { throw "Balance check failed ($LASTEXITCODE)" }
-if ($RiftOnly) {
+if ($Curve) {
+    Write-Output (Join-Path $out 'Curve.md')
+} elseif ($RiftOnly) {
     Write-Output (Join-Path $out 'Rift.md')
     Write-Output (Join-Path $out 'Confirmation\Rift.md')
 } else {

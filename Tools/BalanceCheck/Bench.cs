@@ -256,6 +256,11 @@ static class Bench
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         string dir=args[0];
         int begin=int.Parse(args[1]), count=int.Parse(args[2]);
+        if(args.Length>3 && args[3]=="curve")
+        {
+            CurveStudy.Run(dir,begin,count);
+            return;
+        }
         SignalDefaults.Populate(Book);
         bool historical=args.Length>3 && args[3]=="historical";
         var rift=Book.Find("rift");

@@ -5,12 +5,13 @@ using UnityEngine;
 
 namespace Neon.Editor
 {
-    public static class DesignerChecks
+    public static partial class DesignerChecks
     {
         public static int Bit(int x, int y) => 1 << (y * 4 + x);
         public static Skill Copy(CombatBook book, Skill source)
         {
-            Skill s = source == null ? new Skill() : JsonUtility.FromJson<Skill>(JsonUtility.ToJson(source));
+            Skill s = source != null ? JsonUtility.FromJson<Skill>(JsonUtility.ToJson(source)) :
+                book.version==2 ? SignalDefaults.NewCard() : new Skill();
             string stem = source == null ? "skill" : source.id + "_copy";
             int i = 1;
             do s.id = stem + "_" + i++;
@@ -25,8 +26,13 @@ namespace Neon.Editor
             if (id.Length == 0 || book.skills.Exists(s => s != null && s != skill && s.id == id)) return false;
             // A damaged database may already have duplicate IDs. Preserve the remaining owner's deck references.
             if (!book.skills.Exists(s => s != null && s != skill && s.id == skill.id))
+            {
                 for (int i = 0; i < book.deck.Count; i++)
                     if (book.deck[i] == skill.id) book.deck[i] = id;
+                if (book.version==2 && book.reserve!=null)
+                    for (int i=0;i<book.reserve.Count;i++)
+                        if (book.reserve[i]==skill.id) book.reserve[i]=id;
+            }
             skill.id = id;
             return true;
         }
@@ -58,6 +64,12 @@ namespace Neon.Editor
                 errors.Add("俯视镜头 · 重击推近应在 0–2。");
             if (!(f.lensFx >= 0 && f.lensFx <= 2))
                 errors.Add("俯视镜头 · 镜头后处理应在 0–2。");
+            if (book.version == 2)
+            {
+                ValidateSignal(book,errors);
+                return errors;
+            }
+            if (book.version > 2) errors.Add("不支持这个战斗库版本。");
             var ids = new HashSet<string>();
             if (book.skills.Count == 0) errors.Add("技能库为空。");
             for (int k = 0; k < book.skills.Count; k++)

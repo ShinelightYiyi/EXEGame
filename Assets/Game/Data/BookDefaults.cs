@@ -8,6 +8,7 @@ namespace Neon
     {
         public static void Populate(CombatBook b)
         {
+            b.version = 1;
             b.feel = new Feel();
             b.enemies = new List<EnemySpec>
             {

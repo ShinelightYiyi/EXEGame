@@ -1,0 +1,1072 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc3bd33514ab0ae478a17524495af911, type: 3}
+  m_Name: SignalBook
+  m_EditorClassIdentifier: Neon.Data::Neon.CombatBook
+  version: 2
+  rules:
+    maxPoints: 5
+    startPoints: 1
+    hitsPerPoint: 3
+    ultMax: 6
+    chargeCap: 2
+    guardTicks: 24
+    perfectTicks: 12
+    missRecovery: 18
+    guardRecovery: 15
+    perfectRecovery: 4
+    reduction: 60
+    pointCooldown: 72
+    switchWindow: 96
+    switchCooldown: 144
+    dodgeWindow: 12
+    dodgeBonus: 72
+    moveTicks: 12
+    repeatTicks: 18
+    bufferTicks: 12
+    dashTicks: 12
+    dashDistance: 2
+    dashCooldown: 108
+    bladeTicks: 1e0000001b00000027000000
+    bladeDamage: 090000000b00000012000000
+    comboWindow: 90
+    shotTicks: 33
+    shotInterval: 42
+    shotDamage: 6
+    skillCancel: 6
+    guardCancel: 10
+    finisherExtra: 12
+    refillTicks: 12
+    shuffleTicks: 72
+    swapTicks: 24
+    swapCooldown: 360
+  ultimate:
+    id: ultimate
+    title: "\u65AD\u5C42\u7EC8\u5F0F"
+    description: "\u5148\u6321\u7EA2\u6A2A\u65A9\uFF0C\u518D\u79BB\u5F00\u8D77\u624B\u9501\u5B9A\u7684\u7EB5\u5217\u3002"
+    cost: 0
+    commit: 0
+    after: 18
+    charge: 0
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.8901961, g: 0.19215687, b: 0.24313726, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 2
+      tick: 60
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 0
+      cue: 0
+      power: 26
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - kind: 3
+      tick: 108
+      warn: 0
+      lockAt: 0
+      group: 2
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 10
+      cue: 2
+      power: 22
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  reserve:
+  - twin
+  - jolt
+  feel:
+    health: 120
+    maxEnergy: 5
+    bullet: 6
+    blade: 23
+    energyRegen: 0
+    shuffle: 1.25
+    move: 0.112
+    repeat: 0.15
+    buffer: 0.16
+    dashDuration: 0.135
+    dashCooldown: 0.93
+    invincible: 0
+    perfect: 0.175
+    dashDistance: 2
+    shotInterval: 0.225
+    windup: 0.078
+    recovery: 0.33
+    cancel: 0.155
+    comboWindow: 0.64
+    hitStop: 0.04
+    shake: 3.5
+    flash: 0.092
+    knockback: 5
+    pace: 1
+    perspective: 1
+    cameraFollow: 1
+    cameraPunch: 1
+    lensFx: 1
+    ease:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  skills:
+  - id: arc
+    title: "\u5149\u8F68\u65A9"
+    description: "\u540C\u6392\u4E24\u6B21\u5404 13 \u4F24\u3002\u6321\u4F4F\u9996\u6BB5\u53EF\u6D88\u89E3\u8FFD\u65A9\u3002"
+    cost: 2
+    commit: 0
+    after: 18
+    charge: 1
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.8901961, g: 0.19215687, b: 0.24313726, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 2
+      tick: 42
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 0
+      cue: 0
+      power: 13
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - kind: 2
+      tick: 55
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 0
+      cue: 0
+      power: 13
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: guard
+    title: "\u955C\u9762\u76FE"
+    description: "\u83B7\u5F97 12 \u76FE\uFF0C\u6301\u7EED 2 \u79D2\u3002\u5438\u6536\u4F24\u5BB3\u65F6\u84C4\u80FD\u3002"
+    cost: 1
+    commit: 0
+    after: 18
+    charge: 2
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.17254902, g: 0.5372549, b: 0.9647059, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 4
+      tick: 8
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 240
+      time: 0.12
+      effect: 1
+      aim: 5
+      cue: 4
+      power: 12
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: tag
+    title: "\u8FFD\u8FF9\u5F39"
+    description: "\u540C\u6392\u9996\u4E2A\u76EE\u6807\u53D7 8 \u4F24\uFF0C3 \u79D2\u5185\u4E0B\u6B21\u4E3B\u52A8\u547D\u4E2D\u8FFD\u52A0
+      5 \u4F24\u3002"
+    cost: 1
+    commit: 0
+    after: 18
+    charge: 1
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.8901961, g: 0.19215687, b: 0.24313726, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 2
+      tick: 36
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 1
+      cue: 1
+      power: 8
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - kind: 2
+      tick: 36
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 360
+      time: 0.12
+      effect: 3
+      aim: 1
+      cue: 3
+      power: 5
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: volta
+    title: "\u5929\u96F7\u5F15"
+    description: "\u9501\u5B9A\u5BF9\u65B9\u5F53\u524D\u5355\u683C\uFF0C\u9020\u6210
+      10 \u4F24\u3002\u79FB\u683C\u53EF\u907F\u3002"
+    cost: 1
+    commit: 0
+    after: 18
+    charge: 1
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.98039216, g: 0.9882353, b: 1, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 3
+      tick: 54
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 8
+      cue: 2
+      power: 10
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: wisp
+    title: "\u5F52\u6D41"
+    description: "\u540E\u64A4\u4E00\u683C\uFF0C72 \u523B\u5185\u4E0B\u4E00\u67AA\u547D\u4E2D\u8FFD\u52A0
+      5 \u4F24\u3002"
+    cost: 1
+    commit: 0
+    after: 18
+    charge: 3
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.17254902, g: 0.5372549, b: 0.9647059, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 4
+      tick: 12
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 0
+      time: 0.12
+      effect: 5
+      aim: 5
+      cue: 5
+      power: -1
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - kind: 4
+      tick: 12
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 72
+      time: 0.12
+      effect: 10
+      aim: 5
+      cue: 4
+      power: 5
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: ember
+    title: "\u70EC\u96E8"
+    description: "\u4F9D\u6B21\u6253\u51FB\u4E24\u6761\u9884\u544A\u884C\uFF0C\u6BCF\u6B21
+      12 \u4F24\u3002\u79FB\u51FA\u5BF9\u5E94\u884C\u3002"
+    cost: 3
+    commit: 0
+    after: 18
+    charge: 1
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.98039216, g: 0.9882353, b: 1, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 3
+      tick: 66
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 9
+      cue: 6
+      power: 12
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - kind: 3
+      tick: 102
+      warn: 0
+      lockAt: 0
+      group: 2
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 13
+      cue: 6
+      power: 12
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: twin
+    title: "\u79BB\u5F26"
+    description: "\u4E0A\u4E0B\u90BB\u6392\u5404\u53D7 20 \u4F24\uFF0C\u5F53\u524D\u884C\u5B89\u5168\u3002"
+    cost: 2
+    commit: 0
+    after: 18
+    charge: 1
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.8901961, g: 0.19215687, b: 0.24313726, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 2
+      tick: 48
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 6
+      cue: 1
+      power: 20
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: jolt
+    title: "\u65AD\u8DEF"
+    description: "\u5BF9\u5E94\u5217 14 \u4F24\uFF0C\u6362\u724C\u51B7\u5374\u589E\u52A0
+      1 \u79D2\u3002\u6A2A\u79FB\u53EF\u907F\u3002"
+    cost: 2
+    commit: 0
+    after: 18
+    charge: 1
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.98039216, g: 0.9882353, b: 1, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 3
+      tick: 60
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 11
+      cue: 2
+      power: 14
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - kind: 3
+      tick: 60
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 120
+      time: 0.12
+      effect: 11
+      aim: 11
+      cue: 3
+      power: 1
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: drone
+    title: "\u7EB8\u9E22"
+    description: "\u90E8\u7F72\u6D6E\u6E38\u70AE\uFF0C\u4E09\u53D1\u767D\u5708\u5404
+      5 \u4F24\u3002\u9010\u53D1\u53EF\u6321\u3002"
+    cost: 2
+    commit: 0
+    after: 18
+    charge: 1
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.17254902, g: 0.5372549, b: 0.9647059, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 4
+      tick: 18
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 174
+      time: 0.12
+      effect: 9
+      aim: 5
+      cue: 7
+      power: 1
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - kind: 1
+      tick: 72
+      warn: 39
+      lockAt: 39
+      group: 2
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 9
+      cue: 1
+      power: 5
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - kind: 1
+      tick: 132
+      warn: 99
+      lockAt: 99
+      group: 3
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 9
+      cue: 1
+      power: 5
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - kind: 1
+      tick: 192
+      warn: 159
+      lockAt: 159
+      group: 4
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 9
+      cue: 1
+      power: 5
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: rift
+    title: "\u88C2\u754C"
+    description: "\u5C01\u9501\u76F8\u90BB\u7A7A\u683C 1.5 \u79D2\u3002\u963B\u6B62\u79FB\u52A8\u540E\u84C4\u80FD\u3002"
+    cost: 2
+    commit: 0
+    after: 18
+    charge: 4
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.5176471, g: 0.5686275, b: 0.6313726, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 5
+      tick: 48
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 180
+      time: 0.12
+      effect: 8
+      aim: 14
+      cue: 3
+      power: 2
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: lance
+    title: "\u6D41\u661F\u523A"
+    description: "\u524D\u8FDB\u4E00\u683C\u540E\u523A\u7A7F\u8D77\u624B\u884C\uFF0C\u9020\u6210
+      23 \u4F24\u3002"
+    cost: 2
+    commit: 0
+    after: 18
+    charge: 1
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.8901961, g: 0.19215687, b: 0.24313726, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 4
+      tick: 12
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 0
+      time: 0.12
+      effect: 5
+      aim: 5
+      cue: 5
+      power: 1
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - kind: 2
+      tick: 42
+      warn: 0
+      lockAt: 0
+      group: 2
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 0
+      cue: 0
+      power: 23
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: wave
+    title: "\u73AF\u57CE\u8109\u51B2"
+    description: "\u9884\u544A\u4E24\u884C\u5404\u53D7 30 \u4F24\u3002\u53EF\u6321\u6216\u6362\u884C\u3002"
+    cost: 3
+    commit: 0
+    after: 30
+    charge: 1
+    recovery: 0.32
+    cancelAt: 0.18
+    tint: {r: 0.8901961, g: 0.19215687, b: 0.24313726, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - kind: 2
+      tick: 66
+      warn: 0
+      lockAt: 0
+      group: 1
+      durationTicks: 0
+      time: 0.12
+      effect: 0
+      aim: 12
+      cue: 2
+      power: 30
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  deck:
+  - volta
+  - guard
+  - arc
+  - tag
+  - wisp
+  - lance
+  enemies:
+  - title: "\u6D6E\u6E38\u54E8"
+    hp: 55
+    damage: 13
+    delayTicks: 90
+    cooldownTicks: 78
+    skillCost: 2
+    ultEvery: 0
+    eliteOnly: 0
+    normal:
+      id: normal_0
+      title: "\u70B9\u5C04"
+      description: "\u767D\u5708\u666E\u653B\uFF0C\u6309\u683C\u6321\u6216\u79BB\u5F00\u8BE5\u884C\u3002"
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.98039216, g: 0.9882353, b: 1, a: 1}
+      icon: {fileID: 0}
+      beats:
+      - kind: 1
+        tick: 84
+        warn: 0
+        lockAt: 0
+        group: 1
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 9
+        cue: 1
+        power: 6
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+    special:
+      id: special_0
+      title: "\u5B9A\u70B9\u65A9"
+      description: "\u767D\u5203\uFF0C\u9700\u79FB\u52A8\u3002"
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.98039216, g: 0.9882353, b: 1, a: 1}
+      icon: {fileID: 0}
+      beats:
+      - kind: 3
+        tick: 84
+        warn: 0
+        lockAt: 0
+        group: 1
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 8
+        cue: 2
+        power: 10
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+    alternate:
+      id: alternate_0
+      title: "\u672A\u88C5\u914D"
+      description:
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.2, g: 0.94, b: 0.93, a: 1}
+      icon: {fileID: 0}
+      beats: []
+    ultimate:
+      id: ultimate_0
+      title: "\u672A\u88C5\u914D"
+      description:
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.2, g: 0.94, b: 0.93, a: 1}
+      icon: {fileID: 0}
+      beats: []
+    delay: 1.25
+    warning: 0.95
+    cooldown: 1.65
+  - title: "\u8F68\u9053\u70AE"
+    hp: 90
+    damage: 13
+    delayTicks: 90
+    cooldownTicks: 90
+    skillCost: 2
+    ultEvery: 0
+    eliteOnly: 0
+    normal:
+      id: normal_1
+      title: "\u70B9\u5C04"
+      description: "\u767D\u5708\u666E\u653B\uFF0C\u6309\u683C\u6321\u6216\u79BB\u5F00\u8BE5\u884C\u3002"
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.98039216, g: 0.9882353, b: 1, a: 1}
+      icon: {fileID: 0}
+      beats:
+      - kind: 1
+        tick: 66
+        warn: 0
+        lockAt: 0
+        group: 1
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 9
+        cue: 1
+        power: 7
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+    special:
+      id: special_1
+      title: "\u91CD\u70AE"
+      description: "\u7EA2\u5F27\uFF0C\u53EF\u6321\u3002"
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.8901961, g: 0.19215687, b: 0.24313726, a: 1}
+      icon: {fileID: 0}
+      beats:
+      - kind: 2
+        tick: 90
+        warn: 0
+        lockAt: 0
+        group: 1
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 9
+        cue: 1
+        power: 18
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+    alternate:
+      id: alternate_1
+      title: "\u672A\u88C5\u914D"
+      description:
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.2, g: 0.94, b: 0.93, a: 1}
+      icon: {fileID: 0}
+      beats: []
+    ultimate:
+      id: ultimate_1
+      title: "\u672A\u88C5\u914D"
+      description:
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.2, g: 0.94, b: 0.93, a: 1}
+      icon: {fileID: 0}
+      beats: []
+    delay: 1.25
+    warning: 0.95
+    cooldown: 1.65
+  - title: "\u5203\u87B3"
+    hp: 105
+    damage: 13
+    delayTicks: 75
+    cooldownTicks: 66
+    skillCost: 2
+    ultEvery: 2
+    eliteOnly: 1
+    normal:
+      id: normal_2
+      title: "\u8FD1\u65A9"
+      description: "\u767D\u5708\u666E\u653B\uFF0C\u6309\u683C\u6321\u6216\u79BB\u5F00\u8BE5\u884C\u3002"
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.98039216, g: 0.9882353, b: 1, a: 1}
+      icon: {fileID: 0}
+      beats:
+      - kind: 1
+        tick: 54
+        warn: 0
+        lockAt: 0
+        group: 1
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 9
+        cue: 0
+        power: 9
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+    special:
+      id: special_2
+      title: "\u767D\u5203\u7EB5\u5207"
+      description: "\u767D\u5203\uFF0C\u9700\u79FB\u52A8\u3002"
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.98039216, g: 0.9882353, b: 1, a: 1}
+      icon: {fileID: 0}
+      beats:
+      - kind: 3
+        tick: 72
+        warn: 0
+        lockAt: 0
+        group: 1
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 10
+        cue: 2
+        power: 14
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+    alternate:
+      id: alternate_2
+      title: "\u672A\u88C5\u914D"
+      description:
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.2, g: 0.94, b: 0.93, a: 1}
+      icon: {fileID: 0}
+      beats: []
+    ultimate:
+      id: ultimate_2
+      title: "\u65AD\u5C42\u7EC8\u5F0F"
+      description: "\u5148\u6321\u7EA2\u6A2A\u65A9\uFF0C\u518D\u79BB\u5F00\u8D77\u624B\u9501\u5B9A\u7684\u7EB5\u5217\u3002"
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.8901961, g: 0.19215687, b: 0.24313726, a: 1}
+      icon: {fileID: 0}
+      beats:
+      - kind: 2
+        tick: 60
+        warn: 0
+        lockAt: 0
+        group: 1
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 9
+        cue: 0
+        power: 26
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+      - kind: 3
+        tick: 108
+        warn: 0
+        lockAt: 0
+        group: 2
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 10
+        cue: 2
+        power: 22
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+    delay: 1.25
+    warning: 0.95
+    cooldown: 1.65
+  - title: "\u5929\u67A2\u96F6\u5F0F"
+    hp: 360
+    damage: 13
+    delayTicks: 72
+    cooldownTicks: 58
+    skillCost: 2
+    ultEvery: 2
+    eliteOnly: 0
+    normal:
+      id: normal_3
+      title: "\u70B9\u5C04"
+      description: "\u767D\u5708\u666E\u653B\uFF0C\u6309\u683C\u6321\u6216\u79BB\u5F00\u8BE5\u884C\u3002"
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.98039216, g: 0.9882353, b: 1, a: 1}
+      icon: {fileID: 0}
+      beats:
+      - kind: 1
+        tick: 54
+        warn: 0
+        lockAt: 0
+        group: 1
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 9
+        cue: 1
+        power: 9
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+    special:
+      id: special_3
+      title: "\u53CC\u8F68\u91CD\u70AE"
+      description: "\u7EA2\u5F27\uFF0C\u53EF\u6321\u3002"
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.8901961, g: 0.19215687, b: 0.24313726, a: 1}
+      icon: {fileID: 0}
+      beats:
+      - kind: 2
+        tick: 78
+        warn: 0
+        lockAt: 0
+        group: 1
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 12
+        cue: 1
+        power: 18
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+    alternate:
+      id: alternate_3
+      title: "\u843D\u96F7"
+      description: "\u79BB\u5F00\u8D77\u624B\u683C\u3002"
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.98039216, g: 0.9882353, b: 1, a: 1}
+      icon: {fileID: 0}
+      beats:
+      - kind: 3
+        tick: 60
+        warn: 0
+        lockAt: 0
+        group: 1
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 8
+        cue: 2
+        power: 16
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+    ultimate:
+      id: ultimate_3
+      title: "\u65AD\u5C42\u7EC8\u5F0F"
+      description: "\u5148\u6321\u7EA2\u6A2A\u65A9\uFF0C\u518D\u79BB\u5F00\u8D77\u624B\u9501\u5B9A\u7684\u7EB5\u5217\u3002"
+      cost: 0
+      commit: 0
+      after: 18
+      charge: 0
+      recovery: 0.32
+      cancelAt: 0.18
+      tint: {r: 0.8901961, g: 0.19215687, b: 0.24313726, a: 1}
+      icon: {fileID: 0}
+      beats:
+      - kind: 2
+        tick: 60
+        warn: 0
+        lockAt: 0
+        group: 1
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 9
+        cue: 0
+        power: 26
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+      - kind: 3
+        tick: 108
+        warn: 0
+        lockAt: 0
+        group: 2
+        durationTicks: 0
+        time: 0.12
+        effect: 0
+        aim: 10
+        cue: 2
+        power: 22
+        duration: 2
+        mask: 1632
+        sound: {fileID: 0}
+        sprite: {fileID: 0}
+    delay: 1.25
+    warning: 0.95
+    cooldown: 1.65

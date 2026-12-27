@@ -4,12 +4,15 @@ using UnityEngine;
 
 namespace Neon
 {
-    public enum Aim { Row, First, Cross, All, Mask, Self, AdjacentRows, Nearest }
-    public enum Effect { Damage, Shield, Charge, Mark, Stun, Move, Heal, Burn, Fracture, Summon }
+    public enum Aim { Row, First, Cross, All, Mask, Self, AdjacentRows, Nearest, TargetCell, TargetRow, TargetColumn, Column, PairRows, OtherRow, EmptyPair }
+    public enum Effect { Damage, Shield, Charge, Mark, Stun, Move, Heal, Burn, Fracture, Summon, BoostShot, DelaySwap }
     public enum Cue { Slash, Laser, Thunder, Burst, Ward, Dash, Ember, Drone }
     [Serializable]
     public sealed class Beat
     {
+        public AttackKind kind;
+        public int tick, warn, lockAt, group = 1, durationTicks;
+        public bool Blockable => kind == AttackKind.Basic || kind == AttackKind.Red;
         public float time = .12f;
         public Effect effect;
         public Aim aim;
@@ -26,6 +29,36 @@ namespace Neon
     {
         public string id = "pulse", title = "脉冲", description = "贯穿当前横排";
         public int cost = 2;
+        public int commit, after = 18;
+        public ChargeRule charge;
+        // A deploy action releases the caster before its autonomous shots execute.
+        // Deployment cards retain their blue class even when the deployed unit fires blockable shots.
+        public AttackKind Category
+        {
+            get
+            {
+                if (beats == null || beats.Count == 0 || beats[0] == null) return AttackKind.None;
+                if (beats[0].effect == Effect.Summon) return AttackKind.Blue;
+                foreach (var b in beats)
+                    if (b != null && b.effect == Effect.Damage) return b.kind;
+                return beats[0].kind;
+            }
+        }
+        public int EndTick
+        {
+            get
+            {
+                int last = commit;
+                if (beats != null)
+                    foreach (var b in beats)
+                    {
+                        if (b == null) continue;
+                        last = Math.Max(last,b.tick);
+                        if (b.effect == Effect.Summon) break;
+                    }
+                return last + after;
+            }
+        }
         public float recovery = .32f, cancelAt = .18f;
         public Color tint = new Color(.2f,.94f,.93f);
         public Sprite icon;
@@ -51,6 +84,9 @@ namespace Neon
     {
         public string title = "巡逻机";
         public int hp = 135, damage = 13;
+        public int delayTicks = 90, cooldownTicks = 84, skillCost = 2, ultEvery;
+        public bool eliteOnly;
+        public Skill normal, special, alternate, ultimate;
         public float delay = 1.25f, warning = .95f, cooldown = 1.65f;
     }
 
@@ -58,6 +94,11 @@ namespace Neon
     public sealed class CombatBook : ScriptableObject
     {
         public const string Path = "Assets/Game/Resources/Neon/CombatBook.asset";
+        public const string SignalPath = "Assets/Game/Resources/Neon/SignalBook.asset";
+        public int version = 1;
+        public SignalRules rules;
+        public Skill ultimate;
+        public List<string> reserve = new List<string>();
         public Feel feel = new Feel();
         public List<Skill> skills = new List<Skill>();
         public List<string> deck = new List<string>();
@@ -70,7 +111,9 @@ namespace Neon
     {
         public static Action<string> Preview; // id or null -> reset a target dummy encounter
         public static Action Exit;
+        public static Action<string> PreviewSignal;
+        public static Action ExitSignal;
         public static Func<string> Status;
-        public static void Unbind() { Preview = null; Exit = null; Status = null; }
+        public static void Unbind() { Preview = null; Exit = null; PreviewSignal = null; ExitSignal = null; Status = null; }
     }
 }

@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Neon.Editor
+{
+    public static partial class DesignerChecks
+    {
+        static void ValidateSignal(CombatBook book, List<string> errors)
+        {
+            var r = book.rules;
+            if (r == null) { errors.Add("规则缺失，不能将旧资源当成第二版使用。"); return; }
+            void Test(bool ok,string message) { if (!ok) errors.Add(message); }
+            Test(r.maxPoints > 0 && r.startPoints >= 0 && r.startPoints <= r.maxPoints && r.hitsPerPoint > 0,
+                "技能点 · 起手点数应在容量内，容量与命中段数为正。");
+            Test(r.chargeCap >= 1 && r.chargeCap <= r.ultMax,"终结槽 · 单次蓄能上限应介于 1 与总容量之间。");
+            Test(r.guardTicks > r.perfectTicks && r.perfectTicks > 0 && r.reduction >= 0 && r.reduction <= 100,
+                "格挡 · 普通与完美窗口均需至少一刻，减伤应在 0–100%。");
+            Test(r.missRecovery >= 0 && r.guardRecovery >= 0 && r.perfectRecovery >= 0 && r.pointCooldown >= 0,
+                "格挡 · 恢复和回点冷却不能为负。");
+            Test(r.switchWindow > 0 && r.switchCooldown >= 0 && r.dodgeWindow > 0 && r.dodgeBonus > 0,
+                "获取技能点 · 变招、精准闪避窗口为正，冷却不可为负。");
+            Test(r.moveTicks > 0 && r.repeatTicks > 0 && r.bufferTicks >= 0 && r.dashTicks > 0 &&
+                r.dashDistance >= 1 && r.dashDistance <= 3 && r.dashCooldown >= 0,"行动 · 检查移格、冲刺时间和距离。");
+            Test(r.bladeTicks?.Length == 3 && r.bladeDamage?.Length == 3 && r.bladeTicks.All(n=>n>0) &&
+                r.bladeDamage.All(n=>n>0) && r.shotTicks>0 && r.shotInterval>0 && r.shotDamage>0,
+                "普攻 · 需要三组刀击与一组射击数据，时间和伤害须为正。");
+            Test(r.comboWindow>0 && r.skillCancel>=0 && r.guardCancel>=0 && r.finisherExtra>=0,
+                "衔接 · 连段窗口为正，取消间隔不可为负。");
+            Test(r.refillTicks>0 && r.shuffleTicks>0 && r.swapTicks>0 && r.swapCooldown>=r.swapTicks,
+                "牌组 · 补牌、洗牌和换牌时间须为正，换牌冷却不得短于换牌时间。");
+            Test(book.feel.health>0 && book.feel.pace>0 && !float.IsInfinity(book.feel.pace),"玩家 · 生命、速度须为正。");
+            var ids = new HashSet<string>();
+            foreach (var s in book.skills)
+            {
+                if (s == null) { errors.Add("技能库存在空牌。"); continue; }
+                Test(!string.IsNullOrWhiteSpace(s.id) && ids.Add(s.id), "技能标识为空或重复「"+s.id+"」。");
+                Test(s.cost >= 0 && s.cost <= r.maxPoints, s.title+" · 技能点消耗超出可支付范围。");
+                ValidateAbility(s,s.title,true,errors);
+            }
+            Test(book.deck.Count>=5 && book.deck.Count<=9,"冒险起手牌组应为 5–9 张。");
+            foreach (var id in book.deck) Test(ids.Contains(id),"起手牌引用失效「"+id+"」。");
+            Test(book.reserve?.Count==2,"请配置两张备牌。");
+            if (book.reserve!=null) foreach (var id in book.reserve) Test(ids.Contains(id),"备牌引用失效「"+id+"」。");
+            void Ability(Skill s,string name,bool required)
+            {
+                if (!required && (s?.beats==null || s.beats.Count==0)) return;
+                if (s==null) { errors.Add(name+"未配置。"); return; }
+                Test(!string.IsNullOrWhiteSpace(s.id) && ids.Add(s.id),name+"的标识与其他招式冲突。");
+                Test(s.charge == ChargeRule.None && s.cost==0,name+"不应扣玩家技能点或给终结槽充能。");
+                ValidateAbility(s,name,false,errors);
+            }
+            Ability(book.ultimate,"玩家大招",true);
+            Test(book.enemies.Count==4,"敌方槽位需包含浮游哨、炮台、刃螳和首领。");
+            for(int i=0; i<book.enemies.Count; i++)
+            {
+                var e=book.enemies[i];
+                if(e==null) { errors.Add($"敌人 {i+1} 为空。"); continue; }
+                Test(!string.IsNullOrWhiteSpace(e.title) && e.hp>0 && e.cooldownTicks>0 && e.delayTicks>=0 &&
+                    e.skillCost>0 && e.ultEvery>=0,$"敌人 {i+1} · 检查名称、生命、行动间隔、技能门槛与大招周期。");
+                Ability(e.normal,e.title+" · 普攻",true);
+                Ability(e.special,e.title+" · 技能",true);
+                Ability(e.alternate,e.title+" · 轮替技",false);
+                Ability(e.ultimate,e.title+" · 大招",e.ultEvery>0);
+                Test(e.normal?.beats!=null && e.normal.beats.All(b=>b?.kind==AttackKind.Basic),e.title+" · 普攻必须为白圈。");
+            }
+        }
+
+        static void ValidateAbility(Skill s,string name,bool card,List<string> errors)
+        {
+            if (string.IsNullOrWhiteSpace(s.title)) errors.Add(name+" · 名称为空。");
+            if (s.beats==null || s.beats.Count==0) { errors.Add(name+" · 至少需要一个事件。"); return; }
+            if (s.commit<0 || s.after<0) errors.Add(name+" · 承诺与后摇不能为负。");
+            if (s.beats.Any(b=>b==null)) { errors.Add(name+" · 存在空事件。"); return; }
+            if (card)
+            {
+                bool Has(Effect effect)=>s.beats.Exists(b=>b.effect==effect);
+                bool valid=s.charge switch
+                {
+                    ChargeRule.None=>true,
+                    ChargeRule.Hit=>Has(Effect.Damage),
+                    ChargeRule.Absorb=>Has(Effect.Shield),
+                    ChargeRule.Boost=>Has(Effect.BoostShot),
+                    ChargeRule.BlockMove=>Has(Effect.Fracture),
+                    _=>false
+                };
+                if(!valid) errors.Add(name+" · 充能条件没有对应效果。");
+            }
+            int previous=-1;
+            var groups=new Dictionary<int,AttackKind>();
+            var white=new Dictionary<int,int>();
+            for(int i=0;i<s.beats.Count;i++)
+            {
+                var b=s.beats[i];
+                string prefix=$"{name} · 事件 {i+1} · ";
+                if ((uint)b.kind>(uint)AttackKind.Grey || b.kind==AttackKind.None ||
+                    (uint)b.aim>(uint)Aim.EmptyPair || (uint)b.cue>(uint)Cue.Drone || (uint)b.effect>(uint)Effect.DelaySwap)
+                    errors.Add(prefix+"必须显式设置已知攻击类型、目标、效果与表现。");
+                if (b.warn<0 || b.lockAt<b.warn || b.tick<b.lockAt || b.tick<s.commit || b.tick<1)
+                    errors.Add(prefix+"需满足 0 ≤ 预告 ≤ 锁定 ≤ 命中，承诺不能晚于命中。");
+                if (previous>b.tick) errors.Add(prefix+"请按时间排序。");
+                previous=b.tick;
+                if(b.group<1 || (groups.TryGetValue(b.group,out var first) && first!=b.kind))
+                    errors.Add(prefix+"攻击组必须为正，同组必须使用同类防御规则。");
+                groups[b.group]=b.kind;
+                if(b.aim==Aim.Mask && (b.mask<=0 || b.mask>65535)) errors.Add(prefix+"请在 4 × 4 内选择目标格。");
+                bool hostile=b.kind==AttackKind.White || b.Blockable;
+                if ((b.effect==Effect.Damage || b.effect==Effect.Mark || b.effect==Effect.DelaySwap) != hostile)
+                    errors.Add(prefix+"伤害、标记与延迟换牌必须属于白圈、红弧或白刃。其余效果使用蓝色或灰色。");
+                if (hostile && (b.aim==Aim.Self || b.power<1)) errors.Add(prefix+"攻击需要敌方目标与正数值。");
+                if (b.effect==Effect.Stun || b.effect==Effect.Burn || b.effect==Effect.Charge)
+                    errors.Add(prefix+"旧版控制、灼烧和回能效果不能直接装配在新版。");
+                if(b.effect==Effect.Mark || b.effect==Effect.DelaySwap)
+                    if(!s.beats.Exists(h=>h.effect==Effect.Damage && h.group==b.group && h.tick==b.tick && h.aim==b.aim))
+                        errors.Add(prefix+"附带效果需要同刻同组、同目标的伤害段。");
+                if(b.durationTicks<0 || (b.durationTicks==0 && (b.effect==Effect.Shield || b.effect==Effect.Mark ||
+                    b.effect==Effect.BoostShot || b.effect==Effect.DelaySwap || b.effect==Effect.Fracture)))
+                    errors.Add(prefix+"请填写有效的持续刻数。");
+                if (b.kind==AttackKind.White)
+                {
+                    if(b.tick-b.lockAt<36) errors.Add(prefix+"白刃必须至少提前 36 刻锁定。");
+                    white.TryGetValue(b.tick,out int mask);
+                    mask |= b.aim==Aim.All ? 65535 : b.aim==Aim.Mask ? b.mask : 0;
+                    white[b.tick]=mask;
+                    if(mask==65535) errors.Add(prefix+"白刃不能同时覆盖整个场地。");
+                }
+                if (b.effect==Effect.Fracture && b.aim!=Aim.EmptyPair && b.aim!=Aim.Mask)
+                    errors.Add(prefix+"封格应选相邻空格或绘制掩码。");
+            }
+        }
+    }
+}

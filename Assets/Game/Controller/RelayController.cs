@@ -44,6 +44,8 @@ namespace Neon
             if(Array.Exists(args,x=>x=="-signalVerify"||x=="-signalLoss"||x=="-signalRisk"||x=="-signalHost"||x=="-signalJoin"||
                 x=="-signalCpu"||x=="-signalLocal"||x=="-signalLab"||x=="-signalKeys"))
                 gameObject.AddComponent<Pulse.SignalVerifier>().Bind(PulseGame,args);
+            else if(Array.Exists(args,x=>x=="-signalProbeHost"||x=="-signalProbeJoin"))
+                gameObject.AddComponent<Pulse.LinkProbe>().Bind(PulseGame,args);
             LabBridge.Preview=id=>{classic=true;Preview(id);};
             LabBridge.Exit=()=>{Home();classic=original;};
             LabBridge.PreviewSignal=id=>{classic=false;PulseGame.Preview(id);};
@@ -213,7 +215,6 @@ namespace Neon
             pen.End();
             if(click&&byMouse&&hud.Hover>=0)Select(hud.Hover);
         }
-        void OnGUI()=>pen?.Overlay();
         // ButtonControl starts tracking transitions on the first query. Prime it before
         // reading gameplay, including keys not used until leaving the title screen.
         internal void TrackKeys(Keyboard keyboard)

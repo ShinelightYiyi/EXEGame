@@ -17,7 +17,7 @@ namespace Neon
         readonly List<Color32> colors=new(32768);
         readonly List<int> triangles=new(65536);
         readonly List<Label> labels=new(110);
-        readonly List<(Sprite sprite,Rect pos,Color tint)> icons=new();
+        readonly MeshRenderer surface;
 
         struct Label { public string value;public Vector2 pos;public Color tint;public int size; public TextAnchor anchor;public bool bold; }
         Font font;
@@ -40,10 +40,6 @@ namespace Neon
             for(int i=0;i<labels.Count;i++)
             {
                 var l=labels[i];l.tint.a*=factor;labels[i]=l;
-            }
-            for(int i=0;i<icons.Count;i++)
-            {
-                var icon=icons[i];icon.tint.a*=factor;icons[i]=icon;
             }
         }
         public void Plane(BattleLens view,float height=0)
@@ -86,8 +82,8 @@ namespace Neon
             mesh=new Mesh{name="Neon vectors",indexFormat=IndexFormat.UInt32};mesh.MarkDynamic();
             material=new Material(Resources.Load<Shader>("Neon/Ink"));
             host.AddComponent<MeshFilter>().sharedMesh=mesh;
-            var renderer=host.AddComponent<MeshRenderer>();renderer.sharedMaterial=material;
-            renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
+            surface=host.AddComponent<MeshRenderer>();surface.sharedMaterial=material;
+            surface.shadowCastingMode=ShadowCastingMode.Off;surface.receiveShadows=false;
             font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Arial"},28);
             CreateType(host);
         }
@@ -102,11 +98,11 @@ namespace Neon
             Margin=new Vector2((Screen.width-1600*Scale)*.5f,(Screen.height-900*Scale)*.5f);
             Pointer=(new Vector2(mouse.x,Screen.height-mouse.y)-Margin)/Scale;
             lens=null;EndGroup();
-            verts.Clear();triangles.Clear();colors.Clear();labels.Clear();icons.Clear();
+            verts.Clear();triangles.Clear();colors.Clear();labels.Clear();ClearStamps();
         }
         public void End()
         {
-            mesh.Clear(false);mesh.SetVertices(verts);mesh.SetColors(colors);mesh.SetTriangles(triangles,0,false);
+            mesh.Clear(false);mesh.SetVertices(verts);mesh.SetColors(colors);UploadLayers();
             mesh.bounds=new Bounds(new Vector3(800,-450,0),new Vector3(1900,1200,1));
             Typeset();
         }
@@ -188,27 +184,9 @@ namespace Neon
             if(c.a<.005f||size*localScale<7||string.IsNullOrEmpty(s))return;
             labels.Add(new Label {value=s,pos=Project(new Vector2(x,y)),tint=c,size=Mathf.RoundToInt(size*localScale),anchor=anchor,bold=bold});
         }
-        public void Sprite(Sprite sprite,Vector2 center,float size,Color c)
-        {
-            c.a*=opacity;size*=localScale;
-            if(sprite)icons.Add((sprite,new Rect(Project(center)-Vector2.one*size*.5f,Vector2.one*size),c));
-        }
-        public void Overlay()
-        {
-            if(Event.current.type!=EventType.Repaint||Scale==0)return;
-            var old=GUI.color;
-            foreach(var icon in icons)
-            {
-                var tex=icon.sprite.texture;
-                var r=icon.sprite.rect;
-                GUI.color=icon.tint;
-                GUI.DrawTextureWithTexCoords(new Rect(Margin+icon.pos.position*Scale,icon.pos.size*Scale),tex,
-                    new Rect(r.x/tex.width,r.y/tex.height,r.width/tex.width,r.height/tex.height));
-            }
-            GUI.color=old;
-        }
         public void Dispose()
         {
+            ReleaseStamps();
             UnityEngine.Object.Destroy(type);UnityEngine.Object.Destroy(lettering);UnityEngine.Object.Destroy(labelObject);
             UnityEngine.Object.Destroy(mesh);UnityEngine.Object.Destroy(material);if(font)UnityEngine.Object.Destroy(font);
         }

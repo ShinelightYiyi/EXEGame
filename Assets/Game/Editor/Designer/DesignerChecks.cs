@@ -29,6 +29,7 @@ namespace Neon.Editor
             {
                 for (int i = 0; i < book.deck.Count; i++)
                     if (book.deck[i] == skill.id) book.deck[i] = id;
+                if (book.version==2)book.openings?.Rename(skill.id,id);
                 if (book.version==2 && book.reserve!=null)
                     for (int i=0;i<book.reserve.Count;i++)
                         if (book.reserve[i]==skill.id) book.reserve[i]=id;
@@ -67,6 +68,7 @@ namespace Neon.Editor
             if (book.version == 2)
             {
                 ValidateSignal(book,errors);
+                ValidateOpenings(book,errors);
                 return errors;
             }
             if (book.version > 2) errors.Add("不支持这个战斗库版本。");

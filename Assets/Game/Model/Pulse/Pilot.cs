@@ -209,11 +209,7 @@ namespace Neon.Pulse
                         break;
                     case Effect.Move:
                         if(claim && u.Cell==f.TargetCell)return 0;
-                        if(b.power<0)
-                        {
-                            int to=Board.Step(u.Cell,-1,0);
-                            if(to==u.Cell || !Free(f,u,to))return 0;
-                        }
+                        if(b.power<0 && !f.SkillPath(u,b.power,false,out _))return 0;
                         break;
                     case Effect.Shield:
                         if(f.Overtime || u.Shield>0)return 0;

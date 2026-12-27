@@ -19,6 +19,18 @@ namespace Neon
         public Aim aim;
         public Cue cue;
         public int power = 40;
+        // Pulse-only. Signed movement is measured on a four-cell row. Terrain and
+        // deployment may legitimately have no magnitude beyond their timeline.
+        public bool ValidSignalPower => effect switch
+        {
+            Effect.Move => power>=-3 && power<=3 && power!=0,
+            Effect.Fracture or Effect.Summon => power>=0,
+            _ => power>0
+        };
+
+        public bool MatchesDamage(Beat b)=>b!=null && b.effect==Effect.Damage && b.tick==tick &&
+            b.group==group && b.aim==aim && (aim!=Aim.Mask || b.mask==mask);
+
         public float duration = 2;
         public int mask = 0x0660;
         public AudioClip sound;
@@ -55,11 +67,21 @@ namespace Neon
                 return beats[0].kind;
             }
         }
-        // Zero preserves the previous timing, including the first-deployment special case.
-        // A release override only ends the action lock. It never moves any queued beat.
+        // A stray deployment event must never truncate a later active attack.
+        // Both automatic and manual release use the same deployment contract.
+        public bool ValidDeployment
+        {
+            get
+            {
+                if(beats==null)return false;
+                foreach(var b in beats)
+                    if(b?.effect==Effect.Summon)return beats[0]?.effect==Effect.Summon && CanReleaseEarly;
+                return true;
+            }
+        }
         public int EndTick => releaseTick>0 && ValidRelease ? releaseTick : AutomaticEndTick;
-        public bool ValidRelease => releaseTick==0 || (CanReleaseEarly &&
-            releaseTick>=MinimumReleaseTick && releaseTick<=AutomaticEndTick);
+        public bool ValidRelease => releaseTick==0 ? ValidDeployment : CanReleaseEarly &&
+            releaseTick>=MinimumReleaseTick && releaseTick<=AutomaticEndTick;
         public int MinimumReleaseTick
         {
             get
@@ -78,11 +100,14 @@ namespace Neon
                 var first=beats[0];
                 if(first.effect==Effect.Summon)
                 {
-                    if(first.kind!=AttackKind.Blue || first.aim!=Aim.Self)return false;
+                    if(first.kind!=AttackKind.Blue || first.aim!=Aim.Self || !first.ValidSignalPower ||
+                        first.tick<Math.Max(commit,1) || first.warn<0 || first.lockAt<first.warn ||
+                        first.tick<first.lockAt || beats.Count<2)return false;
                     for(int i=1;i<beats.Count;i++)
                     {
                         var shot=beats[i];
-                        if(shot==null || shot.effect!=Effect.Damage || shot.aim==Aim.Self ||
+                        if(shot==null || shot.effect!=Effect.Damage || shot.aim==Aim.Self || !shot.ValidSignalPower ||
+                            shot.tick<beats[i-1].tick ||
                             !(shot.Blockable || shot.kind==AttackKind.White) || shot.warn<first.tick ||
                             shot.lockAt<shot.warn || shot.tick<shot.lockAt ||
                             (shot.kind==AttackKind.White && shot.tick-shot.lockAt<36))return false;
@@ -105,7 +130,7 @@ namespace Neon
                     {
                         if (b == null) continue;
                         last = Math.Max(last,b.tick);
-                        if (b.effect == Effect.Summon) break;
+                        if (b.effect == Effect.Summon && ValidDeployment) break;
                     }
                 return last + after;
             }
@@ -178,6 +203,7 @@ namespace Neon
         public ExpeditionRules journey=new ExpeditionRules();
         public Skill ultimate;
         public List<string> reserve = new List<string>();
+        public OpeningSets openings = new OpeningSets();
         public Feel feel = new Feel();
         public List<Skill> skills = new List<Skill>();
         public List<string> deck = new List<string>();

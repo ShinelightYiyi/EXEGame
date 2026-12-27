@@ -71,6 +71,7 @@ namespace Neon
             book.version = 2;
             book.rules = new SignalRules();
             book.journey = new ExpeditionRules();
+            book.openings = new OpeningSets();
             book.feel = new Feel { health = 120, maxEnergy = 5, energyRegen = 0, invincible = 0 };
             book.deck = new List<string> { "volta", "guard", "arc", "tag", "wisp", "lance" };
             book.reserve = new List<string> { "twin", "jolt" };

@@ -4,6 +4,7 @@
   "references": [
     "Neon.Data",
     "Neon.Model",
+    "Neon.Editor",
     "Neon.View"
   ],
   "includePlatforms": [

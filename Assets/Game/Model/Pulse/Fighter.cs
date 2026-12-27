@@ -89,6 +89,7 @@ namespace Neon.Pulse
         public int Combo, ComboUntil, LastNormal=-1000, LastTargets, LinkReady, RefillEnd, ShuffleEnd;
         public int Mark, MarkUntil, ShotBonus, BoostUntil, HitAt=-1000, StunUntil, DelayUntil;
         public int AiAt, Specials, Stacks, Stage, Charms, EchoUntil, EchoReady, SkyReady, SkyBonus, GroundTicks;
+        internal int UnsafeRetries;
         public int BufferedUntil, ActionStart, ActionEnd, Variant;
         public bool Claimed, QuickSwap, Dashing, Elite;
         public Act PreviousNormal, Action;

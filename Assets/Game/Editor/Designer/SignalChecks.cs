@@ -79,7 +79,9 @@ namespace Neon.Editor
             if (s.beats==null || s.beats.Count==0) { errors.Add(name+" · 至少需要一个事件。"); return; }
             if (s.commit<0 || s.after<0) errors.Add(name+" · 承诺与后摇不能为负。");
             if (s.beats.Any(b=>b==null)) { errors.Add(name+" · 存在空事件。"); return; }
-            if (!s.ValidRelease)
+            if (!s.ValidDeployment)
+                errors.Add(name+" · 部署仅可作为首段蓝色自身事件。后续须为独立伤害，预警不能早于部署刻，白刃仍需提前 36 刻锁定。");
+            else if (!s.ValidRelease)
                 errors.Add(name+" · 独立收招刻应填 0 自动，或"+(s.CanReleaseEarly
                     ? $"填写 {s.MinimumReleaseTick}–{s.AutomaticEndTick}，不能早于承诺和部署、晚于自动收招。"
                     : "将招式改为纯灰色封格或先蓝色部署后自动射击。"));
@@ -118,12 +120,16 @@ namespace Neon.Editor
                 bool hostile=b.kind==AttackKind.White || b.Blockable;
                 if ((b.effect==Effect.Damage || b.effect==Effect.Mark || b.effect==Effect.DelaySwap) != hostile)
                     errors.Add(prefix+"伤害、标记与延迟换牌必须属于白圈、红弧或白刃。其余效果使用蓝色或灰色。");
-                if (hostile && (b.aim==Aim.Self || b.power<1)) errors.Add(prefix+"攻击需要敌方目标与正数值。");
+                if (hostile && b.aim==Aim.Self) errors.Add(prefix+"攻击需要敌方目标。");
+                if (!b.ValidSignalPower)
+                    errors.Add(prefix+(b.effect==Effect.Move?"横移应为 −3 至 −1 或 1 至 3 格。":
+                        b.effect==Effect.Fracture || b.effect==Effect.Summon?"部署和封格数值不可为负。":
+                        "伤害、护盾、治疗、增幅及附带效果数值须为正。"));
                 if (b.effect==Effect.Stun || b.effect==Effect.Burn || b.effect==Effect.Charge)
                     errors.Add(prefix+"旧版控制、灼烧和回能效果不能直接装配在新版。");
                 if(b.effect==Effect.Mark || b.effect==Effect.DelaySwap)
-                    if(!s.beats.Exists(h=>h.effect==Effect.Damage && h.group==b.group && h.tick==b.tick && h.aim==b.aim))
-                        errors.Add(prefix+"附带效果需要同刻同组、同目标的伤害段。");
+                    if(!s.beats.Exists(b.MatchesDamage))
+                        errors.Add(prefix+"附带效果需匹配同刻同组、同目标的伤害段。自绘掩码也须一致。");
                 if(b.durationTicks<0 || (b.durationTicks==0 && (b.effect==Effect.Shield || b.effect==Effect.Mark ||
                     b.effect==Effect.BoostShot || b.effect==Effect.DelaySwap || b.effect==Effect.Fracture)))
                     errors.Add(prefix+"请填写有效的持续刻数。");

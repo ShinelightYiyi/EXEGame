@@ -112,6 +112,37 @@ MonoBehaviour:
   reserve:
   - twin
   - jolt
+  openings:
+    tempo:
+    - wisp
+    - lance
+    - tag
+    - arc
+    - twin
+    - guard
+    trap:
+    - volta
+    - rift
+    - twin
+    - ember
+    - guard
+    - tag
+    standard:
+    - volta
+    - guard
+    - arc
+    - tag
+    - wisp
+    - lance
+    counter: arc
+    names:
+    - 反击
+    - 换手
+    - 封路
+    tips:
+    - 天雷逼走，镜盾保位，等对手出手再赚点。
+    - 让刀与枪交替命中，用变招加快出牌。
+    - 先锁住空格，再用白刃和双行压缩退路。
   feel:
     health: 120
     maxEnergy: 5

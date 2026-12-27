@@ -85,18 +85,21 @@ namespace Neon.Pulse
         void Presets()
         {
             Header("选择起手构筑","01    /    远征准备","4 场战斗     ·     3 次选牌     ·     1 次改装");
-            string[] titles={"反击","换手","封路"};
-            string[] tips={"天雷逼走，镜盾保位，等对手出手再赚点。","让刀与枪交替命中，用变招加快出牌。","先锁住空格，再用白刃和双行压缩退路。"};
-            string[] powers={"guard","lance","rift"};
+            var sets=d.Book.openings??new OpeningSets();
             for(int i=0;i<3;i++)
             {
                 float x=90+i*481;
                 Trio(i,x,212,455,493,out bool active);
                 Label(i==0?"推荐起手":i==1?"主动压制":"空间控制",x+421,249,16,Ice,R,true);
-                Emblem(d.Book.Find(powers[i]),x+227,377,190);
-                Label(titles[i],x+36,517,37,Snow,L,true);
-                Copy(tips[i],x+36,579,19);
-                Label(active?"选用构筑    →":"六张起手牌",x+36,666,17,active?Ice:Dust,L,true);
+                var list=sets.Adventure(d.Book,i);
+                var first=list.Count>0?d.Book.Find(list[0]):null;
+                var second=list.Count>1?d.Book.Find(list[1]):null;
+                Emblem(second??first,x+227,377,190);
+                Label(DuelTrim(sets.names[i],16),x+36,506,37,Snow,L,true);
+                Copy(sets.tips[i],x+36,556,19);
+                string line=DuelTrim(first?.title??"?",11)+"  /  "+DuelTrim(second?.title??"?",11);
+                Label(line,x+36,636,18,Snow,L,true);
+                Label(active?"选用构筑    →":list.Count+" 张起始牌",x+36,672,17,active?Ice:Dust,L,true);
                 p.EndGroup();
             }
             Button("返回主菜单",92,744,238);

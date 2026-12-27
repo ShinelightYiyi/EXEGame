@@ -46,7 +46,7 @@ namespace Neon.Pulse
         public int Sector=>Trip!=null?Trip.Sector:PlayingDuel?2:0;
         public void ResetDeck()
         {
-            Main.Clear();Main.AddRange(Book.deck);
+            Main.Clear();Main.AddRange(Book.openings?.standard??Book.deck);
             Spare.Clear();Spare.AddRange(Book.reserve);
         }
     }

@@ -113,21 +113,63 @@ namespace Neon.Pulse
             bool second=e.alternate.beats.Count>0 && (phase ? (pattern.PhaseSkills&1)==0 :
                 (e.phaseAt<=0 || Duel) && ((u.Specials+(u.Hp*2<=u.Max ? 1:0))&1)!=0);
             Skill attack=ult?e.ultimate:special?(second?e.alternate:e.special):e.normal;
-            if(!Fair(u,attack)){u.AiAt=Tick+18;return;}
-            if(ult)u.Stacks=0;
-            else if(special){u.Specials++;u.Stacks++;u.Sp=0;if(phase)pattern.PhaseSkills++;}
-            else u.Sp++;
-            Use(u,attack,ult?Act.Finish:Act.Left);
+            bool replacement=false;
+            if(!Fair(u,attack))
+            {
+                u.AiAt=Tick+18;
+                // A clash with a pending warning is transient. Keep the authored
+                // move queued and retry it rather than stacking another threat.
+                if(Fair(u,attack,false)){u.UnsafeRetries=0;return;}
+                if(++u.UnsafeRetries<3)return;
+                attack=e.normal;
+                if(!Fair(u,attack))
+                {
+                    if(Fair(u,attack,false))return;
+                    attack=ConservativeShot(e.normal);
+                    if(attack==null || !Fair(u,attack))return;
+                }
+                replacement=true;
+            }
+            u.UnsafeRetries=0;
+            // A replacement never spends a banked special, phase step or finish.
+            if(!ult && !special)u.Sp++;
+            else if(!replacement)
+            {
+                if(ult)u.Stacks=0;
+                else {u.Specials++;u.Stacks++;u.Sp=0;if(phase)pattern.PhaseSkills++;}
+            }
+            Use(u,attack,ult && !replacement?Act.Finish:Act.Left);
             u.AiAt=u.ActionEnd+(phase?Math.Max(1,e.phaseCooldown):e.cooldownTicks);
             ScheduleStep(u,pattern,phase);
         }
+        // Last resort for an intrinsically unreachable normal. A single fixed
+        // row, at least 700 ms of warning, at most the sentry's six damage.
+        // Do not copy any damage, tracking or follow-ups from a special.
+        static Skill ConservativeShot(Skill normal)
+        {
+            foreach(var beat in normal.beats)
+            {
+                if(beat.effect!=Effect.Damage || beat.kind!=AttackKind.Basic || beat.power<=0)continue;
+                return new Skill
+                {
+                    id="safe_"+normal.id,title="试探射击",cost=0,after=Math.Max(18,normal.after),
+                    beats=new(){new Beat
+                    {
+                        tick=Math.Max(84,beat.tick),kind=AttackKind.Basic,aim=Aim.TargetRow,
+                        power=Math.Min(6,beat.power),effect=Effect.Damage,cue=Cue.Laser
+                    }}
+                };
+            }
+            return null;
+        }
+
         // Conservative scheduling: intersect all dangers visible for the next
         // 1.2s and require a reachable tile via a short path without using SP.
-        bool Fair(Unit u,Skill attack)
+        bool Fair(Unit u,Skill attack,bool includePending=true)
         {
-            if(Units.Count<=2 && (Duel || Training || u.Enemy.footwork==EnemyFootwork.Fixed))return true;
+            if(Duel || Training)return true;
             int unsafeMask=0, time=144;
-            foreach(var hit in Pending)
+            if(includePending)foreach(var hit in Pending)
             {
                 if(!hit.Attack||hit.Owner.Side!=u.Side||hit.At>Tick+144)continue;
                 unsafeMask|=hit.Mask; time=Math.Min(time,hit.At-Tick);

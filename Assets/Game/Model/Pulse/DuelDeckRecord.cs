@@ -66,7 +66,10 @@ namespace Neon.Pulse
         {
             if(!Compatible(book,out issue))return false;
             if(cards==null||spare==null||cards==spare||cards==book.deck||spare==book.deck||
-                cards==book.reserve||spare==book.reserve)
+                cards==book.reserve||spare==book.reserve||
+                cards==book.openings?.tempo||spare==book.openings?.tempo||
+                cards==book.openings?.trap||spare==book.openings?.trap||
+                cards==book.openings?.standard||spare==book.openings?.standard)
             {
                 issue="无法替换系统预设";
                 return false;

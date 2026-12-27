@@ -41,9 +41,10 @@ namespace Neon.Pulse
         {
             Book=book;Seed=random=seed;Life=Max;
             Preset=preset==1||preset==2?preset:0;
-            if(preset==1)Deck.AddRange(new[]{"wisp","lance","tag","arc","twin","guard"});
-            else if(preset==2)Deck.AddRange(new[]{"volta","rift","twin","ember","guard","tag"});
-            if(Deck.Count==0||Deck.Exists(s=>Book.Find(s)==null)){Deck.Clear();Deck.AddRange(book.deck);}
+            var selected=book.openings?.Adventure(book,Preset);
+            if(selected==null||selected.Count<5||selected.Count>9||selected.Exists(s=>book.Find(s)==null))
+                selected=book.deck;
+            Deck.AddRange(selected);
             Prepare();
         }
         int Next(int count)
@@ -64,7 +65,7 @@ namespace Neon.Pulse
                     int j=Next(i+1);
                     (ordered[i],ordered[j])=(ordered[j],ordered[i]);
                 }
-                int one=Array.FindIndex(ordered,id=>Book.Find(id).cost<=1);
+                int one=Array.FindIndex(ordered,id=>Book.Find(id).cost<=Book.rules.startPoints);
                 if(one>1)(ordered[one],ordered[0])=(ordered[0],ordered[one]);
             }
             initialLife=Life;initialFuel=Fuel;initialCharms=Charms;
@@ -198,7 +199,7 @@ namespace Neon.Pulse
         {
             if(Node!=Node.Shop||Money<Settings.removeCost||Deck.Count<=5||index<0||index>=Deck.Count)return false;
             int starters=0;
-            for(int i=0;i<Deck.Count;i++)if(i!=index&&Book.Find(Deck[i]).cost<=1)starters++;
+            for(int i=0;i<Deck.Count;i++)if(i!=index&&Book.Find(Deck[i]).cost<=Book.rules.startPoints)starters++;
             if(starters==0)return false;
             Money-=Settings.removeCost; Enhanced.Remove(Deck[index]);Deck.RemoveAt(index);return true;
         }

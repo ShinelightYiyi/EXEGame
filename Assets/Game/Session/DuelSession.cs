@@ -61,7 +61,7 @@ namespace Neon.Pulse
                 throw new ArgumentException("缺少第二版对战数据库");
             this.book = book;
             digest = MatchRules.Digest(book);
-            defaults = new Loadout(book.deck, book.reserve);
+            defaults = new Loadout(book.openings?.standard ?? book.deck, book.reserve);
         }
 
         public bool Host(int port, string code, bool allowLan = false)

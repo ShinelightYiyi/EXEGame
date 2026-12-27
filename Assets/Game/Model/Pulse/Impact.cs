@@ -68,7 +68,9 @@ namespace Neon.Pulse
             u.BonusUntil=0;u.LastTargets=targets;u.LastNormal=Tick;u.PreviousNormal=key;
             if(u.Sp>=Rules.maxPoints)return;
             u.Meter+=extra?2:1;
-            if(u.Meter>=Rules.hitsPerPoint){u.Meter-=Rules.hitsPerPoint;Point(u);}
+            int threshold=Math.Max(1,Rules.hitsPerPoint);
+            // With a one-hit threshold a link may earn two points in one tick.
+            while(u.Meter>=threshold){u.Meter-=threshold;Point(u);}
         }
         void AddShield(Unit u,Cast c,int amount,int duration)
         {
@@ -81,12 +83,12 @@ namespace Neon.Pulse
         void Support(Strike h)
         {
             var u=h.Owner; var b=h.Beat; var c=h.Cast;
+            if(!b.ValidSignalPower)return;
             int bonus=c.Upgraded?3:0;
             switch(b.effect)
             {
                 case Effect.Move:
-                    int t=Board.Step(u.Cell,b.power,0);
-                    if(t!=u.Cell&&!Blocked(u,t,true))
+                    if(SkillPath(u,b.power,true,out int t))
                     {
                         Emit(PulseEvent.Dash,u,t);
                         u.From=u.Cell; u.Cell=u.Destination=t; u.MovedAt=Tick;
@@ -233,7 +235,7 @@ namespace Neon.Pulse
             if(b.effect!=Effect.Mark&&b.effect!=Effect.DelaySwap&&b.effect!=Effect.Stun)return;
             int affected=0;
             foreach(var other in impacts)
-                if(other.Cast==h.Cast&&other.Beat.group==b.group)affected|=other.Landed;
+                if(other.Cast==h.Cast&&b.MatchesDamage(other.Beat))affected|=other.Landed;
             foreach(var v in Units)
             {
                 if((affected&(1<<v.Id))==0)continue;

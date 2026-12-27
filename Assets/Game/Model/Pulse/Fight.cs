@@ -50,7 +50,7 @@ namespace Neon.Pulse
             if(shuffle)
             {
                 Shuffle(u.Stack);
-                int one=u.Stack.FindIndex(s=>s.cost<=1);
+                int one=u.Stack.FindIndex(s=>s.cost<=Rules.startPoints);
                 if(one>1)
                 {
                     int i=Next(2);
@@ -200,8 +200,7 @@ namespace Neon.Pulse
             foreach(var beat in s.beats)
             {
                 if(beat.effect!=Effect.Move||beat.power>=0)continue;
-                int to=Board.Step(u.Cell,-1,0);
-                if(to==u.Cell||Blocked(u,to,true)){Emit(PulseEvent.Invalid,u,-3);return;}
+                if(!SkillPath(u,beat.power,true,out _)){Emit(PulseEvent.Invalid,u,-3);return;}
             }
             u.Sp-=s.cost; u.Stats.Paid+=s.cost;u.Stats.Skills++;
             Stats.Count(u.Stats.Played,s.id);
@@ -209,6 +208,22 @@ namespace Neon.Pulse
             Discard(u,slot,Rules.refillTicks);
             Use(u,s,order.Key,slot);
         }
+        // Skill moves require the entire path. Previewing the route must never
+        // credit a wall owner or mutate any other combat state.
+        internal bool SkillPath(Unit u,int delta,bool attempt,out int destination)
+        {
+            destination=u.Cell;
+            if(delta==0 || delta< -3 || delta>3)return false;
+            int step=Math.Sign(delta);
+            for(int n=Math.Abs(delta);n>0;n--)
+            {
+                int next=Board.Step(destination,step,0);
+                if(next==destination || Blocked(u,next,attempt))return false;
+                destination=next;
+            }
+            return true;
+        }
+
         bool Blocked(Unit u,int cell,bool attempt)
         {
             foreach(var other in Units)if(other!=u && other.Alive && other.Side==u.Side &&

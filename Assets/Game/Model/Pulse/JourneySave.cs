@@ -154,7 +154,7 @@ namespace Neon.Pulse
                 foreach(string id in draft)if(p<next.Length && next[p]==id)p++;
                 if(p!=next.Length)return false;
                 int removed=draft.Count-next.Length;
-                if(removed>0 && !next.Any(id=>Book.Find(id).cost<=1))return false;
+                if(removed>0 && !next.Any(id=>Book.Find(id).cost<=Book.rules.startPoints))return false;
                 // A removed card or a later replacement can lose an upgrade.
                 bool replaced=s.sector==3 || (s.sector==2 && s.node==Node.Route);
                 int max=s.enhanced.Length+removed+(replaced?1:0);

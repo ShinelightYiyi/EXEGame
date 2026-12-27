@@ -17,6 +17,15 @@ namespace Neon.Pulse
         {
             if(d.Page==Panel.Versus)
             {
+                if(i>=0&&i<=2)
+                {
+                    var issues=SignalDeck.Check(d.Book,d.Book.openings?.standard,d.Book.reserve);
+                    if(d.Book.reserve==null||issues.Count>0)
+                    {
+                        Message("请在战斗设计器检查标准赛预设    /    "+(issues.Count==0?"备牌缺失":issues[0]),3);
+                        return;
+                    }
+                }
                 switch(i)
                 {
                     case 0:case 1:
@@ -24,7 +33,7 @@ namespace Neon.Pulse
                         d.Side=0;d.Round=1;d.InputDelay=1;
                         d.Ready=false;d.PeerReady=i==0;d.ScoreA=d.ScoreB=d.ScoreDraws=0;d.Winner=-1;
                         d.ResetDeck();d.Rival.Clear();d.RivalSpare.Clear();
-                        d.Rival.AddRange(d.Book.deck);d.RivalSpare.AddRange(d.Book.reserve);
+                        d.Rival.AddRange(d.Main);d.RivalSpare.AddRange(d.Spare);
                         d.Detail="";modeSeed=Environment.TickCount;
                         Go(Panel.Pairing);break;
                     case 2:d.Status="局域网直连使用 TCP "+Port+"，限可信网络。";Go(Panel.Connect);break;
@@ -65,6 +74,8 @@ namespace Neon.Pulse
             {
                 if(i<d.Book.skills.Count)
                 {
+                    if(d.Main.Count!=6||d.Spare.Count!=2||(uint)d.Replacing>=8)
+                    {Switch(loadoutParent);Message("配牌已变化，请重新选择牌位");return;}
                     string id=d.Book.skills[i].id;
                     int old=d.Main.IndexOf(id);
                     if(old<0&&d.Spare.Contains(id))old=d.Spare.IndexOf(id)+6;
@@ -79,6 +90,8 @@ namespace Neon.Pulse
             bool between=d.Page==Panel.Interval;
             if(i>=0&&i<8)
             {
+                if(d.Main.Count!=6||d.Spare.Count!=2||d.Selection>=8)
+                {d.Selection=-1;Message("需要六张主牌和两张备牌，请重置牌组");return;}
                 if(d.Selection==-1){d.Selection=i;return;}
                 if(d.Selection==i){d.Selection=-1;return;}
                 if(between&&((d.Selection<6)==(i<6)||changed))

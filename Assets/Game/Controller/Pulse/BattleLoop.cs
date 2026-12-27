@@ -68,11 +68,25 @@ namespace Neon.Pulse
             };
             f.Preview(f.B,skill);
         }
+        Skill lessonCounter;
         void Lesson(int index)
         {
             d.Mode=Mode.Drill;d.Side=0;d.Lesson=index;d.Trip=null;
             var f=new Fight(d.Book,6,false,true);
-            f.AddHero(0,6,index==2?new[]{"arc","guard","volta","tag"}:d.Book.deck);
+            lessonCounter=d.Book.openings?.Counter(d.Book);
+            if(index==2&&lessonCounter==null)
+            {
+                Switch(Panel.Practice);
+                Message("请先在战斗设计器设置能在格挡后支付的反击牌",3);
+                return;
+            }
+            var deck=d.Book.deck;
+            if(index==2)
+            {
+                deck=new System.Collections.Generic.List<string>{lessonCounter.id};
+                foreach(string id in d.Book.deck)if(id!=lessonCounter.id)deck.Add(id);
+            }
+            f.AddHero(0,6,deck);
             f.AddEnemy(index==2?1:0,6);
             drillAt=57;passed=guardSuccess=0;
             d.Status=LessonHint();
@@ -83,7 +97,7 @@ namespace Neon.Pulse
             0=>"白圈闭合时按 "+d.Keys.Guard+"，完美格挡获得 1 点。",
             1=>"白刃无法格挡。看到实心标记后，离开它所在的格子。",
             _=>guardSuccess>0?"完美格挡 +1 点    /    对准敌人所在行，按 "+d.Keys.Skill(0)+" 反击。":
-                "按 "+d.Keys.Guard+" 完美挡住红色重炮，再按 "+d.Keys.Skill(0)+" 打出光轨斩。"
+                "按 "+d.Keys.Guard+" 完美挡住红色重炮，再按 "+d.Keys.Skill(0)+" 打出"+lessonCounter.title+"。"
         };
         void NextLesson()
         {
@@ -110,7 +124,7 @@ namespace Neon.Pulse
                 }
                 if(e.Kind==PulseEvent.Strike&&e.Source==1&&d.Lesson==1&&!e.Hit.Hits(f.A))
                     passed=f.Tick+98;
-                if(e.Kind==PulseEvent.Damage&&e.Source==1&&d.Lesson==2&&guardSuccess>0&&e.Hit.Cast.Skill?.id=="arc")
+                if(e.Kind==PulseEvent.Damage&&e.Source==1&&d.Lesson==2&&guardSuccess>0&&e.Hit.Cast.Skill==lessonCounter)
                     passed=f.Tick+98;
             }
             if(guardSuccess>0&&f.Tick-guardSuccess>430){Lesson(2);return;}

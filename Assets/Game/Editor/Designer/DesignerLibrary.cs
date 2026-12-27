@@ -196,9 +196,12 @@ namespace Neon.Editor
             if (visible == 0) Hint("未找到技能。请检查名称或 ID。");
             GUILayout.EndScrollView();
             GUILayout.Space(6);
-            using (new EditorGUI.DisabledScope(Current == null || Signal && book.deck.Count >= 9))
-                if (Button("加入起手牌组", "追加当前技能，允许多份"))
-                    Apply("追加起手牌", () => book.deck.Add(Current.id), 1);
+            var destination=Signal&&tab==1&&book.openings!=null?
+                book.openings.Adventure(book,Mathf.Clamp(openingTab,0,2)):book.deck;
+            using (new EditorGUI.DisabledScope(Current==null||destination==null||Signal&&
+                (destination.Count>=9||tab==1&&openingTab>=3)))
+                if (Button("加入起手牌组", "追加到选中的远征预组，其他页默认为第一套。"))
+                    Apply("追加起手牌", () => destination.Add(Current.id), 1);
         }
 
         void AddSkill(Skill source)
@@ -220,7 +223,7 @@ namespace Neon.Editor
             switch (tab)
             {
                 case 0: if (Signal) DrawSignalSkill(width); else DrawSkill(width); break;
-                case 1: DrawDeck(); if (Signal) DrawReserve(); break;
+                case 1: if(Signal)DrawOpenings();else DrawDeck(book.deck); break;
                 case 2: if (Signal) DrawSignalParameters(width); else DrawTuning(width); break;
                 case 3: DrawIssues(); break;
             }
@@ -240,37 +243,37 @@ namespace Neon.Editor
             Hint(ActivePath);
         }
 
-        void DrawDeck()
+        void DrawDeck(List<string> cards,bool standard=false)
         {
-            Heading("起手牌组", $"{book.deck.Count} 张");
-            Hint(Signal ? "冒险允许 5–9 张，竞技要求 6 张不同技能。下方单独检查竞技资格与备牌。" :
+            Heading(standard?"标准赛主牌":"起手牌组", $"{cards.Count} 张");
+            Hint(standard?"前两张为起手。六张主牌和两张备牌不得重复。":Signal ? "每套远征起手允许 5–9 张，首战按牌序发牌。左侧按钮可追加选中的技能。" :
                 "每行代表一份。通过下拉框替换技能，或从左侧直接追加。相同技能可以重复加入。");
             if (book.skills.Count == 0) return;
             string[] names = book.skills.Select(s => s.title + "   ·   " + s.id).ToArray();
-            for (int i = 0; i < book.deck.Count; i++)
+            for (int i = 0; i < cards.Count; i++)
             {
-                int index = book.skills.FindIndex(s => s.id == book.deck[i]);
+                int index = book.skills.FindIndex(s => s.id == cards[i]);
                 Rect r = Row(32);
                 Text(new Rect(2, r.y, 30, 30), (i+1).ToString("00"), Muted);
                 int chosen = EditorGUI.Popup(new Rect(33, r.y + 6, r.width - 253, 20), index, names);
-                if (chosen >= 0 && chosen != index) book.deck[i] = book.skills[chosen].id;
+                if (chosen >= 0 && chosen != index) cards[i] = book.skills[chosen].id;
                 using (new EditorGUI.DisabledScope(i == 0))
-                    if (Press(new Rect(r.xMax-212,r.y,44,27),"上移","前移一位")) Swap(i,i-1);
-                using (new EditorGUI.DisabledScope(i == book.deck.Count-1))
-                    if (Press(new Rect(r.xMax-165,r.y,44,27),"下移","后移一位")) Swap(i,i+1);
+                    if (Press(new Rect(r.xMax-212,r.y,44,27),"上移","前移一位")) Swap(cards,i,i-1);
+                using (new EditorGUI.DisabledScope(i == cards.Count-1))
+                    if (Press(new Rect(r.xMax-165,r.y,44,27),"下移","后移一位")) Swap(cards,i,i+1);
                 using (new EditorGUI.DisabledScope(index < 0))
                     if (Press(new Rect(r.xMax-118,r.y,56,27),"编辑","跳转到技能工坊")) { beatIndex = sourceIndex = 0; Navigate(0, index); }
-                using (new EditorGUI.DisabledScope(book.deck.Count <= (Signal ? 5 : 2)))
+                using (new EditorGUI.DisabledScope(standard||cards.Count <= (Signal ? 5 : 2)))
                     if (Press(new Rect(r.xMax-59,r.y,58,27),"移除","仅从牌组移除此份",false,true))
-                        Apply("移除起手牌", () => book.deck.RemoveAt(i), 1);
+                        Apply("移除起手牌", () => cards.RemoveAt(i), 1);
             }
-            if (book.deck.Count > 0)
-                Hint($"共 {book.deck.Distinct().Count()} 种技能。新对局使用已调整的牌组。");
+            if (cards.Count > 0)
+                Hint($"共 {cards.Distinct().Count()} 种技能。新对局使用已调整的牌组。");
         }
 
-        void Swap(int a, int b) => Apply("调整牌序", () =>
+        void Swap(List<string> cards,int a, int b) => Apply("调整牌序", () =>
         {
-            string card = book.deck[a]; book.deck[a] = book.deck[b]; book.deck[b] = card;
+            (cards[a],cards[b])=(cards[b],cards[a]);
         }, 1);
     }
 }

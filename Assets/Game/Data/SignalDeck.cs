@@ -2,6 +2,39 @@ using System.Collections.Generic;
 
 namespace Neon
 {
+    [System.Serializable]
+    public sealed class OpeningSets
+    {
+        // The first expedition uses CombatBook.deck for compatibility with saved
+        // books. All remaining presets own their lists, including the duel.
+        public List<string> tempo=new(){"wisp","lance","tag","arc","twin","guard"};
+        public List<string> trap=new(){"volta","rift","twin","ember","guard","tag"};
+        public List<string> standard=new(){"volta","guard","arc","tag","wisp","lance"};
+        public string counter="arc";
+        public string[] names={"反击","换手","封路"};
+        public string[] tips={"天雷逼走，镜盾保位，等对手出手再赚点。","让刀与枪交替命中，用变招加快出牌。","先锁住空格，再用白刃和双行压缩退路。"};
+
+        public List<string> Adventure(CombatBook book,int index)=>index switch
+        {
+            1=>tempo,2=>trap,_=>book.deck
+        };
+
+        public void Rename(string from,string to)
+        {
+            foreach(var list in new[]{tempo,trap,standard})
+                if(list!=null)for(int i=0;i<list.Count;i++)if(list[i]==from)list[i]=to;
+            if(counter==from)counter=to;
+        }
+
+        public Skill Counter(CombatBook book)
+        {
+            bool Usable(Skill s)=>s!=null&&s.cost<=System.Math.Min(book.rules.maxPoints,book.rules.startPoints+1)&&
+                s.beats!=null&&s.beats.Exists(b=>b!=null&&b.effect==Effect.Damage&&b.power>0);
+            var selected=book.Find(counter);
+            return Usable(selected)?selected:book.skills.Find(Usable);
+        }
+    }
+
     // This check has no dependency on the Editor. It is safe to run on both sides of a between-round trade.
     public static class SignalDeck
     {

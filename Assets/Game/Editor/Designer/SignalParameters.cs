@@ -44,11 +44,11 @@ namespace Neon.Editor
                 Apply("调整备牌",()=>{
                     book.reserve=book.reserve.Take(2).ToList();
                     foreach(var s in book.skills)
-                        if(book.reserve.Count<2 && !book.deck.Contains(s.id) && !book.reserve.Contains(s.id)) book.reserve.Add(s.id);
+                        if(book.reserve.Count<2 && !book.openings.standard.Contains(s.id) && !book.reserve.Contains(s.id)) book.reserve.Add(s.id);
                 },1);
-            var report=SignalDeck.Check(book,book.deck,book.reserve);
-            int cost=book.deck.Sum(id=>book.Find(id)?.cost ?? 0);
-            Hint($"主牌总费 {cost} / 12   ·   "+(report.Count==0 ? "可用于标准赛" : "未通过标准赛检查。冒险可另行保存。"),report.Count>0);
+            var report=SignalDeck.Check(book,book.openings.standard,book.reserve);
+            int cost=book.openings.standard.Sum(id=>book.Find(id)?.cost ?? 0);
+            Hint($"主牌总费 {cost} / 12   ·   "+(report.Count==0 ? "可用于标准赛" : "未通过标准赛检查。远征仍可运行，对战入口将停用。"),report.Count>0);
             foreach(var line in report) Hint("• "+line,true);
         }
 

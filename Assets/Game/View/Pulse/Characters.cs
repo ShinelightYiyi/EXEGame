@@ -13,7 +13,9 @@ namespace Neon.Pulse
         float size,side,time,idle,lean,bend,wind,anticipate,attack,hurt,guard,stride;
         float drive,launch,settle,recoil,follow,brace,landing,frontLift,rearLift,deflect,parry,shieldOn;
         int stage;
-        bool reduced,blade,shoot,ultimate,downstroke;
+        bool reduced,blade,shoot,ultimate,downstroke,carryIn,carryOut;
+        float bridge,repel;
+        bool CloseUp=>size>=1.4f;
         Color accent,armor,under;
         // Only event history lives here. The pose itself is sampled from the
         // simulation clock, so a repeated render during hit-stop cannot drift.
@@ -97,13 +99,14 @@ namespace Neon.Pulse
             cancelled.Add(hit);
         }
 
-        // Each contact borrows part of its following gap for recovery. The next
-        // stroke starts from a resting hand even when the two hits are 13 ticks apart.
+        // Each contact borrows part of its following gap for recovery. Consecutive
+        // cuts meet at one ready pose instead of sheathing between the two.
         void ActionPose(Fight f,Unit u,ref History h)
         {
             int age=f.Tick-u.ActionStart, end=u.ActionEnd-u.ActionStart;
             ultimate=u.Action==Act.Finish;
-            downstroke=false;
+            downstroke=carryIn=carryOut=false;
+            bridge=0;
             blade=u.Action==Act.Blade||ultimate;
             shoot=u.Action==Act.Shot;
             stage=ultimate?2:u.Action==Act.Blade?Mathf.Clamp(u.Variant,0,2):0;
@@ -144,6 +147,11 @@ namespace Neon.Pulse
                     blade=ultimate||key.cue==Cue.Slash;
                     shoot=!blade&&key.cue==Cue.Laser;
                     if(!ultimate&&blade)stage=prior>=0?1:0;
+                    if(blade&&!reduced)
+                    {
+                        carryIn=prior>=0 && (ultimate||past?.cue==Cue.Slash);
+                        carryOut=following<u.ActionEnd-u.ActionStart && (ultimate||next?.cue==Cue.Slash);
+                    }
                 }
             }
             int elapsed=age-contact;
@@ -160,6 +168,16 @@ namespace Neon.Pulse
             attack=launch*(1-settle);
             drive=prep*(1-settle);
             if(reduced)return;
+            if(ultimate)
+            {
+                // Continue coiling through a long telegraph. The pressure peaks
+                // before launch, so the strike still lands at its authored tick.
+                float coil=Ease((age-begin)/Mathf.Max(1,contact-begin-lead));
+                drive*=.52f+.48f*coil;
+                brace=prep*(.46f*coil+.54f*load)*(1-launch);
+                anticipate=prep*(.34f+.28f*coil+.38f*load)*(1-launch);
+            }
+            bridge=carryOut&&elapsed>=0?settle:carryIn&&elapsed<0?1-drive:0;
             recoil=Ease((elapsed+1)/2f)*(1-Ease((elapsed-1)/Mathf.Min(8,tail)));
             follow=Ease((elapsed+1)/3f)*(1-settle);
         }
@@ -194,6 +212,9 @@ namespace Neon.Pulse
             hurt=h.Impact*(1-Ease(since/(10+7*h.Impact)))*(reduced?.18f:1);
             deflect=reduced||u.HitAt==u.LastHit?0:1-Ease(since/10);
             parry=reduced?0:1-Ease((tick-h.ParryAt)/9f);
+            int parryAge=tick-h.ParryAt;
+            repel=reduced || (u.Action!=Act.Guard&&u.Action!=Act.Idle) || u.Moving?0:
+                Ease((parryAge+1)/4f)*(1-Ease((parryAge-3)/9f));
             shieldOn=reduced?0:1-Ease((tick-h.ShieldAt)/10f);
             guard=0;
             if(u.Guarding)guard=.44f+.56f*Ease((tick-u.GuardAt)/3f);
@@ -220,7 +241,9 @@ namespace Neon.Pulse
             lean=direction*push*(u.Dashing?13:7)-stopDirection*landing*(u.Dashing?6:3)-hurt*8+guard*2+parry*3;
             bend=push*(u.Dashing?7:2)+landing*(u.Dashing?6:3)+guard*4
                 +kinetic*(anticipate*2+brace*(stage==2?5:2)+follow*2)+hurt*3;
-            wind=push*(u.Dashing?1.55f:.77f)+landing*.42f+kinetic*(attack*.49f+follow*.49f+anticipate*.27f);
+            lean+=bridge*3+repel*2;
+            bend+=bridge*1.8f+parry*2.1f+repel*1.2f;
+            wind=bridge*.54f+repel*.71f+push*(u.Dashing?1.55f:.77f)+landing*.42f+kinetic*(attack*.49f+follow*.49f+anticipate*.27f);
         }
 
         void Echo(Unit u)
@@ -269,6 +292,14 @@ namespace Neon.Pulse
             D(knee,4.4f,near?under:Steel);
             L(knee+V(0,1),knee+V(3,-1),1.7f,accent);
             Quad(ankle+V(-4,3),ankle+V(3,4),ankle+V(10,-2),ankle+V(-4,-2),Black);
+            if(CloseUp)
+            {
+                Quad(ankle+V(-3,2),ankle+V(2,3),ankle+V(6,.5f),ankle+V(-3,.5f),near?Steel:Coal);
+                L(ankle+V(-3,3),ankle+V(2,3.7f),1,Silver);
+                L(ankle+V(4,2),ankle+V(7,0),1,accent);
+                L(Vector2.Lerp(knee,ankle,.29f)-V(1,0),Vector2.Lerp(knee,ankle,.64f)-V(1,0),.8f,Steel);
+                L(knee+V(-2,2.6f),knee+V(1,3),.8f,near?armor:Silver);
+            }
             L(ankle+V(-2,-1),ankle+V(9,-1),1.6f,near?armor:Silver);
         }
 
@@ -288,8 +319,11 @@ namespace Neon.Pulse
                 var next=normal*(3.5f-i*.56f);
                 if(i==1)previous=normal*3.5f;
                 Quad(p+previous,q+next,q-next,p-previous,cloth);
+                if(index==0 && i==4)
+                    L(p-previous*.46f,q-next*.46f,CloseUp?.82f:1.05f,White);
+                if(CloseUp && index==0 && i<=3)
+                    Quad(p+previous*.49f,q+next*.49f,q+next,p+previous,Alpha(Black,.18f));
                 previous=next;
-                if (index==0 && i==4) L(p+V(0,2.3f),q+V(0,1.4f),1.3f,White);
                 p=q;
             }
         }
@@ -303,14 +337,19 @@ namespace Neon.Pulse
             float footwork=reduced?0:1;
             // Shift the hips before the shoulder. The front sole comes down at
             // contact while the trailing foot and its heel stay planted.
-            float weight=footwork*(reach*6-load-hurt*2+parry*2);
-            var hip=V(weight,31-bend);
-            var chest=hip+V(lean+3+footwork*(reach*7-anticipate*4-recoil*(shoot?4:0)),19+idle*1.2f);
-            var head=chest+V(1+.26f*lean,16-guard*2-footwork*(brace+hurt));
+            float rest=footwork*(1-Mathf.Clamp01(drive+bridge+guard+stride+parry+repel+hurt));
+            float breath=rest*Mathf.Sin(time*4.2f-.73f);
+            bool low=downstroke||stage==1;
+            float cut=blade?footwork*attack:0;
+            float weight=footwork*(reach*6-load-hurt*2-parry*1.5f+repel*3+bridge*2+cut*(heavy?2:0));
+            var hip=V(weight,31-bend+cut*(low?-3:heavy?-1:1.5f));
+            var chest=hip+V(lean+3+footwork*(reach*7-anticipate*4-recoil*(shoot?4:0))+breath*.45f,
+                19+idle*1.2f+cut*(low?-1.5f:heavy?-1:1));
+            var head=chest+V(1+.26f*lean+cut*1.7f,16-guard*2-footwork*(brace+hurt)-breath*.49f);
             float step=blade?footwork*Mathf.Sin(Mathf.PI*launch)*4:0;
             float reset=blade?footwork*Mathf.Sin(Mathf.PI*settle)*2:0;
             var rear=V(-18-stride*8,2+rearLift*(u.Dashing?12:8));
-            var front=V(13+footwork*reach*7+stride*5,2+frontLift*8+step+reset);
+            var front=V(13+footwork*reach*7+cut*(heavy?3:0)+stride*5+bridge*4,2+frontLift*8+step+reset);
             Boot(hip-V(4,0),V(-10+weight*.46f-stride*7,17-bend*.42f+rearLift*4),rear,false);
             Boot(hip+V(3,0),V(14+weight*.65f+footwork*reach*3+stride*4,18-bend*.26f+frontLift*5),front,true);
             Scarf(chest+V(-4,7),1);
@@ -319,14 +358,24 @@ namespace Neon.Pulse
             Tri(chest-V(8,0),hip+V(1,-3),hipTail,under);
             Tri(chest+V(-6,-4),hip-V(3,2),hipTail+V(5,3),Coal);
             L(hipTail,hip-V(4,3),1.7f,accent);
-            var off=chest+V(11-attack*22+brace*3,guard*15-11+brace*5+parry*3);
+            var off=chest+V(11-attack*22+brace*3-cut*12+repel*3,guard*15-11+brace*5+parry*3-cut*(low?3:6));
             Plate(chest+V(4,1),off,5,3.5f,Steel,Silver);
             D(off,4,Black);
+            if(CloseUp||cut>.35f)D(off,2,Steel);
             Plate(hip,chest,8,11,Coal,under);
             Quad(chest+V(-9,3),chest+V(9,4),chest+V(6,-4),hip+V(-1,3),armor);
             Tri(hip+V(-7,1),chest+V(-6,-1),hip+V(3,2),under);
             L(hip+V(-9,1),hip+V(8,2),4,Black);
             L(hip+V(2,2),hip+V(7,2),2,accent);
+            if(CloseUp)
+            {
+                var clasp=hip+V(-5,2);
+                Quad(clasp+V(-2,1),clasp+V(4,2),clasp+V(3,-2),clasp+V(-3,-2),Steel);
+                L(clasp+V(0,-.4f),clasp+V(2,.2f),.9f,Silver);
+                L(hipTail+V(4,1),hip-V(7,2),.85f,Silver);
+                Tri(chest+V(-1,-3),chest+V(7,-6),hip+V(3,3),Steel);
+                L(chest+V(4,-6),hip+V(4,4),.95f,Silver);
+            }
             D(chest+V(4,-1),5,Black);D(chest+V(4,-1),3,accent);
             if(ultimate)D(chest+V(4,-1),1.5f+brace*1.4f,White);
             // Angular helmet with a swept white crest and narrow visor.
@@ -339,19 +388,43 @@ namespace Neon.Pulse
             Tri(h+V(-18,-6),h+V(-10,6),h+V(-2,-1),armor);
             Tri(h+V(1,4),h+V(8,4),h+V(2,-3),armor);
             Tri(h+V(4,-4),h+V(13,-2),h+V(7,-10),under);
+            if(CloseUp)
+            {
+                // Facets of the ceramic brow and the inset visor recess.
+                Tri(h+V(-13,2),h+V(-3,12),h+V(-6,6),under);
+                Tri(h+V(-12,6),h+V(-6,4),h+V(-10,7),armor);
+                Quad(h+V(7,9),h+V(14,4),h+V(8,4),h+V(3,6),under);
+                L(h+V(-3,7),h+V(3,8.5f),.75f,right?Silver:Rim);
+                Tri(h+V(-11,-1),h+V(-15,-5),h+V(-9,-4),under);
+                Quad(h+V(4,0),h+V(14,3),h+V(12,-1),h+V(4,-4),Black);
+                L(h+V(7,-5),h+V(9,-4.5f),.75f,Steel);
+            }
             L(h+V(5,-1),h+V(13,1),2.8f,right?Eye:Ice);
             D(h+V(-6,-2),5,Black);D(h+V(-6,-2),3,accent);
+            if(CloseUp)
+            {
+                L(h+V(6,-.2f),h+V(12,1.3f),.74f,White);
+                D(h+V(-6,-2),1.8f,Coal);
+                D(h+V(-6,-2),.97f,right?Eye:Ice);
+                L(h+V(-10,-.3f),h+V(-7,2.7f),.9f,Silver);
+            }
             Scarf(chest+V(-4,6),0);
             Strip(chest+V(-10,7),chest+V(10,6),3,4,accent);
+            if(CloseUp)
+            {
+                Tri(chest+V(-9,7.2f),chest+V(9,2.8f),chest+V(-9,4.3f),Alpha(Black,.2f));
+                L(chest+V(-8,9),chest+V(-2,8.6f),1,Alpha(White,.65f));
+                L(chest+V(6,7.8f),chest+V(8,7.8f),.8f,White);
+            }
             L(chest+V(-2,4),chest+V(6,4),1.3f,right?Silver:Ice);
 
-            var wrist=chest+V(10,-16);
-            float angle=-147;
+            var wrist=chest+V(10,-16+breath*.7f);
+            float angle=-147+breath*2.6f;
             if(blade)
             {
-                var ready=downstroke?V(7,9):stage==0?V(-9,-8):stage==1?V(-4,10):V(-14,-4);
-                var end=downstroke?V(21,-12):stage==0?V(25,3):stage==1?V(24,-15):V(29,-5);
-                float raised=downstroke?-260:stage==0?-118:stage==1?-236:-169;
+                var ready=downstroke?V(21,7):stage==0?V(-9,-8):stage==1?V(-10,11):V(-14,-4);
+                var end=downstroke?V(24,-15):stage==0?V(25,3):stage==1?V(24,-15):V(29,-5);
+                float raised=downstroke?-278:stage==0?-118:stage==1?-228:-169;
                 float contact=downstroke?-389:stage==0?29:stage==1?-381:0;
                 float sweep=Mathf.Sin(launch*Mathf.PI);
                 float turn=downstroke||stage==1?-1:1;
@@ -364,21 +437,44 @@ namespace Neon.Pulse
                 }
                 else
                 {
-                    // Move the wrist along a lifted arc through the cut. At
-                    // recovery, rotate by the shortest path back to the hip.
-                    var start=Vector2.Lerp(wrist,chest+ready,drive);
+                    // Both adjoining beats pass through this same orientation.
+                    // Keep the blade clear of the face between consecutive strokes.
+                    var relay=chest+V(22,3);
+                    const float relayAngle=54;
+                    var start=Vector2.Lerp(carryIn&&launch<1?relay:wrist,chest+ready,drive);
                     var contactHand=chest+end+V(2*follow,turn*follow*2);
-                    wrist=Vector2.Lerp(start,contactHand,attack)+V(sweep*5,sweep*(stage==1||downstroke?1:12));
-                    angle=launch<1?Mathf.Lerp(Mathf.Lerp(-147,raised,drive),contact,launch)
-                        :Mathf.Lerp(-147,(contact<-300?contact+360:contact)+release,attack);
+                    float target=contact<-300?contact+360:contact;
+                    if(carryOut && launch>=1)
+                    {
+                        wrist=Vector2.Lerp(contactHand,relay,settle);
+                        angle=Mathf.Lerp(target+release,relayAngle,settle);
+                    }
+                    else
+                    {
+                        wrist=Vector2.Lerp(start,contactHand,attack)+V(sweep*5,sweep*(low?1:heavy?8:11));
+                        float from=carryIn?relayAngle-360:-147;
+                        angle=launch<1?Mathf.Lerp(Mathf.Lerp(from,raised,drive),contact,launch)
+                            :Mathf.Lerp(-147,target+release,attack);
+                    }
                 }
             }
             else if(shoot)
                 wrist=Vector2.Lerp(wrist,chest+V(24-5*recoil,1+4*recoil),drive);
             else if(u.Action==Act.Left||u.Action==Act.Right)
                 wrist=Vector2.Lerp(wrist,chest+V(13+10*attack,-4+10*anticipate+9*attack),drive);
-            wrist=Vector2.Lerp(wrist,chest+V(13,4),guard);
-            angle=Mathf.Lerp(angle,-278,guard);
+            if(repel>0)
+            {
+                // The counterturn can overlap idle, but never extends the guard
+                // surface. A fresh attack cancels this gesture in Pose().
+                float cover=1-(1-guard)*(1-repel);
+                wrist=Vector2.Lerp(wrist,chest+V(16+repel*8,2-8*repel),cover);
+                angle=Mathf.Lerp(angle,72-repel*46,cover);
+            }
+            else
+            {
+                wrist=Vector2.Lerp(wrist,chest+V(16,2),guard);
+                angle=Mathf.Lerp(angle,-288,guard);
+            }
             if (shoot)
             {
                 var muzzle=wrist+V(17+4*drive-recoil*4,3+recoil*3);
@@ -393,30 +489,74 @@ namespace Neon.Pulse
                 // Foreshorten a low cut instead of letting the blade cross the
                 // ground or enter the HUD in the upper row.
                 float length=34+attack*(ultimate?12:10);
+                if(guard>0 && repel==0 && !reduced)
+                    length*=1-.7f*Mathf.Sin(guard*Mathf.PI);
                 if(d.y<-.01f)length=Mathf.Min(length,(wrist.y-3)/-d.y);
                 if(d.y>.01f)length=Mathf.Min(length,(95-wrist.y)/d.y);
                 var tip=wrist+d*Mathf.Max(8,length);
-                if(!reduced&&blade&&launch>0&&launch<1)
+                if(!reduced&&blade&&d.x>-.32f)
                 {
-                    float k=Mathf.Sin(launch*Mathf.PI);
-                    float sign=stage==1||downstroke?1:-1;
-                    var prev=wrist+Dir(angle+sign*17)*Mathf.Max(8,length*.92f);
-                    prev.y=Mathf.Clamp(prev.y,3,95);
-                    Tri(wrist+d*8,tip,prev,Alpha(accent,k*.37f));
+                    float sweep=Mathf.Sin(launch*Mathf.PI);
+                    float glint=.83f*sweep+.34f*recoil+.15f*follow;
+                    if(glint>.12f)EdgeTrail(wrist,tip,angle,low?1:-1,glint,right?Rim:accent);
                 }
+                else if(repel>.05f)
+                    EdgeTrail(wrist,tip,angle,1,repel*.66f,right?Rim:accent);
                 Strip(wrist-d*7,wrist+d*7,2,2,Black);
                 L(wrist+d*5-normal*5,wrist+d*5+normal*5,2,Silver);
                 Strip(wrist+d*6,tip,3.2f,.3f,White);
                 L(wrist+d*6+normal*2,tip,1.5f,right?Silver:Ice);
                 if(ultimate||parry>0)L(wrist+d*9,tip,1.6f,Alpha(accent,ultimate?.38f+.55f*brace:parry));
+                if(CloseUp)
+                {
+                    L(wrist+d*5-normal*4,wrist+d*5+normal*4,1,accent);
+                    Tri(wrist+d*9-normal*2,wrist+d*10,tip,under);
+                    L(wrist+d*9+normal*.3f,Vector2.Lerp(wrist,tip,.68f),.75f,accent);
+                    L(wrist-d*7-normal*1.3f,wrist-d*7+normal*1.3f,1,Silver);
+                }
             }
             else D(wrist,5+4*attack,White);
-            var elbow=(chest+wrist)*.5f+V(-8,-6);
+            var elbow=(chest+wrist)*.5f+V(-8+cut*3+repel*2,-6-cut*2-brace*2);
             Plate(chest+V(-5,0),elbow,5,6,Steel,armor);
             Plate(elbow,wrist,7,4,armor,under);
-            L(elbow+V(0,3),wrist+V(-3,1),2,Coal);
+            var forearm=(wrist-elbow).normalized;
+            var rail=Vector2.Perpendicular(forearm);
+            L(elbow+rail*3,wrist+rail-forearm*3,2,Coal);
             D(elbow,4,Black);D(elbow,2,accent);D(wrist,4.7f,Black);
+            if(CloseUp)
+            {
+                var cuff=wrist-forearm*5;
+                L(cuff-rail*2.7f,cuff+rail*2.7f,1.55f,Steel);
+                L(cuff-rail*1.8f,cuff+rail*.75f,1,accent);
+                L(elbow+rail*4,Vector2.Lerp(elbow,wrist,.47f)+rail*3,1.15f,Silver);
+                D(wrist,2.5f,Steel);D(wrist,1,accent);
+                var shoulder=chest+V(-5,0);
+                var mark=Vector2.Lerp(shoulder,elbow,.38f);
+                L(mark-V(2,0),mark+V(1,1),.9f,Silver);
+                L(mark-V(2,2),mark+V(1,-1),.9f,accent);
+            }
             if(hurt>.1f)L(hip-V(1,0),chest+V(7,0),3,Alpha(White,hurt));
+        }
+
+        // A short tapered arc at the weapon edge. This never reaches beyond
+        // the weapon's radius and is independent of the hit-path renderer.
+        void EdgeTrail(Vector2 wrist,Vector2 tip,float angle,int sign,float strength,Color tint)
+        {
+            var last=tip;
+            var inside=Vector2.Lerp(wrist,tip,.65f);
+            float reach=(tip-wrist).magnitude;
+            for(int i=1;i<=5;i++)
+            {
+                float t=i*.2f;
+                var d=Dir(angle+sign*t*(19+strength*27));
+                var next=wrist+d*(reach*(1-.15f*t));
+                next.y=Mathf.Clamp(next.y,3,95);
+                var inner=Vector2.Lerp(wrist,next,.65f+.35f*t);
+                float a=(1.15f-t)*strength;
+                Quad(last,next,inner,inside,Alpha(tint,.37f*a));
+                L(last,next,1.1f,Alpha(tint,.93f*a));
+                last=next;inside=inner;
+            }
         }
 
         void Iris(Vector2 c,float r)
@@ -541,17 +681,20 @@ namespace Neon.Pulse
         {
             bool awakened=u.Hp*2<=u.Max;
             var core=V(-hurt*6+attack*4-brace*3,53+idle*2-anticipate*3-3*brace-3*follow-hurt*2);
-            var mask=core+V(4,24);
+            var mask=core+V(4+attack*1.7f,24-2*brace+bridge*1.5f);
             // Hinged lamellae open in a fan. Negative space separates the six blades.
             for(int s=-1;s<=1;s+=2)
             {
                 for (int j=0;j<3;j++)
                 {
                     var hinge=core+V(13*s,7-j*9);
-                    float fan=anticipate+brace*(.5f-.13f*j);
-                    float angle=45-j*34+fan*(10-j*3)-attack*(14-j*3)+follow*(4-j*3)+idle*2;
+                    float hingeLoad=Ease((brace-.11f*j)/.78f);
+                    float fan=anticipate+hingeLoad*(.5f-.13f*j)+bridge*.32f;
+                    float release=attack*Ease((launch-.14f*j)/.65f);
+                    float flutter=reduced?0:Mathf.Sin(time*3.1f-.85f*j)*1.6f;
+                    float angle=45-j*34+fan*(10-j*3)-release*(14-j*3)+follow*(4-j*3)+flutter;
                     var d=Dir(angle); d.x*=s;
-                    var tip=hinge+d*(46+7*(2-j)+anticipate*5+(awakened?5:0)+(ultimate?brace*4:0));
+                    var tip=hinge+d*(46+7*(2-j)+anticipate*5+(awakened?5:0)+(ultimate?hingeLoad*4:0)-release*3);
                     var edge=tip+V(-12*s,-16);
                     var baseEdge=hinge-V(0,10);
                     Quad(hinge,tip,edge,baseEdge,Black);
@@ -562,7 +705,15 @@ namespace Neon.Pulse
                     var inset=Vector2.Lerp(hinge,tip,.57f);
                     L(inset-V(0,3),Vector2.Lerp(hinge,tip,.87f)-V(0,3),2,awakened?Eye:Coal);
                     if(awakened)L(inset,tip,2.3f,White);
-                    if(ultimate)L(hinge,inset,2,Alpha(Eye,Mathf.Clamp01(brace*(1.6f-j*.3f))));
+                    if(ultimate)L(hinge,inset,2,Alpha(Eye,hingeLoad));
+                    if(CloseUp)
+                    {
+                        var insetEdge=Vector2.Lerp(tip,edge,.49f);
+                        Tri(Vector2.Lerp(hinge,tip,.53f),insetEdge,edge,Coal);
+                        L(Vector2.Lerp(insetEdge,edge,.16f),Vector2.Lerp(insetEdge,edge,.7f),1,Silver);
+                        D(Vector2.Lerp(hinge,tip,.34f),2.8f,Black);
+                        D(Vector2.Lerp(hinge,tip,.34f),1.45f,Silver);
+                    }
                 }
                 var shin=V(s*13,9);
                 Plate(core+V(6*s,-6),shin,9,3,Black,Steel);
@@ -570,6 +721,11 @@ namespace Neon.Pulse
                 Quad(core,core+V(18*s,0),core+V(30*s,-29),core+V(11*s,-36),Coal);
                 L(core+V(11*s,-34),core+V(28*s,-28),2,Silver);
                 L(core+V(12*s,-27),core+V(25*s,-22),2,Steel);
+                if(CloseUp)
+                {
+                    L(core+V(13*s,-29),core+V(18*s,-27),1.5f,Silver);
+                    Tri(core+V(13*s,-20),core+V(26*s,-26),core+V(19*s,-10),Steel);
+                }
             }
             D(core,26,Black);D(core,21,Steel);D(core,15,Coal);D(core,10,Silver);D(core,7,Black);
             D(core,3+3*anticipate,White);
@@ -586,17 +742,32 @@ namespace Neon.Pulse
                 Tri(mask+V(3,-3),mask+V(11*s+3,1),mask+V(10*s+3,-4),Eye);
             }
             D(mask+V(2,9),9,Rim);D(mask+V(2,9),6,Steel);D(mask+V(2,9),3,White);
-            var fist=core+V(18+attack*10-brace*7,-11+anticipate*6+(downstroke?brace*8:0));
+            if(CloseUp)
+            {
+                D(mask+V(2,9),1.45f,Black);
+                L(mask+V(-6,-2),mask+V(-1,-3),.94f,White);
+                L(mask+V(7,-2),mask+V(12,-1),.94f,White);
+                Tri(mask+V(3,-4),mask+V(7,-6),mask+V(3,-11),Steel);
+            }
+            var fist=core+V(18+attack*10+brace*4+bridge*5,-11+anticipate*6+(downstroke?brace*6:0)+bridge*5);
             Plate(core-V(12,-8),fist,10,6,Coal,Silver);
             D(core-V(12,-8),9,Black);D(core-V(12,-8),5,Silver);
-            Vector2 blade=Dir(70+anticipate*(downstroke?32:59)-attack*(downstroke?99:78)-follow*5);
+            Vector2 blade=Dir(70+anticipate*(downstroke?16:31)-attack*(downstroke?99:78)-follow*5-bridge*24);
             var n=Vector2.Perpendicular(blade);
             Strip(fist,fist+blade*57,6,0,Black);
             Strip(fist,fist+blade*57,3.7f,0,Rim);
             L(fist-n*3,fist+blade*57,1.7f,White);
-            if(awakened||anticipate>.4f)L(fist+blade*8,fist+blade*45,1.65f,Eye);
+            if(awakened||anticipate>.2f)
+                L(fist+blade*8,fist+blade*45,1.65f,Alpha(Eye,awakened?1:Ease((anticipate-.2f)/.46f)));
             L(fist-n*10,fist+n*10,3,Silver);
             D(fist,7,Coal);D(fist,3,White);
+            if(CloseUp)
+            {
+                D(fist,1.5f,Eye);
+                L(fist+n*7,fist+n*9,1.4f,Rim);
+                L(fist-n*7,fist-n*9,1.4f,Rim);
+                L(fist+blade*9+n*1.5f,fist+blade*26+n,1,Silver);
+            }
         }
     }
 }

@@ -9,6 +9,8 @@ namespace Neon.MotionLab
         public const string Board="board.enter", Scene="scene.wipe", Opening="battle.open",
             Result="battle.result", Point="point.gain", Critical="hit.critical", Parry="guard.perfect",
             Deal="card.deal", Draw="card.draw", Hover="card.hover", Confirm="card.confirm";
+        public const string Panel="menu.enter", Focus="menu.focus", Trade="deck.trade",
+            Spend="card.spend", Denied="card.denied", Tally="report.tally";
     }
 
     /// <summary>Authored in milliseconds for easy comparison with Docs/CombatDesign.md.</summary>
@@ -35,6 +37,59 @@ namespace Neon.MotionLab
             }
         }
 
+        // Interface clips are independent of the six environment profiles.
+        // Old stage assets keep all eleven semantic bindings intact.
+        public static List<MotionClip> Catalog()
+        {
+            var all=Create();
+            all.AddRange(Interface());
+            return all;
+        }
+        public static List<MotionClip> Interface()
+        {
+            var b=new Builder();
+            b.Add(MotionIds.Panel,"界面 · 面板入场",216)
+                .Track(Y,"落位",0,174,26,-1)
+                .Track(Y,"贴合",174,216,-1,0,Smooth)
+                .Track(Alpha,"显现",0,139,.15f,1)
+                .Track(Progress,"展开分隔线",0,216,0,1)
+                .Track(Glow,"引导点",48,216,.75f,0)
+                .Mark(139,"clear","文字显现");
+            b.Add(MotionIds.Focus,"界面 · 选择指示",124)
+                .Track(Progress,"滑动",0,104,0,1)
+                .Track(Glow,"点亮",0,38,0,.84f)
+                .Track(Glow,"收光",38,124,.84f,0)
+                .Track(Scale,"压缩",0,53,.76f,1.13f)
+                .Track(Scale,"复原",53,124,1.13f,1,Smooth);
+            b.Add(MotionIds.Trade,"配牌 · 两槽交换",245)
+                .Track(Progress,"两牌交错",0,225,0,1,Smooth)
+                .Track(Y,"错层",0,110,0,-27)
+                .Track(Y,"合拢",110,228,-27,0,InCubic)
+                .Track(Scale,"缩小",0,104,1,.85f)
+                .Track(Scale,"归位",104,245,.85f,1,BackOut)
+                .Track(Glow,"对接",118,212,0,.85f)
+                .Track(Glow,"熄灭",212,245,.85f,0)
+                .Mark(225,"land","落入新牌位");
+            b.Add(MotionIds.Spend,"手牌 · 出牌上提",133)
+                .Track(Y,"抬手",0,62,0,-16)
+                .Track(Y,"离场",62,133,-16,-48,InCubic)
+                .Track(Scale,"放大",0,47,1,1.08f)
+                .Track(Scale,"收束",47,133,1.08f,.75f,Smooth)
+                .Track(Alpha,"消隐",34,110,1,0,Smooth)
+                .Track(Trail,"光带",0,121,1,0)
+                .Mark(63,"release","牌面消隐");
+            b.Add(MotionIds.Denied,"手牌 · 费用不足",172)
+                .Track(X,"推开",0,32,0,-6)
+                .Track(X,"轻弹",32,79,-6,4,Smooth)
+                .Track(X,"复位",79,172,4,0)
+                .Track(Glow,"费用提示",0,172,1,0,Smooth);
+            b.Add(MotionIds.Tally,"结算 · 逐项计数",360,7,18)
+                .Track(Progress,"计数",0,360,0,1)
+                .Track(Glow,"落笔",94,221,0,.6f)
+                .Track(Glow,"淡出",221,360,.6f,0,Smooth)
+                .Mark(468,"total","统计完成");
+            return b.All;
+        }
         public static List<MotionClip> Create()
         {
             var b=new Builder();

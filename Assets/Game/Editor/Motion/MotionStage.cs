@@ -100,6 +100,30 @@ namespace Neon.MotionLab.Editor
                         Card(x+(i-(clip.parts-1)*.5f)*102*(reduced?1:part.Progress),y,part);
                     }
                     break;
+                case MotionIds.Panel:
+                    Box(x+f.X,y+f.Y,232*f.Scale,110*f.Scale,Tint(Ink,f.Alpha));
+                    Box(x+f.X-108+108*f.Progress,y+f.Y-33,216*f.Progress,2,Tint(Blue,f.Alpha));
+                    Text(x+f.X,y+f.Y,"配牌与整备",18,Tint(Paper,f.Alpha));
+                    break;
+                case MotionIds.Focus:
+                    for(int i=-1;i<=1;i++)Box(x,y+i*38,198,30,Ink);
+                    Box(x-107,y+38*(2*(reduced?1:f.Progress)-1),6,29*f.Scale,Blue);
+                    break;
+                case MotionIds.Trade:
+                    float cross=(reduced?1:f.Progress)*2-1;
+                    Card(x+span*.66f*cross,y,f);
+                    var opposite=f;opposite.Y=-f.Y;
+                    Card(x-span*.66f*cross,y,opposite);
+                    break;
+                case MotionIds.Tally:
+                    for(int i=0;i<Mathf.Min(clip.parts,7);i++)
+                    {
+                        var line=MotionSampler.Sample(clip,time,i,strength,reduced);
+                        float amount=(reduced?1:line.Progress)*(135-i*10);
+                        Box(x-82+amount*.5f,y+(i-3)*21,amount,7,Color.Lerp(Ink,Blue,line.Glow));
+                        Text(x+76,y+(i-3)*21,Mathf.RoundToInt(amount).ToString(),13,Ink);
+                    }
+                    break;
                 case MotionIds.Confirm:
                     Box(x+span,y+37,34,36,Ink);
                     Card(x+span*(reduced?1:f.Progress),y+37*(reduced?1:f.Progress),f);

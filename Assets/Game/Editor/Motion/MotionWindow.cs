@@ -159,7 +159,7 @@ namespace Neon.MotionLab.Editor
                 if (GUILayout.Button("补齐缺少的默认 ID"))
                 {
                     Record();
-                    foreach (var c in MotionDefaults.Create())
+                    foreach (var c in MotionDefaults.Catalog())
                         if (!library.clips.Exists(item=>item!=null && item.id==c.id)) library.clips.Add(c);
                     Dirty();
                 }

@@ -1013,3 +1013,513 @@ MonoBehaviour:
     - id: badge
       name: "\u89D2\u6807\u8F7B\u4EAE"
       time: 0.23
+  - id: menu.enter
+    name: "\u754C\u9762 \xB7 \u9762\u677F\u5165\u573A"
+    duration: 0.216
+    stagger: 0
+    intensity: 1
+    parts: 1
+    tracks:
+    - name: "\u843D\u4F4D"
+      enabled: 1
+      channel: 1
+      start: 0
+      duration: 0.174
+      from: 26
+      to: -1
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u8D34\u5408"
+      enabled: 1
+      channel: 1
+      start: 0.174
+      duration: 0.042
+      from: -1
+      to: 0
+      intensity: 1
+      easing: 1
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u663E\u73B0"
+      enabled: 1
+      channel: 4
+      start: 0
+      duration: 0.139
+      from: 0.15
+      to: 1
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u5C55\u5F00\u5206\u9694\u7EBF"
+      enabled: 1
+      channel: 5
+      start: 0
+      duration: 0.216
+      from: 0
+      to: 1
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u5F15\u5BFC\u70B9"
+      enabled: 1
+      channel: 6
+      start: 0.048
+      duration: 0.168
+      from: 0.75
+      to: 0
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    markers:
+    - id: clear
+      name: "\u6587\u5B57\u663E\u73B0"
+      time: 0.139
+  - id: menu.focus
+    name: "\u754C\u9762 \xB7 \u9009\u62E9\u6307\u793A"
+    duration: 0.124
+    stagger: 0
+    intensity: 1
+    parts: 1
+    tracks:
+    - name: "\u6ED1\u52A8"
+      enabled: 1
+      channel: 5
+      start: 0
+      duration: 0.104
+      from: 0
+      to: 1
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u70B9\u4EAE"
+      enabled: 1
+      channel: 6
+      start: 0
+      duration: 0.038
+      from: 0
+      to: 0.84
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u6536\u5149"
+      enabled: 1
+      channel: 6
+      start: 0.038
+      duration: 0.086
+      from: 0.84
+      to: 0
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u538B\u7F29"
+      enabled: 1
+      channel: 3
+      start: 0
+      duration: 0.053
+      from: 0.76
+      to: 1.13
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u590D\u539F"
+      enabled: 1
+      channel: 3
+      start: 0.053
+      duration: 0.071
+      from: 1.13
+      to: 1
+      intensity: 1
+      easing: 1
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    markers: []
+  - id: deck.trade
+    name: "\u914D\u724C \xB7 \u4E24\u69FD\u4EA4\u6362"
+    duration: 0.245
+    stagger: 0
+    intensity: 1
+    parts: 1
+    tracks:
+    - name: "\u4E24\u724C\u4EA4\u9519"
+      enabled: 1
+      channel: 5
+      start: 0
+      duration: 0.225
+      from: 0
+      to: 1
+      intensity: 1
+      easing: 1
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u9519\u5C42"
+      enabled: 1
+      channel: 1
+      start: 0
+      duration: 0.11
+      from: 0
+      to: -27
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u5408\u62E2"
+      enabled: 1
+      channel: 1
+      start: 0.11
+      duration: 0.118
+      from: -27
+      to: 0
+      intensity: 1
+      easing: 3
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u7F29\u5C0F"
+      enabled: 1
+      channel: 3
+      start: 0
+      duration: 0.104
+      from: 1
+      to: 0.85
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u5F52\u4F4D"
+      enabled: 1
+      channel: 3
+      start: 0.104
+      duration: 0.141
+      from: 0.85
+      to: 1
+      intensity: 1
+      easing: 4
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u5BF9\u63A5"
+      enabled: 1
+      channel: 6
+      start: 0.118
+      duration: 0.094
+      from: 0
+      to: 0.85
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u7184\u706D"
+      enabled: 1
+      channel: 6
+      start: 0.212
+      duration: 0.033
+      from: 0.85
+      to: 0
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    markers:
+    - id: land
+      name: "\u843D\u5165\u65B0\u724C\u4F4D"
+      time: 0.225
+  - id: card.spend
+    name: "\u624B\u724C \xB7 \u51FA\u724C\u4E0A\u63D0"
+    duration: 0.133
+    stagger: 0
+    intensity: 1
+    parts: 1
+    tracks:
+    - name: "\u62AC\u624B"
+      enabled: 1
+      channel: 1
+      start: 0
+      duration: 0.062
+      from: 0
+      to: -16
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u79BB\u573A"
+      enabled: 1
+      channel: 1
+      start: 0.062
+      duration: 0.071
+      from: -16
+      to: -48
+      intensity: 1
+      easing: 3
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u653E\u5927"
+      enabled: 1
+      channel: 3
+      start: 0
+      duration: 0.047
+      from: 1
+      to: 1.08
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u6536\u675F"
+      enabled: 1
+      channel: 3
+      start: 0.047
+      duration: 0.086
+      from: 1.08
+      to: 0.75
+      intensity: 1
+      easing: 1
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u6D88\u9690"
+      enabled: 1
+      channel: 4
+      start: 0.034
+      duration: 0.076
+      from: 1
+      to: 0
+      intensity: 1
+      easing: 1
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u5149\u5E26"
+      enabled: 1
+      channel: 9
+      start: 0
+      duration: 0.121
+      from: 1
+      to: 0
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    markers:
+    - id: release
+      name: "\u724C\u9762\u6D88\u9690"
+      time: 0.063
+  - id: card.denied
+    name: "\u624B\u724C \xB7 \u8D39\u7528\u4E0D\u8DB3"
+    duration: 0.172
+    stagger: 0
+    intensity: 1
+    parts: 1
+    tracks:
+    - name: "\u63A8\u5F00"
+      enabled: 1
+      channel: 0
+      start: 0
+      duration: 0.032
+      from: 0
+      to: -6
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u8F7B\u5F39"
+      enabled: 1
+      channel: 0
+      start: 0.032
+      duration: 0.047
+      from: -6
+      to: 4
+      intensity: 1
+      easing: 1
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u590D\u4F4D"
+      enabled: 1
+      channel: 0
+      start: 0.079
+      duration: 0.093
+      from: 4
+      to: 0
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u8D39\u7528\u63D0\u793A"
+      enabled: 1
+      channel: 6
+      start: 0
+      duration: 0.172
+      from: 1
+      to: 0
+      intensity: 1
+      easing: 1
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    markers: []
+  - id: report.tally
+    name: "\u7ED3\u7B97 \xB7 \u9010\u9879\u8BA1\u6570"
+    duration: 0.36
+    stagger: 0.018
+    intensity: 1
+    parts: 7
+    tracks:
+    - name: "\u8BA1\u6570"
+      enabled: 1
+      channel: 5
+      start: 0
+      duration: 0.36
+      from: 0
+      to: 1
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u843D\u7B14"
+      enabled: 1
+      channel: 6
+      start: 0.094
+      duration: 0.127
+      from: 0
+      to: 0.6
+      intensity: 1
+      easing: 2
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    - name: "\u6DE1\u51FA"
+      enabled: 1
+      channel: 6
+      start: 0.221
+      duration: 0.139
+      from: 0.6
+      to: 0
+      intensity: 1
+      easing: 1
+      curve:
+        serializedVersion: 2
+        m_Curve: []
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+    markers:
+    - id: total
+      name: "\u7EDF\u8BA1\u5B8C\u6210"
+      time: 0.468

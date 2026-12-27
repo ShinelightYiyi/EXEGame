@@ -119,7 +119,7 @@ namespace Neon.MotionLab
         public MotionPlayer(IEnumerable<MotionClip> clips,bool includeDefaults)
         {
             if (clips!=null) Register(clips);
-            if (includeDefaults) Register(MotionDefaults.Create());
+            if (includeDefaults) Register(MotionDefaults.Catalog());
         }
         void Register(IEnumerable<MotionClip> clips)
         {

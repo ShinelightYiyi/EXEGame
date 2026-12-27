@@ -12,8 +12,8 @@ namespace Neon.MotionLab.Tests
         public void PresetsHaveUniqueNamesFiniteSamplesAndValidTimings()
         {
             var ids=new HashSet<string>();
-            var clips=MotionDefaults.Create();
-            Assert.That(clips.Count,Is.GreaterThanOrEqualTo(11));
+            var clips=MotionDefaults.Catalog();
+            Assert.That(clips.Count,Is.GreaterThanOrEqualTo(17));
             foreach (var c in clips)
             {
                 Assert.IsNull(c.Error(),c.id);

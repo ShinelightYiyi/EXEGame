@@ -31,6 +31,7 @@ namespace Neon.Pulse
         public PulseUI(Ink ink,MotionPlayer player,Playfield stage,ScreenData data)
         {
             p=ink;motion=player;d=data;field=stage;
+            field.Screen=d;
             night=new Night(ink);portrait=new Characters(ink);
             poster=new Fight(d.Book,47,true);
             poster.AddHero(0,6);poster.AddEnemy(3,6);
@@ -56,7 +57,9 @@ namespace Neon.Pulse
         {
             int id=Count++;
             if(d.Mouse&&new Rect(x,y,w,h).Contains(p.Pointer))Over=id;
-            bool active=Selected==id;
+            // Combat hotkeys dispatch directly. A menu cursor left at zero
+            // does not mean that the first hand slot is under the pointer.
+            bool active=Selected==id&&(d.Page!=Panel.Field||d.Mouse);
             int index=id%heat.Length;
             heat[index]=MoveTowards(heat[index],active?1:0,Reduced?1:dt*11);
             f=heat[index];
@@ -128,7 +131,7 @@ namespace Neon.Pulse
             if(d.NoticeTime>0)
             {
                 float w=Max(280,d.Notice.Length*20+72);
-                float y=d.Page==Panel.Field?649:787;
+                float y=d.Page==Panel.Field?657:787;
                 float alpha=Clamp01(d.NoticeTime*6);
                 p.Rect(800-w*.5f,y-22,w,44,Alpha(Void,alpha));p.Rect(800-w*.5f,y-22,4,44,Alpha(Crimson,alpha));
                 Label(d.Notice,800,y,18,Alpha(Snow,alpha),C,true);
@@ -183,7 +186,8 @@ namespace Neon.Pulse
             }
             p.Line(new(665,642),new(1555,161),1,Alpha(Snow,.6f));
             portrait.Draw(poster,poster.A,c+new Vector2(-24,196),false,Time,5.35f,Reduced);
-            p.Gradient(-200,0,905,900,Alpha(Void,.43f),Alpha(Void,.68f));
+            p.HorizontalFade(-900,-600,1390,2200,Alpha(Void,.72f),Alpha(Void,.52f));
+            p.HorizontalFade(490,-600,480,2200,Alpha(Void,.52f),Alpha(Void,0));
             Mark(new(108,84),28,Snow);Label("N E O N     R E L A Y",158,84,20,Snow,L,true);
             float entrance=Reduced?1:1-Pow(1-Clamp01(d.Age/.46f),3);
             p.Group(new(92,276),new(-24*(1-entrance),0),1,entrance);

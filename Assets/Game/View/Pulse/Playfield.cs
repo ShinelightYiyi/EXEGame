@@ -16,6 +16,8 @@ namespace Neon.Pulse
         readonly MotionFrame[] rows=new MotionFrame[4];
         readonly float[] height=new float[8];
         readonly int[] attackHeat=new int[32];
+        readonly Color[] heatColor=new Color[32];
+        internal ScreenData Screen { private get; set; }
         Fight match;
         int side,board,opening,result,punch;
         float t;
@@ -30,6 +32,7 @@ namespace Neon.Pulse
         {
             match=fight;side=local;
             lens.ResetPose();t=0;result=punch=0;
+            lastPunch=-1;contactStrength=0;
             particles.Clear();System.Array.Clear(attackHeat,0,attackHeat.Length);
             board=motion.Play(MotionIds.Board);
             opening=motion.Play(MotionIds.Opening);
@@ -40,15 +43,24 @@ namespace Neon.Pulse
         static Vector2 Home(int cell,bool right)=>Pos(Mirror(cell,right),right);
         float Lift(int cell,bool right)=>height[(right?4:0)+Board.Y(cell)];
         Vector2 Floor(int cell,bool right,float extra=0)=>lens.Ground(Home(cell,right),Lift(cell,right)+extra);
+        float Travel(Unit u)
+        {
+            if(!u.Moving||Reduced)return 0;
+            float k=Clamp01((float)(match.Tick-u.Depart)/Max(1,u.Arrival-u.Depart));
+            // Occupancy changes on arrival. A brief dash wind-up avoids appearing
+            // to stand on the destination while still vulnerable at the start.
+            return SmoothStep(0,1,u.Dashing?(k-.13f)/.87f:k);
+        }
         Vector2 Anchor(Unit u)
         {
             bool right=u.Side!=side;
             Vector2 feet=Floor(u.Cell,right,-14);
             if(!u.Moving||Reduced)return feet;
-            float k=Clamp01((float)(match.Tick-u.Depart)/Max(1,u.Arrival-u.Depart));
-            float eased=u.Dashing?1-Pow(1-k,3):SmoothStep(0,1,k);
-            return Vector2.Lerp(feet,Floor(u.Destination,right,-14),eased)+Vector2.down*(Sin(k*PI)*(u.Dashing?8:4));
+            float k=Travel(u);
+            return Vector2.Lerp(feet,Floor(u.Destination,right,-14),k)+Vector2.down*(Sin(k*PI)*(u.Dashing?8:4));
         }
+        float Depth(Unit u)=>Lerp(Board.Y(u.Cell),Board.Y(u.Destination),Travel(u));
+        float UnitScale(Unit u)=>lens.Scale(257+108*Depth(u));
         public int Pick(Vector2 pixel,out bool right)
         {
             right=pixel.x>=800;
@@ -73,14 +85,15 @@ namespace Neon.Pulse
         {
             if(match==null)return;
             t+=dt;
+            ApplyContact();
             var camera=motion.Sample(punch);
             var exit=motion.Sample(result);
             var f=match.Book.feel;
             Vector2 shake=new(Sin(170*t),Cos(137*t)*.55f);
             var me=match.Units[side];
             var at=Home(me.Cell,false);
-            if(me.Moving)at=Vector2.Lerp(at,Home(me.Destination,false),.55f);
-            lens.Pose(f,at,dt,shake*camera.Shake*(f.shake/3.5f),camera.Zoom*exit.Zoom,Reduced);
+            if(me.Moving)at=Vector2.Lerp(at,Home(me.Destination,false),Travel(me));
+            lens.Pose(f,at,dt,Vector2.ClampMagnitude(shake*camera.Shake*(f.shake/3.5f),6),camera.Zoom*exit.Zoom,Reduced);
             night.Draw(Reduced?0:t,sector,lens.Horizon);
             for(int y=0;y<4;y++)
             {
@@ -94,15 +107,18 @@ namespace Neon.Pulse
             FloorPanels(hover,other,preview);
             Warnings();
             p.Plane(null);
+            DrawPaths();
             for(int row=0;row<4;row++)
                 foreach(var u in match.Units)
                 {
-                    if(Board.Y(u.Cell)!=row||!u.Alive)continue;
-                    var a=Anchor(u);float scale=lens.Scale(Home(u.Cell,false).y);
-                    actors.Draw(match,u,a,u.Side!=side,t,scale,Reduced);
-                    ActorReadout(u,a,scale);
+                    if(!u.Alive||RoundToInt(Depth(u))!=row)continue;
+                    actors.Draw(match,u,Anchor(u),u.Side!=side,t,UnitScale(u),Reduced);
                 }
             DrawEffects(dt);
+            // Health and timing cues must survive later actors, trails and flares.
+            foreach(var u in match.Units)
+                if(u.Alive)ActorReadout(u,Anchor(u),UnitScale(u));
+            WarningStamps();
             p.Plane(lens);p.Composite();
         }
         void FloorPanels(int hover,bool other,int preview)
@@ -153,7 +169,8 @@ namespace Neon.Pulse
                         p.Rect(x+1,y+1,148,105,Alpha(Rule,.92f));
                         p.Gradient(x+2,y+2,146,102,c,Color.Lerp(c,Void,.26f));
                         p.Rect(x+2,y+2,146,1,Alpha(Fog,.24f));
-                        p.Rect(x+4,y+5,142,96,Alpha(accent,.012f+frame.Glow*.23f+pressure*.19f));
+                        p.Rect(x+4,y+5,142,96,Alpha(accent,.012f+frame.Glow*.23f));
+                        if(pressure>0)p.Rect(x+4,y+5,142,96,Alpha(heatColor[cell+16*s],pressure*.19f));
                         if(selected||range)p.Box(x+5,y+5,140,96,2.5f,Alpha(selected?Snow:accent,.72f));
                         p.Rect(x+70,y+53,10,1,Alpha(Fog,.23f));p.Rect(x+74,y+49,1,10,Alpha(Fog,.23f));
                         p.Rect(x+9,y+9,9,1,Rule);p.Rect(x+9,y+9,1,9,Rule);

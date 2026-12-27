@@ -30,7 +30,7 @@ namespace Neon.Pulse
             if(u.Shield>0)
             {
                 p.Rect(x,99,501*Clamp01((float)u.Shield/u.Max),4,Ice);
-                Label("盾 "+u.Shield,x+318,56,18,Ice,L,true);
+                Label("盾 "+u.Shield,x+297,56,18,Ice,L,true);
             }
             if(!right)
             {
@@ -87,10 +87,14 @@ namespace Neon.Pulse
             if(threat!=null)
             {
                 bool guard=threat.Blockable;
-                bool hot=guard&&threat.At-f.Tick<=r.perfectTicks;
+                bool late=guard&&field.InputLeft(threat)<0;
+                bool hot=field.GuardWindow(threat)&&field.CanGuard(me);
+                bool held=guard&&me.Guarding&&threat.At-me.GuardAt<r.guardTicks;
                 string name=threat.Kind==AttackKind.Basic?"白圈":guard?"红弧":"白刃";
-                string message=name+(hot?"    F  现在格挡":guard?"    F  合环格挡":"    立即移位");
-                Color hue=Of(threat.Kind);
+                string action=!guard?"立即移位":held?"格挡中":late?"已过窗口":hot?"F  现在格挡":
+                    field.GuardWindow(threat)?"动作未结束":"F  合环格挡";
+                string message=name+"    "+action;
+                Color hue=late&&!held?Dust:Of(threat.Kind);
                 p.Rect(663,108,274,39,hot?hue:Deep);
                 Label(message,800,127,19,hot?Void:hue,C,true);
                 Gauge(663,147,274,3,1-(float)(threat.At-f.Tick)/Max(1,threat.At-threat.Warn),hue);
@@ -117,7 +121,8 @@ namespace Neon.Pulse
                         p.Rect(x+w*m,781,w-2,5,m<me.Meter?Ice:Rule);
                     }
             }
-            Label("普攻    "+me.Meter+" / "+r.hitsPerPoint,74,809,16,Dust,L,true);
+            bool full=me.Sp>=r.maxPoints;
+            Label(full?"点数已满":"普攻    "+me.Meter+" / "+r.hitsPerPoint,74,809,16,full?Ice:Dust,L,true);
             Label("冲刺",193,809,16,Fog);
             Gauge(240,806,82,5,1-(me.DashReady-f.Tick)/(float)Max(1,r.dashCooldown),Ice);
             Hand(me,0,362);Hand(me,1,682);
@@ -139,11 +144,13 @@ namespace Neon.Pulse
             PanelCut(1212,706,316,118,can?Blue:focus?Rule:Deep);
             Emblem(d.Book.ultimate,1264,761,80);
             Label("Q    断层终式",1319,742,22,can?Snow:Fog,L,true);
+            if(can)Label("已满",1511,742,16,Snow,R,true);
             for(int i=0;i<r.ultMax;i++)
             {
                 float stride=179f/r.ultMax;
                 p.Rect(1320+i*stride,779,stride-4,10,i<me.Fuel?Snow:Rule);
             }
+            field.DrawPointTrails();
             RuleLine(70,840,1460);
             string help=d.Mode switch
             {
@@ -156,11 +163,11 @@ namespace Neon.Pulse
             Label(help,72,870,17,Fog,L,true);
             if(d.Mode!=Mode.Training&&d.Mode!=Mode.Local&&d.Mode!=Mode.Drill)
                 Label(d.Mode==Mode.Network?"ESC 离开":"ESC 暂停",1528,870,17,Dust,R,true);
-            if(d.Mode==Mode.Drill)
+            if(d.Mode==Mode.Drill&&d.NoticeTime<=0)
             {
                 p.Rect(416,639,768,39,Deep);Label(d.Status,800,658,20,Snow,C,true);
             }
-            if(d.Mode==Mode.Training&&d.LastTiming!=999)
+            if(d.Mode==Mode.Training&&d.LastTiming!=999&&d.NoticeTime<=0)
             {
                 p.Rect(579,636,442,40,Deep);
                 Label(d.Status,800,656,19,Ice,C,true);
@@ -177,20 +184,31 @@ namespace Neon.Pulse
             float k=Reduced?0:m;
             p.Group(new(x+152,765),new Vector2(frame.X,frame.Y-k*6),frame.Scale,frame.Alpha);
             Color tone=card==null?Dust:Of(card.Category);
-            bool legal=card!=null&&u.Sp>=card.cost;
-            PanelCut(x,705,305,119,focus?Rule:legal?Deck:Deep);
-            p.Rect(x,705,292,3,legal?tone:Rule);
-            p.Rect(x+10,717,29,27,legal?Snow:Rule);
-            Label(slot==0?"U":"I",x+25,730,17,legal?Void:Snow,C,true);
+            bool afford=card!=null&&u.Sp>=card.cost;
+            bool target=d.Swap&&card!=null;
+            bool lit=target||afford;
+            PanelCut(x,705,305,119,focus?Rule:lit?Deck:Deep);
+            p.Rect(x,705,292,3,target?Ice:afford?tone:Rule);
+            p.Rect(x+10,717,29,27,target?Ice:afford?Snow:Rule);
+            Label(slot==0?"U":"I",x+25,730,17,lit?Void:Snow,C,true);
             if(card!=null)
             {
                 Emblem(card,x+78,766,79);
-                Label(card.title+(u.Upgrades.Contains(card.id)?" +":""),x+134,747,23,legal?Snow:Dust,L,true);
+                Label(card.title+(u.Upgrades.Contains(card.id)?" +":""),x+134,747,23,lit?Snow:Dust,L,true);
                 Label(Type(card.Category),x+134,786,16,tone);
-                p.Diamond(new(x+274,739),19,legal?Blue:Rule);
+                p.Diamond(new(x+274,739),19,afford?Blue:Rule);
                 Label(card.cost.ToString(),x+274,739,19,Snow,C,true);
+                if(target)Label("换牌",x+270,786,16,Ice,C,true);
+                else if(!afford)Label("差"+(card.cost-u.Sp)+"点",x+270,786,15,Fog,C);
             }
-            else Label(u.ShuffleEnd>0?"重洗中":"补牌中",x+157,766,19,Dust,C);
+            else
+            {
+                bool shuffle=u.ShuffleEnd>0;
+                int remaining=Max(u.ShuffleEnd,u.Refill[slot])-d.Fight.Tick;
+                int duration=shuffle?d.Fight.Rules.shuffleTicks:d.Fight.Rules.refillTicks;
+                Label(shuffle?"重洗中":"补牌中",x+152,754,19,Dust,C);
+                Gauge(x+77,779,150,4,1-(float)remaining/Max(1,duration),Ice);
+            }
             p.EndGroup();
         }
         void Opening()

@@ -30,6 +30,47 @@ namespace Neon.Pulse
                 default:p.Box(c.x-r*.77f,c.y-r*.77f,r*1.54f,r*1.54f,2,color);break;
             }
         }
+        readonly Strike[] firstWarning=new Strike[32],secondWarning=new Strike[32];
+        int Delay=>Screen?.Mode==Mode.Network?Max(1,Screen.InputDelay):1;
+        internal int InputLeft(Strike h)=>h.At-match.Tick-Delay;
+        internal bool GuardWindow(Strike h)
+        {
+            int left=InputLeft(h);
+            return h.Blockable && left>=0 && left<match.Rules.perfectTicks;
+        }
+        internal bool CanGuard(Unit u)
+        {
+            int accepted=match.Tick+Delay;
+            if(u.Guarding && accepted<u.GuardAt+match.Rules.guardTicks+match.Rules.missRecovery)return false;
+            return accepted>=u.GuardReady && accepted>=u.Arrival && accepted>=u.StunUntil;
+        }
+        static bool Earlier(Strike a,Strike b)
+        {
+            if(b==null)return true;
+            if(a.Attack!=b.Attack)return a.Attack;
+            if(a.At!=b.At)return a.At<b.At;
+            if(a.Blockable!=b.Blockable)return !a.Blockable;
+            return a.Kind==AttackKind.Red && b.Kind==AttackKind.Basic;
+        }
+        static int OccupiedAt(Unit u,int tick)=>u.Moving&&u.Arrival<=tick?u.Destination:u.Cell;
+
+        // Keep a whiff visible, but never replay a cancelled follow-up. A first-
+        // target projectile stops at the leading body even if a shield absorbs it.
+        int VisibleMask(Strike h)
+        {
+            bool live=false;
+            int front=0;
+            foreach(var u in match.Units)
+            {
+                if(u.Side==h.Owner.Side || (!u.Alive&&u.HitAt!=h.At) || (h.Nullified&(1<<u.Id))!=0)continue;
+                live=true;
+                if(h.Beat.aim!=Aim.First)continue;
+                int cell=OccupiedAt(u,h.At);
+                if(Board.Has(h.Mask,cell))front=Max(front,Board.X(cell));
+            }
+            if(!live)return 0;
+            return h.Mask & (0x1111*(15 & (15<<front)));
+        }
         void Warnings()
         {
             if(match.TargetAt>=0)
@@ -45,7 +86,7 @@ namespace Neon.Pulse
                     p.Arc(at,34,6,-PI*.5f,-PI*.5f+hero.GroundTicks*PI/48,Ice);
                 }
             }
-            foreach(var u in match.Units)if(u.Moving)
+            foreach(var u in match.Units)if(u.Moving&&u.Alive)
             {
                 bool right=u.Side!=side;
                 var dest=Home(u.Destination,right);
@@ -53,59 +94,89 @@ namespace Neon.Pulse
                 p.Box(dest.x-59,dest.y-41,118,82,2,Dust);
                 p.Line(Home(u.Cell,right),dest,3,Alpha(Dust,.46f));
                 p.Diamond(dest,7,Snow);
+                var origin=Home(u.Cell,right);
+                p.Plane(lens,Lift(u.Cell,right)+2);
+                p.Ellipse(origin+Vector2.up*16,25,9,Alpha(Void,.8f));
+                p.Ellipse(origin+Vector2.up*16,18,5,Alpha(Snow,.7f));
             }
-            for(int i=match.Pending.Count-1;i>=0;i--)
+            System.Array.Clear(firstWarning,0,32);
+            System.Array.Clear(secondWarning,0,32);
+            foreach(var h in match.Pending)
             {
-                var h=match.Pending[i];
                 if(h.Warn>match.Tick||!h.Attack&&h.Beat.effect!=Effect.Fracture)continue;
-                bool right=h.Owner.Side==side;
-                int left=h.At-match.Tick;
-                float phase=1-Clamp01((float)left/Max(1,h.At-h.Warn));
-                bool cancelled=true;
-                foreach(var u in match.Units)if(u.Alive&&u.Side!=h.Owner.Side&&(h.Nullified&(1<<u.Id))==0)
-                    cancelled=false;
-                if(cancelled)continue;
-                int count=1;bool skip=false;
-                foreach(var prev in match.Pending)
+                int mask=VisibleMask(h),offset=h.Owner.Side==side?16:0;
+                for(int cell=0;cell<16;cell++)
                 {
-                    if(prev==h||prev.Cast!=h.Cast||prev.Beat.group!=h.Beat.group||!prev.Attack)continue;
-                    if(prev.At<h.At)skip=true;
-                    if(prev.At>h.At)count++;
-                }
-                if(skip)continue;
-                Color c=Of(h.Kind);
-                bool unguardable=h.Kind==AttackKind.White;
-                bool close=left<=match.Rules.perfectTicks && h.Blockable;
-                float opacity=(right?.57f:1)*(.55f+phase*.45f);
-                for(int k=0;k<16;k++)
-                {
-                    if(!Board.Has(h.Mask,k))continue;
-                    Vector2 at=Home(k,right);
-                    p.Plane(lens,Lift(k,right)+1);
-                    p.Rect(at.x-72,at.y-50,144,100,Alpha(c,(close?.23f:.066f+.047f*phase)*opacity));
-                    p.Box(at.x-71,at.y-49,142,98,close?3:1.8f,Alpha(c,opacity));
-                    if(unguardable||h.Kind==AttackKind.Grey)
+                    if(!Board.Has(mask,cell))continue;
+                    int i=offset+cell;
+                    if(Earlier(h,firstWarning[i]))
                     {
-                        for(int m=-3;m<=3;m++)p.Line(at+new Vector2(m*15-16,40),at+new Vector2(m*15+16,-40),
-                            4,Alpha(c,.14f*opacity));
+                        secondWarning[i]=firstWarning[i];
+                        firstWarning[i]=h;
                     }
-                    p.Rect(at.x-65,at.y+40,130,4,Alpha(Void,.75f));
-                    p.Rect(at.x-65,at.y+40,130*phase,4,Alpha(c,opacity));
-                    Vector2 stamp=at+new Vector2(right?50:-50,-28);
-                    p.Disc(stamp,16,Alpha(Void,.76f));
-                    Stamp(p,stamp,h.Kind,11,Alpha(c,opacity),Max(.05f,phase));
-                    if(count>1)p.Diamond(stamp+new Vector2(right?-22:22,0),4,c);
+                    else if(Earlier(h,secondWarning[i]))secondWarning[i]=h;
                 }
+            }
+            // One countdown per cell. A smaller pip keeps the next beat visible
+            // without allowing a later hit to paint over the imminent threat.
+            for(int i=0;i<32;i++)
+            {
+                var h=firstWarning[i];
+                if(h==null)continue;
+                bool right=i>=16;
+                int cell=i&15;
+                float phase=1-Clamp01((float)(h.At-match.Tick)/Max(1,h.At-h.Warn));
+                Color c=Of(h.Kind);
+                bool close=GuardWindow(h);
+                float opacity=(right?.67f:1)*(.58f+phase*.42f);
+                if(h.Blockable&&InputLeft(h)<0)opacity*=.44f;
+                Vector2 at=Home(cell,right);
+                p.Plane(lens,Lift(cell,right)+1);
+                p.Rect(at.x-72,at.y-50,144,100,Alpha(c,(close?.23f:.066f+.047f*phase)*opacity));
+                p.Box(at.x-71,at.y-49,142,98,close?3:1.8f,Alpha(c,opacity));
+                if(h.Kind==AttackKind.White||h.Kind==AttackKind.Grey)
+                    for(int m=-3;m<=3;m++)p.Line(at+new Vector2(m*15-16,40),at+new Vector2(m*15+16,-40),
+                        4,Alpha(c,.14f*opacity));
+                p.Rect(at.x-65,at.y+40,130,4,Alpha(Void,.75f));
+                p.Rect(at.x-65,at.y+40,130*phase,4,Alpha(c,opacity));
             }
             p.Plane(null);
+        }
+        void WarningStamps()
+        {
+            // Billboard the symbols at the outer lower corners. Projecting a
+            // circle onto the ground both distorted it and put it under the actor.
+            for(int i=0;i<32;i++)
+            {
+                var h=firstWarning[i];
+                if(h==null)continue;
+                int cell=i&15;
+                bool right=i>=16;
+                float sign=right?1:-1;
+                var at=Home(cell,right)+new Vector2(sign*55,19);
+                float scale=lens.Scale(at.y);
+                Vector2 stamp=lens.Ground(at,Lift(cell,right)+1);
+                float phase=1-Clamp01((float)(h.At-match.Tick)/Max(1,h.At-h.Warn));
+                float opacity=right?.83f:1;
+                if(h.Blockable&&InputLeft(h)<0)opacity*=.48f;
+                Color c=Of(h.Kind);
+                p.Disc(stamp,14*scale,Alpha(Void,.9f));
+                Stamp(p,stamp,h.Kind,9.5f*scale,Alpha(c,opacity),Max(.05f,phase));
+                var next=secondWarning[i];
+                if(next==null)continue;
+                var marker=stamp+new Vector2(sign*2,-22)*scale;
+                p.Disc(marker,8.5f*scale,Void);
+                if(next.Kind==h.Kind)p.Diamond(marker,4*scale,c);
+                else Stamp(p,marker,next.Kind,6*scale,Of(next.Kind));
+            }
         }
         public Strike Threat(Unit u)
         {
             Strike first=null;
             foreach(var h in match.Pending)
             {
-                if(!h.Attack||h.Warn>match.Tick||!h.Hits(u))continue;
-                if(first==null||h.At<first.At||h.At==first.At&&!h.Blockable)first=h;
+                if(!h.Attack||h.Warn>match.Tick||u.Side==h.Owner.Side||(h.Nullified&(1<<u.Id))!=0)continue;
+                if(Board.Has(VisibleMask(h),OccupiedAt(u,h.At))&&Earlier(h,first))first=h;
             }
             return first;
         }
@@ -114,24 +185,23 @@ namespace Neon.Pulse
             bool right=u.Side!=side;
             float w=(u.Stage==3?94:65)*scale;
             var at=feet+Vector2.up*(11*scale);
-            p.Rect(at.x-w*.5f-2,at.y-2,w+4,9,Void);
-            p.Rect(at.x-w*.5f,at.y,w,5,Rule);
-            p.Rect(at.x-w*.5f,at.y,w*u.Hp/u.Max,5,right?Crimson:Snow);
-            if(u.Shield>0)p.Rect(at.x-w*.5f,at.y-4,w*Clamp01(u.Shield/24f),3,Ice);
-            if(u.Mark>0)p.Diamond(at+new Vector2(w*.5f+9,0),5,Crimson);
             var h=Threat(u);
             if(h!=null)
             {
                 float k=Clamp01((h.At-match.Tick)/(float)Max(1,h.At-h.Warn));
                 float r=(u.Stage==3?57:42)*scale;
-                var center=feet+Vector2.down*(r*.85f);
+                var center=feet+Vector2.down*(r*.95f);
                 Color c=Of(h.Kind);
                 if(h.Blockable)
                 {
-                    bool hot=h.At-match.Tick<=match.Rules.perfectTicks;
-                    p.Ring(center,r,1,Alpha(c,.38f));
-                    p.Ring(center,r+k*18,hot?3:1.7f,Alpha(c,hot?.97f:.7f));
-                    if(h.Kind==AttackKind.Red)p.Ring(center,r+k*18+4,1.5f,c);
+                    // Rings meet at the first accepted perfect input, not on impact.
+                    int start=match.Rules.perfectTicks-1;
+                    k=Clamp01((InputLeft(h)-start)/(float)Max(1,h.At-h.Warn-Delay-start));
+                    bool hot=GuardWindow(h);
+                    float a=InputLeft(h)<0?.24f:hot?.98f:.74f;
+                    p.Ring(center,r,1,Alpha(c,a*.46f));
+                    p.Ring(center,r+k*18*scale,hot?3:1.7f,Alpha(c,a));
+                    if(h.Kind==AttackKind.Red)p.Ring(center,r+k*18*scale+4,1.5f,Alpha(c,a));
                 }
                 else
                 {
@@ -142,6 +212,11 @@ namespace Neon.Pulse
                     }
                 }
             }
+            p.Rect(at.x-w*.5f-2,at.y-2,w+4,9,Void);
+            p.Rect(at.x-w*.5f,at.y,w,5,Rule);
+            p.Rect(at.x-w*.5f,at.y,w*u.Hp/u.Max,5,right?Crimson:Snow);
+            if(u.Shield>0)p.Rect(at.x-w*.5f,at.y-4,w*Clamp01(u.Shield/24f),3,Ice);
+            if(u.Mark>0)p.Diamond(at+new Vector2((right?-1:1)*(w*.5f+9),0),5,Crimson);
             if(u.Enemy!=null)
             {
                 for(int i=0;i<u.Enemy.skillCost;i++)

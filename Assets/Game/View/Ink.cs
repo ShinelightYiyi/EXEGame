@@ -138,6 +138,12 @@ namespace Neon
             for(int i=0;i<sides;i++)V(center+Vector2.Scale(new Vector2(x,y),Polar(2*Mathf.PI*i/sides,1)),color);
             for(int i=0;i<sides;i++)Index(n,n+1+i,n+1+(i+1)%sides);
         }
+        public void HorizontalFade(float x,float y,float w,float h,Color left,Color right)
+        {
+            int n=verts.Count;
+            V(new(x,y),left);V(new(x+w,y),right);V(new(x+w,y+h),right);V(new(x,y+h),left);
+            Index(n,n+1,n+2);Index(n,n+2,n+3);
+        }
         public void Rect(float x,float y,float w,float h,Color c)
         {
             if(w<=0||h<=0)return;

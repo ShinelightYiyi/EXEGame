@@ -67,4 +67,3 @@ sealed class Wipe
 ## 初始化和检查
 
 Unity 批处理入口为 `-executeMethod Neon.MotionLab.Editor.MotionLibraryTools.EnsureDefaults`。只创建缺失资产，若路径被其他文件占用会安全终止。运行时无编辑器程序集依赖。Unity Test Runner 的 EditMode 中选择 `Neon.Motion.Tests`，覆盖并发错时、标记、跳过、减弱、曲线、验证和槽位复用。
-

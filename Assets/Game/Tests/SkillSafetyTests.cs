@@ -198,6 +198,27 @@ namespace Neon.Tests
             Assert.AreEqual(5,f.A.ShotBonus);
         }
 
+        [Test] public void ACommittedRetreatCanBeCutOffButKeepsItsShotBoost()
+        {
+            var f=new Fight(book,1,true);
+            f.AddHero(0,5,new[]{"rift","guard","arc","volta","tag","wisp"});
+            f.AddHero(1,5,new[]{"wisp","guard","arc","volta","tag","rift"});
+            f.Step(default,new Order(Act.Shot));
+            f.Step(default,new Order(Act.Step,0,-1));
+            Advance(f,29);
+            f.Step(new Order(Act.Guard));
+            Advance(f,38);
+            f.Step(new Order(Act.Left));
+            Advance(f,74);
+            f.Step(default,new Order(Act.Left));
+            Assert.AreEqual(0,f.B.Sp);
+            Advance(f,87);
+            Assert.AreEqual(1,f.B.Cell);
+            Assert.AreEqual(5,f.B.ShotBonus);
+            Assert.AreEqual(2,f.A.Fuel);
+            Assert.AreEqual(1,f.B.Stats.Paid);
+        }
+
         [Test] public void OneHitThresholdPaysBothLinkPointsAndDiscardsOnlyOverflow()
         {
             book.rules.hitsPerPoint=1;

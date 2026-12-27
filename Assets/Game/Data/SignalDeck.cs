@@ -26,12 +26,39 @@ namespace Neon
             if(counter==from)counter=to;
         }
 
+        // Both actors start on the same local cell. The third lesson teaches
+        // a direct follow-up, without first repositioning or earning more SP.
+        public const int CounterCell=6, CounterWindowTicks=430;
+
+        public static bool CanCounter(CombatBook book,Skill skill)
+        {
+            var rules=book?.rules;
+            if(rules==null || skill?.beats==null || skill.cost<0 || skill.cost>rules.maxPoints ||
+                skill.cost>(long)rules.startPoints+1)return false;
+            int ready=System.Math.Max(1,rules.perfectRecovery);
+            bool connects=false;
+            foreach(var beat in skill.beats)
+            {
+                if(beat==null)return false;
+                // A retreat beyond the back edge rejects the entire cast.
+                if(beat.effect==Effect.Move && beat.power< -(CounterCell%4))return false;
+                if(beat.effect!=Effect.Damage || beat.power<=0 || beat.tick<1 ||
+                    (long)ready+beat.tick>CounterWindowTicks)continue;
+                connects|=beat.aim switch
+                {
+                    Aim.Mask=>(beat.mask&(1<<CounterCell))!=0,
+                    Aim.Row or Aim.First or Aim.Cross or Aim.All or Aim.Nearest or Aim.TargetCell or
+                    Aim.TargetRow or Aim.TargetColumn or Aim.Column or Aim.PairRows=>true,
+                    _=>false
+                };
+            }
+            return connects;
+        }
+
         public Skill Counter(CombatBook book)
         {
-            bool Usable(Skill s)=>s!=null&&s.cost<=System.Math.Min(book.rules.maxPoints,book.rules.startPoints+1)&&
-                s.beats!=null&&s.beats.Exists(b=>b!=null&&b.effect==Effect.Damage&&b.power>0);
             var selected=book.Find(counter);
-            return Usable(selected)?selected:book.skills.Find(Usable);
+            return CanCounter(book,selected)?selected:book.skills.Find(s=>CanCounter(book,s));
         }
     }
 

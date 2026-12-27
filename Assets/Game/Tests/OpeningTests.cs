@@ -21,7 +21,7 @@ namespace Neon.Tests
         [TestCase(9)]
         public void EditingAdventureDoesNotChangeOpponentOrSharedSlots(int count)
         {
-            while(book.deck.Count<count)book.deck.Add("volta");
+            while(book.deck.Count<count)book.deck.Add(book.skills.First(s=>!book.deck.Contains(s.id)).id);
             book.deck.RemoveRange(count,book.deck.Count-count);
             var state=new ScreenData{Book=book};
             state.ResetDeck();

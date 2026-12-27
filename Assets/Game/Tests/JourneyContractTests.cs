@@ -65,6 +65,21 @@ namespace Neon.Tests
             return run;
         }
 
+        [Test] public void NoReservePledgeWhenEveryChargeSourceIsDisabled()
+        {
+            foreach(var card in book.skills)card.charge=ChargeRule.None;
+            var run=Fork(1);
+            run.Choose(true);
+            Play(run);
+            Assert.IsTrue(run.Take(-1));
+            run.Leave();
+            Assert.AreEqual(Node.Route,run.Node);
+            Assert.AreEqual(JourneyContract.None,run.OfferedContract);
+            Assert.IsFalse(run.ChooseContract());
+            run.Fuel=book.rules.ultMax;
+            Assert.AreEqual(JourneyContract.Bank,run.OfferedContract);
+        }
+
         [Test] public void SecondBattlePledgeDebitsOnlyThisOpeningAndPaysAfterVictory()
         {
             var run=Fork(6);

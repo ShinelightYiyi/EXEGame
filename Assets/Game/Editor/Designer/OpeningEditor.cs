@@ -37,8 +37,14 @@ namespace Neon.Editor
                 int first=cards.Take(2).Count(id=>book.Find(id)?.cost<=book.rules.startPoints);
                 Hint($"起手 {book.rules.startPoints} 点    首两张可支付 {first} 张    整副可支付 {playable} 张"+
                     (first==0?"。首战需要先用普攻或格挡攒点。":""),first==0);
-                if(cards.Count<5&&book.skills.Count>0&&Button("补到五张","用首张有效技能补足最低张数"))
-                    Apply("补足牌组",()=>{while(cards.Count<5)cards.Add(book.skills[0].id);},1);
+                if(cards.Count<5)
+                {
+                    var extra=book.skills.Select(s=>s.id).Where(id=>!string.IsNullOrWhiteSpace(id))
+                        .Except(cards).Take(5-cards.Count).ToArray();
+                    if(cards.Count+extra.Length<5)Hint("请先在技能库补足五种不同的技能。",true);
+                    else if(Button("补到五张","按技能库顺序补入本组未使用的技能"))
+                        Apply("补足牌组",()=>cards.AddRange(extra),1);
+                }
                 return;
             }
             if(openingTab==3)
@@ -61,13 +67,28 @@ namespace Neon.Editor
                 which,list.Select(s=>s.title+"  ·  "+s.id).ToArray());
             if(choice>=0&&choice!=which)sets.counter=list[choice].id;
             int sp=Mathf.Min(book.rules.maxPoints,book.rules.startPoints+1);
-            Hint($"完美格挡一次后预计可用 {sp} 点。建议选定可在同一行命中、无需额外条件的伤害牌。");
-            if(sets.Counter(book)?.id!=sets.counter)Hint("这张牌不可用于教学。请检查费用与伤害段。",true);
+            const int cell=OpeningSets.CounterCell;
+            Hint($"完美格挡后可用 {sp} 点。双方在第 {cell/4+1} 行 {cell%4+1} 列，需在 {OpeningSets.CounterWindowTicks} 刻内原位反击命中。");
+            if(!OpeningSets.CanCounter(book,book.Find(sets.counter)))
+                Hint("请检查费用、后撤距离、起手覆盖格和命中时间。计时包含完美格挡后的恢复。",true);
         }
     }
 
     public static partial class DesignerChecks
     {
+        public static string OpeningReferences(CombatBook book,string id)
+        {
+            var labels=new List<string>();
+            var sets=book.openings;
+            if(book.deck?.Contains(id)==true)labels.Add("远征 01");
+            if(sets?.tempo?.Contains(id)==true)labels.Add("远征 02");
+            if(sets?.trap?.Contains(id)==true)labels.Add("远征 03");
+            if(sets?.standard?.Contains(id)==true)labels.Add("标准赛主牌");
+            if(book.reserve?.Contains(id)==true)labels.Add("标准赛备牌");
+            if(sets?.counter==id)labels.Add("反击教学");
+            return string.Join("、",labels);
+        }
+
         static void ValidateOpenings(CombatBook b,List<string> errors)
         {
             var sets=b.openings;
@@ -80,13 +101,19 @@ namespace Neon.Editor
                     errors.Add(label+" · 名称需要 1 到 7 个字符。");
                 if(string.IsNullOrWhiteSpace(sets.tips[i])||sets.tips[i].Length>36)
                     errors.Add(label+" · 提示需要 1 到 36 个字符。");
-                if(i==0)continue;
                 var cards=sets.Adventure(b,i);
+                if(cards!=null)
+                {
+                    var ids=new HashSet<string>();
+                    foreach(var id in cards)
+                        if(!ids.Add(id))errors.Add(label+" · 同一预组不能重复使用技能「"+id+"」。");
+                }
+                if(i==0)continue; // The first list's count and IDs are checked by ValidateSignal.
                 if(cards==null||cards.Count<5||cards.Count>9)errors.Add(label+" · 需要 5 到 9 张牌。");
                 if(cards!=null)foreach(var id in cards)if(b.Find(id)==null)errors.Add(label+" · 无效技能 "+id);
             }
-            if(b.rules!=null&&(string.IsNullOrWhiteSpace(sets.counter)||sets.Counter(b)?.id!=sets.counter))
-                errors.Add("反击教学 · 请选择一次完美格挡后可支付的伤害牌。");
+            if(b.rules!=null&&(string.IsNullOrWhiteSpace(sets.counter)||!OpeningSets.CanCounter(b,b.Find(sets.counter))))
+                errors.Add($"反击教学 · 请选择一次完美格挡后能在 {OpeningSets.CounterWindowTicks} 刻内原位命中假人的牌。检查费用、后撤和攻击范围。");
             if(sets.standard?.Count!=6||sets.standard.Any(id=>b.Find(id)==null))
                 errors.Add("标准赛 · 需要六张有效主牌。");
         }

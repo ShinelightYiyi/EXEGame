@@ -74,7 +74,7 @@ namespace Neon.Editor
             s.title=Input("名称",s.title,"战斗预告与牌面所用标题");
             if(card)
             {
-                string id=EditorGUI.DelayedTextField(ValueRow("唯一标识","回车后同步主牌与备牌引用"),s.id);
+                string id=EditorGUI.DelayedTextField(ValueRow("唯一标识","回车后同步远征、标准赛和反击教学引用"),s.id);
                 if(id!=s.id && !DesignerChecks.Rename(book,s,id)) ShowNotification(new GUIContent("标识为空或发生冲突"));
             }
             else Text(Row(), "固定标识   "+s.id,Muted,11);
@@ -156,11 +156,14 @@ namespace Neon.Editor
             DrawBeatFx(b);
             DrawResponse(s,b);
             GUILayout.Space(8);
-            if(card && Button("删除当前技能","先移除主牌组和备牌引用",false,true))
+            if(card)
             {
-                if(book.deck.Contains(s.id)||book.reserve.Contains(s.id)) ShowNotification(new GUIContent("请先替换主牌或备牌中的引用"));
-                else if(EditorUtility.DisplayDialog("删除技能","移除「"+s.title+"」及其时间轴？","删除","取消"))
-                    Apply("删除第二版技能",()=>book.skills.RemoveAt(selected),0,Mathf.Max(0,selected-1));
+                string usedBy=DesignerChecks.OpeningReferences(book,s.id);
+                if(usedBy.Length>0)Hint("删除前请先在以下位置换掉这张牌："+usedBy,true);
+                using(new EditorGUI.DisabledScope(usedBy.Length>0))
+                    if(Button("删除当前技能","移除当前技能及其时间轴",false,true) &&
+                        EditorUtility.DisplayDialog("删除技能","移除「"+s.title+"」及其时间轴？","删除","取消"))
+                        Apply("删除第二版技能",()=>book.skills.RemoveAt(selected),0,Mathf.Max(0,selected-1));
             }
             if(sourceIndex>=2 && abilityIndex>=2 && Button("卸下招式","仅卸下轮替技或大招",false,true) &&
                 EditorUtility.DisplayDialog("卸下招式","清空该能力栏的所有事件？","卸下","取消"))

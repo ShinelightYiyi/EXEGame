@@ -88,8 +88,8 @@ namespace Neon.Pulse
                 deck=new System.Collections.Generic.List<string>{lessonCounter.id};
                 foreach(string id in d.Book.deck)if(id!=lessonCounter.id)deck.Add(id);
             }
-            f.AddHero(0,6,deck);
-            f.AddEnemy(index==2?1:0,6);
+            f.AddHero(0,OpeningSets.CounterCell,deck);
+            f.AddEnemy(index==2?1:0,OpeningSets.CounterCell);
             drillAt=57;passed=guardSuccess=0;
             d.Status=LessonHint();
             StartField(f);
@@ -129,7 +129,7 @@ namespace Neon.Pulse
                 if(e.Kind==PulseEvent.Damage&&e.Source==1&&d.Lesson==2&&guardSuccess>0&&e.Hit.Cast.Skill==lessonCounter)
                     passed=f.Tick+98;
             }
-            if(guardSuccess>0&&f.Tick-guardSuccess>430){Lesson(2);return;}
+            if(guardSuccess>0&&f.Tick-guardSuccess>OpeningSets.CounterWindowTicks){Lesson(2);return;}
             if(passed>0)d.Status=d.Lesson==2?"反击成功    /    练习完成":"成功    /    进入下一项";
         }
         void BeginReading(int seed)

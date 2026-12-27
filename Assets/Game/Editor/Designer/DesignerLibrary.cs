@@ -199,7 +199,7 @@ namespace Neon.Editor
             var destination=Signal&&tab==1&&book.openings!=null?
                 book.openings.Adventure(book,Mathf.Clamp(openingTab,0,2)):book.deck;
             using (new EditorGUI.DisabledScope(Current==null||destination==null||Signal&&
-                (destination.Count>=9||tab==1&&openingTab>=3)))
+                (destination.Count>=9||destination.Contains(Current.id)||tab==1&&openingTab>=3)))
                 if (Button("加入起手牌组", "追加到选中的远征预组，其他页默认为第一套。"))
                     Apply("追加起手牌", () => destination.Add(Current.id), 1);
         }
@@ -246,7 +246,7 @@ namespace Neon.Editor
         void DrawDeck(List<string> cards,bool standard=false)
         {
             Heading(standard?"标准赛主牌":"起手牌组", $"{cards.Count} 张");
-            Hint(standard?"前两张为起手。六张主牌和两张备牌不得重复。":Signal ? "每套远征起手允许 5–9 张，首战按牌序发牌。左侧按钮可追加选中的技能。" :
+            Hint(standard?"前两张为起手。六张主牌和两张备牌不得重复。":Signal ? "远征起手为 5–9 张不同的牌，首战按牌序发牌。选择已有技能可对调位置。" :
                 "每行代表一份。通过下拉框替换技能，或从左侧直接追加。相同技能可以重复加入。");
             if (book.skills.Count == 0) return;
             string[] names = book.skills.Select(s => s.title + "   ·   " + s.id).ToArray();
@@ -256,7 +256,13 @@ namespace Neon.Editor
                 Rect r = Row(32);
                 Text(new Rect(2, r.y, 30, 30), (i+1).ToString("00"), Muted);
                 int chosen = EditorGUI.Popup(new Rect(33, r.y + 6, r.width - 253, 20), index, names);
-                if (chosen >= 0 && chosen != index) cards[i] = book.skills[chosen].id;
+                if (chosen >= 0 && chosen != index)
+                {
+                    string id=book.skills[chosen].id;
+                    int existing=Signal&&!standard?cards.IndexOf(id):-1;
+                    if(existing>=0)Swap(cards,i,existing);
+                    else cards[i]=id;
+                }
                 using (new EditorGUI.DisabledScope(i == 0))
                     if (Press(new Rect(r.xMax-212,r.y,44,27),"上移","前移一位")) Swap(cards,i,i-1);
                 using (new EditorGUI.DisabledScope(i == cards.Count-1))

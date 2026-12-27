@@ -13,9 +13,21 @@ namespace Neon.Pulse
         public JourneyContract OfferedContract=>Node!=Node.Route?JourneyContract.None:Sector switch
         {
             0 when Book.rules.startPoints>0=>JourneyContract.Parry,
-            1=>JourneyContract.Bank,
+            1 when CanBank()=>JourneyContract.Bank,
             _=>JourneyContract.None
         };
+
+        bool CanBank()
+        {
+            if(Fuel>=Book.rules.ultMax)return true;
+            if(Book.rules.chargeCap<1)return false;
+            foreach(string id in Deck)
+            {
+                Skill card=Book.Find(id);
+                if(card!=null&&card.cost>0&&card.cost<=Book.rules.maxPoints&&card.charge!=ChargeRule.None)return true;
+            }
+            return false;
+        }
 
         public JourneyContract Contract=>Sector switch
         {

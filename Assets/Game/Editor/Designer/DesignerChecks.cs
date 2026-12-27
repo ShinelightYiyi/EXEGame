@@ -49,6 +49,15 @@ namespace Neon.Editor
                 errors.Add("攻击参数 · 射击间隔、整招时长须大于 0，前摇与取消点须位于整招内。");
             if (f.hitStop < 0 || f.shake < 0 || f.flash < 0 || f.knockback < 0 || f.ease == null || f.ease.length < 2)
                 errors.Add("反馈参数 · 数值不可为负，缓动曲线至少需要两个关键帧。");
+            // The explicit positive tests reject NaN and infinities as well as ordinary out-of-range values.
+            if (!(f.perspective >= 0 && f.perspective <= 1.25f))
+                errors.Add("俯视镜头 · 透视强度应在 0–1.25。");
+            if (!(f.cameraFollow >= 0 && f.cameraFollow <= 2))
+                errors.Add("俯视镜头 · 移动跟随应在 0–2。");
+            if (!(f.cameraPunch >= 0 && f.cameraPunch <= 2))
+                errors.Add("俯视镜头 · 重击推近应在 0–2。");
+            if (!(f.lensFx >= 0 && f.lensFx <= 2))
+                errors.Add("俯视镜头 · 镜头后处理应在 0–2。");
             var ids = new HashSet<string>();
             if (book.skills.Count == 0) errors.Add("技能库为空。");
             for (int k = 0; k < book.skills.Count; k++)
@@ -103,9 +112,22 @@ namespace Neon.Editor
                 for (int i = 0; i < 4; i++) temp.enemies.Add(new EnemySpec());
                 Check(Validate(temp).Count == 0, "默认测试数据校验失败");
                 string original = JsonUtility.ToJson(temp.feel);
+                var f = temp.feel;
+                Check(f.perspective == 1 && f.cameraFollow == 1 && f.cameraPunch == 1 && f.lensFx == 1, "镜头默认值错误");
+                f.perspective = 1.25f;
+                f.cameraFollow = f.cameraPunch = f.lensFx = 2;
+                Check(Validate(temp).Count == 0, "镜头上限应有效");
+                f.perspective = 1.26f;
+                f.cameraFollow = -.1f;
+                f.cameraPunch = float.NaN;
+                f.lensFx = float.PositiveInfinity;
+                Check(Validate(temp).Count == 4, "未检出四项非法镜头参数");
+                f.perspective = f.cameraFollow = f.cameraPunch = f.lensFx = 0;
+                Check(Validate(temp).Count == 0, "镜头归零应有效");
                 temp.feel.windup = 1;
                 JsonUtility.FromJsonOverwrite(original, temp.feel);
                 Check(Validate(temp).Count == 0 && Mathf.Approximately(temp.feel.windup, new Feel().windup), "手感快照未还原");
+                Check(f.perspective == 1 && f.cameraFollow == 1 && f.cameraPunch == 1 && f.lensFx == 1, "镜头快照未还原");
                 var clone = Copy(temp, first);
                 temp.skills.Add(clone);
                 clone.beats[0].power++;

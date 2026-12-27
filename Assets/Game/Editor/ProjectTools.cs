@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace Neon.Editor
@@ -27,13 +28,34 @@ namespace Neon.Editor
             Debug.Log($"NEON_CONFIG_OK {book.skills.Count} skills / {book.deck.Count} deck / {book.enemies.Count} enemies");
         }
 
+        public static void SetupAndBuild()
+        {
+            Prepare();
+            var scene=EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
+            if(!UnityEngine.Object.FindFirstObjectByType<RelayController>())
+            {
+                var host=new GameObject("Neon Relay");
+                var controller=host.AddComponent<RelayController>();
+                var so=new SerializedObject(controller);
+                so.FindProperty("database").objectReferenceValue=AssetDatabase.LoadAssetAtPath<CombatBook>(CombatBook.Path);
+                so.ApplyModifiedPropertiesWithoutUndo();
+                if(!EditorSceneManager.SaveScene(scene))throw new IOException("无法写入主场景");
+            }
+            PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth=1440;PlayerSettings.defaultScreenHeight=810;
+            PlayerSettings.resizableWindow=true;
+            AssetDatabase.SaveAssets();
+            Build();
+        }
+
         [MenuItem("霓虹断层/构建 Windows 版本")]
         public static void Build()
         {
             Prepare();
+            DesignerChecks.Run();
             var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 scenes = EditorBuildSettings.scenes.Where(s=>s.enabled).Select(s=>s.path).ToArray(),
-                locationPathName = "Builds/NeonRelay/NeonRelay.exe",
+                locationPathName = "Builds/Windows/NeonRelay.exe",
                 target=BuildTarget.StandaloneWindows64,options=BuildOptions.None
             });
             if(result.summary.result!=BuildResult.Succeeded)throw new Exception(result.summary.result.ToString());

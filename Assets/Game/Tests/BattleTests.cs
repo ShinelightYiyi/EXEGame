@@ -98,6 +98,102 @@ namespace Neon.Tests
         }
 
         [Test]
+        public void RepeatMove_HeldDirectionDoesNotReplaceBufferedCast()
+        {
+            var b = new Run(book, 1, true).Battle;
+            b.Input(ActionKey.Move, 0, -1);
+            int afterPress = b.Player;
+            b.Input(ActionKey.Blade);
+            Advance(b, 12); // At 100 ms the slash still owns the action lock.
+            b.Input(ActionKey.CastA);
+            Advance(b, 6); // First 150 ms key repeat just precedes the 155 ms cancel window.
+            Assert.That(b.Run.Casts, Is.Zero);
+            Assert.That(b.RepeatMove(0, -1), Is.False);
+            Advance(b, 6);
+            Assert.That(b.Casting, Is.SameAs(book.Find("arc")));
+            Advance(b, 60);
+            Assert.That(b.Run.Casts, Is.EqualTo(1));
+            Assert.That(b.Player, Is.EqualTo(afterPress), "A blocked repeat must not queue a delayed step");
+            Assert.That(b.RepeatMove(0, -1), Is.True);
+            Assert.That(b.Player, Is.EqualTo(afterPress - 4));
+        }
+
+        [Test]
+        public void RepeatMove_WhenStepIsLegal_ExplicitBufferedDashStillHasPriority()
+        {
+            var b = new Run(book, 1, true).Battle;
+            b.DashLeft = .08f;
+            b.Input(ActionKey.Dash, 1);
+            Assert.That(b.RepeatMove(0, -1), Is.False);
+            Advance(b, 15);
+            Assert.That(b.Player, Is.EqualTo(11));
+            Assert.That(b.Pose, Is.EqualTo(Motion.Dash));
+            Assert.That(b.Events.Exists(e => e.Kind == Signal.Step), Is.False);
+        }
+
+        Battle LethalFirstHit(Skill skill)
+        {
+            // Use a real fight. Training dummies immediately respawn on lethal damage.
+            var b = new Run(book, 17).Battle;
+            b.Foes[0].Hp = 1;
+            b.Foes[1].Cell = Board.At(3, Board.Y(b.Player));
+            b.Hand[0] = new Card(skill);
+            b.Input(ActionKey.CastA);
+            return b;
+        }
+
+        [Test]
+        public void Timeline_KillingHitDoesNotRedirectSimultaneousMarkOrStun()
+        {
+            foreach (string id in new[] { "tag", "jolt" })
+            {
+                var b = LethalFirstHit(book.Find(id));
+                var front = b.Foes[0];
+                var rear = b.Foes[1];
+                Advance(b, 30);
+                Assert.That(front.Alive, Is.False, id);
+                Assert.That(rear.Hp, Is.EqualTo(rear.MaxHp), id);
+                Assert.That(rear.Mark, Is.Zero, id);
+                Assert.That(rear.Stun, Is.Zero, id);
+                var events = b.Events.FindAll(e => e.Kind == Signal.Skill);
+                Assert.That(events.Count, Is.EqualTo(2), id);
+                Assert.That(events[0].Area, Is.EqualTo(1 << front.Cell), id);
+                Assert.That(events[1].Area, Is.EqualTo(events[0].Area), id);
+            }
+        }
+
+        [Test]
+        public void Timeline_SameTimeDamageStaysLocked_NextTimestampRetargetsWithinOneTick()
+        {
+            book.feel.hitStop = 0;
+            foreach (Aim aim in new[] { Aim.First, Aim.Nearest })
+            {
+                // Both timestamps fall in the seventh 120 Hz step. Only the last hit can retarget.
+                var skill = new Skill
+                {
+                    cost = 0,
+                    beats = new List<Beat>
+                    {
+                        new Beat { time = .051f, aim = aim, effect = Effect.Damage, power = 5 },
+                        new Beat { time = .051f, aim = aim, effect = Effect.Damage, power = 50 },
+                        new Beat { time = .053f, aim = aim, effect = Effect.Damage, power = 7 }
+                    }
+                };
+                var b = LethalFirstHit(skill);
+                Advance(b, 6);
+                Assert.That(b.Run.TotalDamage, Is.Zero);
+                Advance(b, 1);
+                var events = b.Events.FindAll(e => e.Kind == Signal.Skill);
+                Assert.That(events.Count, Is.EqualTo(3));
+                Assert.That(events[0].Area, Is.EqualTo(1 << b.Foes[0].Cell));
+                Assert.That(events[1].Area, Is.EqualTo(events[0].Area));
+                Assert.That(events[2].Area, Is.EqualTo(1 << b.Foes[1].Cell));
+                Assert.That(b.Foes[1].Hp, Is.EqualTo(b.Foes[1].MaxHp - 7));
+                Assert.That(b.Run.TotalDamage, Is.EqualTo(8));
+            }
+        }
+
+        [Test]
         public void Slash_WindupLocksMovement_ThenQueuedStepCancelsRecovery()
         {
             book.feel.hitStop = 0;

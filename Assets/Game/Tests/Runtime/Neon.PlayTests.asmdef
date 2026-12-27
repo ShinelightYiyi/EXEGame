@@ -1,0 +1,13 @@
+{
+  "name": "Neon.PlayTests",
+  "rootNamespace": "Neon.Tests",
+  "references": [
+    "Neon.Data",
+    "Neon.Model",
+    "Neon.Controller",
+    "Neon.View",
+    "Unity.InputSystem"
+  ],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

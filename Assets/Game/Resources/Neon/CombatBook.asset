@@ -37,6 +37,10 @@ MonoBehaviour:
     flash: 0.092
     knockback: 5
     pace: 1
+    perspective: 1
+    cameraFollow: 1
+    cameraPunch: 1
+    lensFx: 1
     ease:
       serializedVersion: 2
       m_Curve:

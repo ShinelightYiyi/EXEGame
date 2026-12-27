@@ -42,6 +42,7 @@ namespace Neon
         public int dashDistance = 2;
         public float shotInterval = .225f, windup = .078f, recovery = .33f, cancel = .155f, comboWindow = .64f;
         public float hitStop = .04f, shake = 3.5f, flash = .092f, knockback = 5, pace = 1;
+        public float perspective = 1, cameraFollow = 1, cameraPunch = 1, lensFx = 1;
         public AnimationCurve ease = AnimationCurve.EaseInOut(0,0,1,1);
     }
 

@@ -3,7 +3,8 @@
   "rootNamespace": "Neon",
   "references": [
     "Neon.Data",
-    "Neon.Model"
+    "Neon.Model",
+    "Neon.View"
   ],
   "includePlatforms": [
     "Editor"

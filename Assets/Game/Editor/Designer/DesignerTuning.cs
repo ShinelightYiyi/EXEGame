@@ -37,12 +37,78 @@ namespace Neon.Editor
                 Hint("连段窗口过短，下一次刀击可能回到第一段。请延长窗口或提前取消时刻。",true);
         }
 
+        // Keep the shared asset untouched while drawing, even if a bad value came from the Inspector.
+        static float LensValue(string title, string tip, float current, float max)
+        {
+            Rect row = ValueRow(title,tip,88);
+            float shown = float.IsNaN(current) ? 1 : Mathf.Clamp(current,0,max);
+            EditorGUI.BeginChangeCheck();
+            float edited = EditorGUI.Slider(row,shown,0,max);
+            if (!EditorGUI.EndChangeCheck() || float.IsNaN(edited) || float.IsInfinity(edited)) return current;
+            return Mathf.Clamp(edited,0,max);
+        }
+
+        static void LensSketch(Rect r, float perspective)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            Fill(r,Panel);
+            // Static normalized projection of the arena, without camera motion or combat impulses.
+            float d = .236f * (float.IsNaN(perspective) ? 1 : Mathf.Clamp(perspective,0,1.25f));
+            float w = r.width - 18f;
+            Vector3 Project(float u, float v)
+            {
+                float z = 1 - d * v;
+                return new Vector3(r.center.x + (u - .5f) * w * (1-d) / z,
+                    r.y + 10 + (r.height-38) * v * (1-d) / z, 0);
+            }
+            Color old = Handles.color;
+            try
+            {
+                for (int row=0; row<4; row++)
+                for (int col=0; col<8; col++)
+                {
+                    float x0=(col+.045f)/8, x1=(col+.955f)/8;
+                    float y0=(row+.055f)/4, y1=(row+.945f)/4;
+                    Handles.color = Color.Lerp(Panel,col<4 ? Teal : Gold,.26f+row*.09f);
+                    Handles.DrawAAConvexPolygon(Project(x0,y0),Project(x1,y0),Project(x1,y1),Project(x0,y1));
+                }
+            }
+            finally { Handles.color = old; }
+            Text(new Rect(r.x,r.yMax-25,r.width,22),"近边 / 远边   × "+(1/(1-d)).ToString("0.00"),
+                White,11,false,TextAnchor.MiddleCenter);
+        }
+
+        void DrawLens(Feel f, float width)
+        {
+            Heading("俯视镜头与后处理","0 关闭   /   1 默认");
+            GUILayout.BeginHorizontal();
+            GUILayout.BeginVertical(GUILayout.Width(width - 202));
+            EditorGUI.BeginChangeCheck();
+            f.perspective = LensValue("透视强度","0–1.25，越大越突出近大远小。仅影响视觉投影",f.perspective,1.25f);
+            f.cameraFollow = LensValue("移动跟随","0–2，玩家走位时镜头跟随的幅度",f.cameraFollow,2);
+            f.cameraPunch = LensValue("重击推近","0–2，命中或受击时的短促推近，独立于震动",f.cameraPunch,2);
+            f.lensFx = LensValue("镜头后处理","0–2，动态暗角与色调脉冲，0 关闭两者",f.lensFx,2);
+            if (EditorGUI.EndChangeCheck() && EditorApplication.isPlaying) EditorApplication.QueuePlayerLoopUpdate();
+            GUILayout.Space(4);
+            GUILayout.BeginHorizontal();
+            if (Button("四项归零","仅关闭上方四项，保留原有震动强度"))
+                Apply("关闭俯视镜头效果", () => f.perspective = f.cameraFollow = f.cameraPunch = f.lensFx = 0,2);
+            if (Button("四项复位","仅将上方四项恢复为 1"))
+                Apply("恢复俯视镜头效果", () => f.perspective = f.cameraFollow = f.cameraPunch = f.lensFx = 1,2);
+            GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
+            GUILayout.Space(10);
+            LensSketch(GUILayoutUtility.GetRect(182,122,GUILayout.Width(182)), f.perspective);
+            GUILayout.EndHorizontal();
+            Hint("右图显示静态透视。播放时在 Game 视图走位、打出重击，实时比较其余效果。震动强度仍在「命中反馈」中单独调整。");
+        }
+
         void DrawTuning(float width)
         {
             var f = book.feel;
             Hint("时间单位为秒。悬停字段名查看说明。可暂存一份参数，在假人场调整后与原手感交替对比。");
             GUILayout.BeginHorizontal();
-            if (Button("暂存当前手感","覆盖本窗口的临时记录。范围含资源、移动、攻击和反馈，不含敌人"))
+            if (Button("暂存当前手感","覆盖本窗口的临时记录。范围含镜头、资源、移动、攻击和反馈，不含敌人"))
             {
                 baseline = JsonUtility.ToJson(f);
                 ShowNotification(new GUIContent("已在当前窗口暂存参数"));
@@ -56,6 +122,7 @@ namespace Neon.Editor
                         baseline = next;
                     },2);
             GUILayout.EndHorizontal();
+            DrawLens(f,width);
             bool wide = width >= 680;
             if (wide)
             {
@@ -99,7 +166,7 @@ namespace Neon.Editor
             f.knockback = Number("受击偏移",f.knockback,"表现层受击位移幅度");
             GUILayout.Space(6);
             if (Button("恢复默认手感","仅还原上方手感与基础数值，不改变敌人、技能和牌组",false,true) &&
-                EditorUtility.DisplayDialog("恢复默认手感","重置生命、能量、移动、攻击及反馈参数？","恢复","取消"))
+                EditorUtility.DisplayDialog("恢复默认手感","重置镜头、生命、能量、移动、攻击及反馈参数？","恢复","取消"))
                 Apply("恢复默认手感", () => book.feel = new Feel(),2);
             if (wide) { GUILayout.EndVertical(); GUILayout.EndHorizontal(); }
             BladeTiming(f);

@@ -39,7 +39,7 @@ namespace Neon
             if(boosted)Flow=0;
             triggers=new bool[casting.beats.Count];
             float length=casting.recovery;
-            foreach(var beat in casting.beats)length=Math.Max(length,beat.time+.001f);
+            foreach(var beat in casting.beats)if(beat!=null)length=Math.Max(length,beat.time+.001f);
             Animate(Motion.Fire,length);
             unlock=Math.Clamp(casting.cancelAt,0,length);
             Emit(Signal.Cast,Player,boosted?1:0,0,null,casting);
@@ -77,6 +77,10 @@ namespace Neon
         {
             // Designers may move markers or insert out of order. Equal times preserve list order.
             int count=Math.Min(triggers.Length,casting.beats.Count);
+            // Damage and status at one timestamp refer to the same original target,
+            // even when the damage event destroys it.
+            float targetTime=-1;
+            int first=0,nearest=0;
             for(;;)
             {
                 int next=-1;float time=float.PositiveInfinity;
@@ -86,12 +90,19 @@ namespace Neon
                     if(!triggers[i]&&b!=null&&b.time<=ActionAge+.000001f&&b.time<time){next=i;time=b.time;}
                 }
                 if(next<0)break;
-                triggers[next]=true;Execute(casting.beats[next]);
+                if(time!=targetTime)
+                {
+                    targetTime=time;
+                    first=Single(First(Row(Player)));nearest=Single(Nearest());
+                }
+                var beat=casting.beats[next];
+                int area=beat.aim==Aim.First?first:beat.aim==Aim.Nearest?nearest:Area(beat);
+                triggers[next]=true;Execute(beat,area);
             }
         }
-        void Execute(Beat beat)
+        void Execute(Beat beat,int area)
         {
-            int area=Area(beat),amount=activeCard.Scale(beat.power);
+            int amount=activeCard.Scale(beat.power);
             if(boosted)amount=(int)Math.Round(amount*1.5f);
             Emit(Signal.Skill,Player,amount,area,beat,casting);
             switch(beat.effect)

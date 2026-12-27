@@ -5,6 +5,15 @@ namespace Neon
 {
     public sealed partial class Battle
     {
+        public void PracticeDodge()
+        {
+            if(!Training||Run.Stage!=Stage.Battle||Cleared)return;
+            var e=Foes[0];
+            if(e.Mask!=0||!e.Alive)return;
+            e.Mask=Row(Player);e.Evaded=false;
+            e.Left=e.Windup=Math.Max(.12f,Run.Book.enemies[e.Kind].warning);
+            Emit(Signal.Warning,e.Cell,e.Kind,e.Mask);
+        }
         void UpdateEnemy(Enemy e,float dt)
         {
             e.Move=Dec(e.Move,dt);e.Flash=Dec(e.Flash,dt);e.Fire=Dec(e.Fire,dt);
@@ -16,7 +25,7 @@ namespace Neon
                 if(!e.Alive)return;
             }
             if(e.Stun>0){e.Stun=Dec(e.Stun,dt);return;}
-            if(Training)return;
+            if(Training&&e.Mask==0)return;
             var spec=Run.Book.enemies[e.Kind];
             if(e.Kind==3&&!e.Enraged&&e.Hp*2<=e.MaxHp)
             {
@@ -58,7 +67,7 @@ namespace Neon
             }
             else if(Has(danger,Player)&&Invincible<=0)
             {
-                int power=(int)Math.Round(spec.damage*(Run.Elite?1.2:1)*(e.Enraged?1.22:1));
+                int power=Training?0:(int)Math.Round(spec.damage*(Run.Elite?1.2:1)*(e.Enraged?1.22:1));
                 int absorb=Math.Min(power,Shield);Shield-=absorb;
                 int loss=power-absorb;
                 Run.Hp=Math.Max(0,Run.Hp-loss);
@@ -73,7 +82,7 @@ namespace Neon
                 {HostileFloor[i]=2.25f;break;}
             }
             e.Wait=Math.Max(.12f,spec.cooldown*(e.Enraged?.54f:1))+(float)Run.Random.NextDouble()*.17f;
-            if(e.Kind!=1||e.Pattern%2==0)Reposition(e);
+            if(!Training&&(e.Kind!=1||e.Pattern%2==0))Reposition(e);
         }
         void Reposition(Enemy e)
         {

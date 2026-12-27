@@ -60,6 +60,13 @@ namespace Neon
             Pose=pose;ActionAge=0;ActionLength=Math.Max(.001f,length);
         }
         static float Dec(float v,float dt)=>Math.Max(0,v-dt);
+        // Auto-repeat is intentionally lower priority than an explicit press.
+        // Do not queue it, or releasing a held direction can cause one more step.
+        public bool RepeatMove(int dx,int dy)
+        {
+            if(Run.Stage!=Stage.Battle||Cleared||pending!=ActionKey.None||Math.Abs(dx)+Math.Abs(dy)!=1)return false;
+            return Attempt(ActionKey.Move,dx,dy);
+        }
         public void Input(ActionKey command,int dx=0,int dy=0)
         {
             if(Run.Stage!=Stage.Battle||Cleared||command==ActionKey.None)return;

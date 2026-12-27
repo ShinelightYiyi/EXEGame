@@ -1,0 +1,372 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc3bd33514ab0ae478a17524495af911, type: 3}
+  m_Name: CombatBook
+  m_EditorClassIdentifier: Neon.Data::Neon.CombatBook
+  feel:
+    health: 180
+    maxEnergy: 6
+    bullet: 6
+    blade: 23
+    energyRegen: 1.16
+    shuffle: 1.25
+    move: 0.112
+    repeat: 0.15
+    buffer: 0.16
+    dashDuration: 0.135
+    dashCooldown: 0.93
+    invincible: 0.205
+    perfect: 0.175
+    dashDistance: 2
+    shotInterval: 0.225
+    windup: 0.078
+    recovery: 0.33
+    cancel: 0.155
+    comboWindow: 0.64
+    hitStop: 0.04
+    shake: 3.5
+    flash: 0.092
+    knockback: 5
+    pace: 1
+    ease:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  skills:
+  - id: arc
+    title: "\u5149\u8F68\u65A9"
+    description: "\u8D2F\u7A7F\u540C\u6392\uFF0C\u9020\u6210\u4E24\u6BB5\u4F24\u5BB3"
+    cost: 2
+    recovery: 0.36
+    cancelAt: 0.24
+    tint: {r: 0.3254902, g: 0.94509804, b: 0.8745098, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - time: 0.09
+      effect: 0
+      aim: 0
+      cue: 0
+      power: 33
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - time: 0.21
+      effect: 0
+      aim: 0
+      cue: 0
+      power: 36
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: guard
+    title: "\u955C\u9762\u76FE"
+    description: "\u83B7\u5F97 32 \u70B9\u62A4\u76FE\uFF0C\u6301\u7EED\u81F3\u672C\u573A\u7ED3\u675F"
+    cost: 1
+    recovery: 0.36
+    cancelAt: 0.24
+    tint: {r: 0.5019608, g: 0.9843137, b: 0.75686276, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - time: 0.04
+      effect: 1
+      aim: 5
+      cue: 4
+      power: 32
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: tag
+    title: "\u8FFD\u8FF9\u5F39"
+    description: "\u540C\u6392\u9996\u4E2A\u76EE\u6807\u6613\u4F24 50%\uFF0C\u6301\u7EED
+      5 \u79D2"
+    cost: 1
+    recovery: 0.36
+    cancelAt: 0.24
+    tint: {r: 1, g: 0.5921569, b: 0.5882353, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - time: 0.06
+      effect: 0
+      aim: 1
+      cue: 1
+      power: 25
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - time: 0.06
+      effect: 3
+      aim: 1
+      cue: 3
+      power: 50
+      duration: 5
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: volta
+    title: "\u5929\u96F7\u5F15"
+    description: "\u8F70\u51FB\u654C\u533A\u5BF9\u5E94\u683C\u53CA\u76F8\u90BB\u5341\u5B57\u533A\u57DF"
+    cost: 2
+    recovery: 0.36
+    cancelAt: 0.24
+    tint: {r: 1, g: 0.7764706, b: 0.38431373, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - time: 0.2
+      effect: 0
+      aim: 2
+      cue: 2
+      power: 105
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: wisp
+    title: "\u5F52\u6D41"
+    description: "\u81EA\u52A8\u8FFD\u51FB\u6700\u8FD1\u76EE\u6807\uFF0C\u6062\u590D
+      1 \u70B9\u80FD\u91CF"
+    cost: 0
+    recovery: 0.36
+    cancelAt: 0.24
+    tint: {r: 0.49019608, g: 0.8509804, b: 1, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - time: 0.08
+      effect: 0
+      aim: 7
+      cue: 7
+      power: 19
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - time: 0.14
+      effect: 2
+      aim: 5
+      cue: 4
+      power: 1
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: ember
+    title: "\u70EC\u96E8"
+    description: "\u5168\u573A\u70B9\u71C3\uFF0C\u6BCF\u79D2 12 \u4F24\u5BB3\uFF0C\u6301\u7EED
+      4 \u79D2"
+    cost: 3
+    recovery: 0.36
+    cancelAt: 0.24
+    tint: {r: 1, g: 0.5019608, b: 0.3764706, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - time: 0.14
+      effect: 7
+      aim: 3
+      cue: 6
+      power: 12
+      duration: 4
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: twin
+    title: "\u79BB\u5F26"
+    description: "\u7A7F\u8FC7\u4E0A\u4E0B\u4E24\u6761\u90BB\u6392\uFF0C\u907F\u5F00\u5F53\u524D\u884C"
+    cost: 1
+    recovery: 0.36
+    cancelAt: 0.24
+    tint: {r: 0.654902, g: 0.6784314, b: 1, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - time: 0.09
+      effect: 0
+      aim: 6
+      cue: 1
+      power: 65
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: jolt
+    title: "\u65AD\u8DEF"
+    description: "\u9501\u5B9A\u6700\u8FD1\u76EE\u6807\uFF0C\u4EE4\u5176\u7729\u6655
+      1.8 \u79D2"
+    cost: 2
+    recovery: 0.36
+    cancelAt: 0.24
+    tint: {r: 0.80784315, g: 0.5921569, b: 1, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - time: 0.09
+      effect: 0
+      aim: 7
+      cue: 2
+      power: 44
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - time: 0.09
+      effect: 4
+      aim: 7
+      cue: 3
+      power: 1
+      duration: 1.8
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: drone
+    title: "\u7EB8\u9E22"
+    description: "\u53EC\u5524\u6D6E\u6E38\u70AE\uFF0C\u6BCF\u79D2\u8FFD\u51FB\u4E00\u6B21\uFF0C\u5171
+      6 \u79D2"
+    cost: 2
+    recovery: 0.36
+    cancelAt: 0.24
+    tint: {r: 0.49803922, g: 0.85882354, b: 1, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - time: 0.13
+      effect: 9
+      aim: 5
+      cue: 7
+      power: 19
+      duration: 6
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: rift
+    title: "\u88C2\u754C"
+    description: "\u8F70\u51FB\u654C\u533A\u4E2D\u95F4\u4E24\u5217\uFF0C\u7834\u574F\u5730\u9762
+      5 \u79D2"
+    cost: 3
+    recovery: 0.36
+    cancelAt: 0.24
+    tint: {r: 1, g: 0.7647059, b: 0.4862745, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - time: 0.18
+      effect: 0
+      aim: 4
+      cue: 3
+      power: 100
+      duration: 1
+      mask: 26214
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - time: 0.2
+      effect: 8
+      aim: 4
+      cue: 6
+      power: 1
+      duration: 5
+      mask: 26214
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: lance
+    title: "\u6D41\u661F\u523A"
+    description: "\u524D\u8FDB\u4E00\u683C\uFF0C\u968F\u540E\u8D2F\u7A7F\u672C\u884C"
+    cost: 2
+    recovery: 0.36
+    cancelAt: 0.24
+    tint: {r: 0.39607844, g: 0.9843137, b: 0.9254902, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - time: 0
+      effect: 5
+      aim: 5
+      cue: 5
+      power: 1
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+    - time: 0.12
+      effect: 0
+      aim: 0
+      cue: 0
+      power: 91
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  - id: wave
+    title: "\u73AF\u57CE\u8109\u51B2"
+    description: "\u573A\u4E0A\u6240\u6709\u76EE\u6807\u627F\u53D7\u4E00\u6B21\u91CD\u51FB"
+    cost: 4
+    recovery: 0.36
+    cancelAt: 0.24
+    tint: {r: 0.7529412, g: 0.65882355, b: 1, a: 1}
+    icon: {fileID: 0}
+    beats:
+    - time: 0.23
+      effect: 0
+      aim: 3
+      cue: 2
+      power: 98
+      duration: 2
+      mask: 1632
+      sound: {fileID: 0}
+      sprite: {fileID: 0}
+  deck:
+  - arc
+  - guard
+  - tag
+  - volta
+  - wisp
+  - ember
+  enemies:
+  - title: "\u6D6E\u6E38\u54E8"
+    hp: 165
+    damage: 14
+    delay: 1.25
+    warning: 0.98
+    cooldown: 1.52
+  - title: "\u8F68\u9053\u70AE"
+    hp: 210
+    damage: 18
+    delay: 1.25
+    warning: 1.24
+    cooldown: 2.05
+  - title: "\u5203\u87B3"
+    hp: 245
+    damage: 19
+    delay: 1.25
+    warning: 0.88
+    cooldown: 1.37
+  - title: "\u5929\u67A2 \xB7 \u96F6\u5F0F"
+    hp: 1540
+    damage: 23
+    delay: 1.1
+    warning: 1.02
+    cooldown: 1.08

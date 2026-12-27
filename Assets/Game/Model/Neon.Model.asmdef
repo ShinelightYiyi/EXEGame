@@ -1,0 +1,9 @@
+{
+  "name": "Neon.Model",
+  "rootNamespace": "Neon",
+  "references": [
+    "Neon.Data"
+  ],
+  "includePlatforms": [],
+  "autoReferenced": true
+}

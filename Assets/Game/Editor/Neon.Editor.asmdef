@@ -1,0 +1,14 @@
+{
+  "name": "Neon.Editor",
+  "rootNamespace": "Neon",
+  "references": [
+    "Neon.Data",
+    "Neon.Model",
+    "Neon.Controller",
+    "Neon.View"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}

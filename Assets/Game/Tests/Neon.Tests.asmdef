@@ -1,0 +1,15 @@
+{
+  "name": "Neon.Tests",
+  "rootNamespace": "Neon",
+  "references": [
+    "Neon.Data",
+    "Neon.Model"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

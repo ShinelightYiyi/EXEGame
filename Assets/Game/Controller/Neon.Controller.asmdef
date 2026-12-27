@@ -1,0 +1,12 @@
+{
+  "name": "Neon.Controller",
+  "rootNamespace": "Neon",
+  "references": [
+    "Neon.Data",
+    "Neon.Model",
+    "Neon.View",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [],
+  "autoReferenced": true
+}

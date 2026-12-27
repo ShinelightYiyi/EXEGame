@@ -114,3 +114,11 @@ int handle = field.PlaySequence(take, cell: 5, right: false);
 - 编排只读表现数据。格挡时机、伤害、战斗进程和必要菜单切换应始终由原系统决定。它不会自动避开后续格挡窗口，建议安排在非判定时段，或由调用方提前停止。
 
 独立测试位于 `Assets/Game/Tests/Motion/StageSequenceTests.cs` 和 `StageSequenceSlotTests.cs`。其中 `BundledAssetsImportAndRespectBothPresentationWindows` 需要 Unity Test Runner 加载两份项目资源。另见 [通用动效](Motion.md) 和 [场景表现](StageStyle.md)。
+
+### Windows 实拍
+
+以下两张图来自危险路线种子 24 的完整四战。首领入场时红色嵌条向中央聚拢。胜利时蓝白光从双方平台边缘回流。图中角色、舞台、特效及界面都由游戏实时绘制。
+
+![首领开场](Signal/BossArrival.png)
+
+![胜利回流](Signal/ReturnRail.png)

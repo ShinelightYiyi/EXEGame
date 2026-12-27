@@ -41,6 +41,7 @@ namespace Neon.Pulse
         }
         public void Begin(Fight fight,int local,bool immediate=false)
         {
+            StopSequence(true);
             directions.Reset(true);
             match=fight;side=local;
             UseStage(fight.Duel?StageScene.Duel:fight.Training?StageScene.Practice:(StageScene)(Screen?.Sector??0));
@@ -62,7 +63,7 @@ namespace Neon.Pulse
                 return new Vector2(800,400);
             }
         }
-        public void Settle(){directions.Reset();result=PlayCue(MotionIds.Result);}
+        public void Settle(){StopSequence(true);directions.Reset();result=PlayCue(MotionIds.Result);}
 
         /// <summary>Cell is local to a side (0..15). Right is the side drawn on the right.</summary>
         public int Direct(StageCue cue,int cell=0,bool right=false,float seconds=0,
@@ -139,6 +140,7 @@ namespace Neon.Pulse
             var me=match.Units[side];
             var at=Home(me.Cell,false);
             if(me.Moving)at=Vector2.Lerp(at,Home(me.Destination,false),Travel(me));
+            AdvanceSequence(dt);
             var direction=directions.Tick(dt);
             lens.Pose(f,at,dt,Vector2.ClampMagnitude(shake*camera.Shake*(f.shake/3.5f),Style.shakeLimit),
                 camera.Zoom*exit.Zoom,Reduced,direction.Pan,direction.ZoomDelta);

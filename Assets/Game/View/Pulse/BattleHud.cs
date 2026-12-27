@@ -223,36 +223,6 @@ namespace Neon.Pulse
             }
             p.EndGroup();
         }
-        void Opening()
-        {
-            var o=motion.Sample(field.Ready);
-            float alpha=d.Countdown>0||d.Paused?1:o.Alpha;
-            string caption=d.Paused?"重新连接中":d.Countdown>0?((d.Countdown+119)/120).ToString():"交战";
-            if(d.Mode==Mode.Journey&&d.Countdown<=0)caption=d.Trip.Zone;
-            p.Group(new(800,398),new(0,o.Y),o.Scale,alpha);
-            p.Rect(0,340,1600,116,Alpha(Void,.87f));
-            p.Rect(381,398,238+o.Glow*70,2,Ice);p.Rect(981-o.Glow*70,398,238+o.Glow*70,2,Crimson);
-            Label(caption,800,394,46,Snow,C,true);
-            p.EndGroup();
-        }
-        void Closing()
-        {
-            var o=motion.Sample(field.Result);
-            var final=d.Fight.Winner;
-            Color tint=final==d.Side?Ice:final==2?Fog:Crimson;
-            for(int i=0;i<26&&!Reduced;i++)
-            {
-                Vector2 to=new(800+(i-13)*28,470);
-                Vector2 from=new(860+Hash(i)*488,186+Hash(i*13)*384);
-                var pt=Vector2.Lerp(from,to,o.Progress);
-                p.Diamond(pt,(1+Hash(i)*8)*(1-o.Progress),Alpha(tint,o.Trail));
-            }
-            p.FadeLabels(1-o.Alpha*.7f);
-            p.Group(new(800,400),new(0,0),1,o.Alpha);
-            p.Rect(0,334,1600,128,Alpha(Void,.92f));
-            p.Rect(532,457,536,3,tint);
-            Label(final==2?"平局":final==d.Side?"区域肃清":"信号中断",800,395,48,tint,C,true);
-            p.EndGroup();
-        }
+
     }
 }

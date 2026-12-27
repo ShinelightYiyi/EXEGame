@@ -48,6 +48,15 @@ namespace Neon.Pulse
             opening=PlayCue(MotionIds.Opening);
             if(immediate){motion.Skip(board);motion.Skip(opening);}
         }
+        public Vector2 FinishPoint
+        {
+            get
+            {
+                foreach(var u in match.Units)
+                    if(!u.Alive&&u.HitAt==match.Tick)return Floor(u.Cell,u.Side!=side,21);
+                return new Vector2(800,400);
+            }
+        }
         public void Settle(){result=PlayCue(MotionIds.Result);}
         static int Mirror(int cell,bool right)=>right?cell^3:cell;
         static Vector2 Home(int cell,bool right)=>Pos(Mirror(cell,right),right);

@@ -60,6 +60,7 @@ namespace Neon.Pulse
         }
         void Snap(string id)
         {
+            if(FrameProbe.Active){saved.Add(id);return;}
             if(pending==null&&saved.Add(id))pending=id;
         }
         void End(bool ok,string detail)

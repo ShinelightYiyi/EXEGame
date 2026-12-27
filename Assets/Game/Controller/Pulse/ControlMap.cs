@@ -29,7 +29,13 @@ namespace Neon.Pulse
         }
         void Type(char ch)
         {
-            if(lostFocus||d.Page!=Panel.Connect||d.Edit<0)return;
+            if(lostFocus||d.Edit<0||Automated)return;
+            if(d.Page==Panel.Presets)
+            {
+                if(ch>='0'&&ch<='9'&&d.SeedInput.Length<10)d.SeedInput+=ch;
+                return;
+            }
+            if(d.Page!=Panel.Connect)return;
             if(ch>='0'&&ch<='9'||d.Edit==0&&ch=='.')
             {
                 if(d.Edit==0&&d.Address.Length<15)d.Address+=ch;
@@ -118,6 +124,16 @@ namespace Neon.Pulse
             if(Down(k?.mKey))Mute();
             bool escape=Down(k?.escapeKey)||Down(pad?.startButton);
             bool confirm=Down(k?.enterKey)||Down(k?.numpadEnterKey);
+            if(d.Page==Panel.Presets&&d.Edit>=0)
+            {
+                if(Down(k?.backspaceKey)&&d.SeedInput.Length>0)d.SeedInput=d.SeedInput.Substring(0,d.SeedInput.Length-1);
+                if(Down(k?.deleteKey)||Held(k?.ctrlKey)&&Down(k?.aKey))d.SeedInput="";
+                if(confirm||escape||Down(pad?.buttonEast)||Down(pad?.buttonSouth))
+                {
+                    d.Edit=-1;d.Cursor=0;
+                }
+                return;
+            }
             if(d.Page==Panel.Connect&&d.Edit>=0)
             {
                 ref string value=ref(d.Edit==0?ref d.Address:ref d.RoomCode);

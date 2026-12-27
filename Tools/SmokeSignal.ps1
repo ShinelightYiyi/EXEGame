@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('All','Duel','Local','Verify','Cpu','Keys','Lab')]
+    [ValidateSet('All','Duel','Local','Verify','Loss','Risk','Cpu','Keys','Lab')]
     [string]$Mode='All',
     [ValidateRange(640,3840)][int]$Width=1280,
     [ValidateRange(360,2160)][int]$Height=720
@@ -28,7 +28,7 @@ function Confirm-RelayCheck($check){
     Write-Host $ok.Line
     return ($record | Select-String '^PULSE_ROUND ' | ForEach-Object {$_.Line -replace ' drops=.*$',''})
 }
-foreach($test in @('Keys','Lab','Verify','Local','Cpu')){
+foreach($test in @('Keys','Lab','Verify','Loss','Risk','Local','Cpu')){
     if($Mode -in @($test,'All')){
         $item=Start-RelayCheck $test
         Confirm-RelayCheck $item

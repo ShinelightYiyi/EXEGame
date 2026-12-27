@@ -137,6 +137,7 @@ namespace Neon.Pulse
                 if(d.Mode==Mode.Network)
                     Button(d.VoteLocked?"确认复赛中":!d.CanRematch?"复赛不可用":d.Voted?"取消复赛":d.PeerVoted?"接受复赛":"发起复赛",
                         1190,736,332,62,"",d.CanRematch&&!d.Voted,!d.CanRematch||d.VoteLocked);
+                else if(!duel)Button("重玩同一种子",1190,736,332,62);
             }
             Footer(full?(duel?d.Detail:"种子    "+j.Seed+"       战斗用时    "+(j.Ticks/120f).ToString("0.0")+" 秒"):"ENTER 确认");
         }

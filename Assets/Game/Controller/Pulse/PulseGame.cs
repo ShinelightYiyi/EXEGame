@@ -90,7 +90,7 @@ namespace Neon.Pulse
         {
             net.Close();Application.runInBackground=background;
             ClearReview();
-            d.CanRematch=d.Voted=d.PeerVoted=d.VoteLocked=false;d.MatchNo=1;
+            d.CanRematch=d.Voted=d.PeerVoted=d.VoteLocked=false;d.MatchNo=1;d.SeedInput="";
             d.Fight=null;d.Trip=null;d.Mode=Mode.Journey;d.Side=0;d.Slow=false;
             d.InputDelay=1;
             d.Tip=d.Status=d.Detail="";d.Paused=d.Swap=d.Ready=d.PeerReady=d.Rejoin=false;
@@ -187,6 +187,8 @@ namespace Neon.Pulse
                     break;
                 case Panel.Presets:
                     if(index==3){Go(Panel.Home);break;}
+                    if(index==4){d.Edit=d.Edit<0?0:-1;break;}
+                    if(index==5){d.SeedInput="";d.Edit=-1;break;}
                     if(index<3)NewTrip(index);
                     break;
                 case Panel.Briefing:
@@ -219,6 +221,11 @@ namespace Neon.Pulse
                     if(index==1)Transition(Home);
                     if(index==2)Replay();
                     if(index==3)WatchRound(true);
+                    if(index==4&&d.Trip!=null)
+                    {
+                        string seed=d.Trip.Seed.ToString();
+                        Transition(()=>{Home();d.SeedInput=seed;Switch(Panel.Presets);});
+                    }
                     if(index==4&&d.Mode==Mode.Network)
                     {
                         if(!net.SetRematch(!net.LocalRematch))Message("复赛未能更改，请确认对方仍在房间内");
@@ -271,7 +278,12 @@ namespace Neon.Pulse
         }
         void NewTrip(int preset)
         {
-            modeSeed=Environment.TickCount;
+            if(string.IsNullOrEmpty(d.SeedInput))modeSeed=Environment.TickCount&int.MaxValue;
+            else if(!int.TryParse(d.SeedInput,out modeSeed)||modeSeed<0)
+            {
+                Message("种子范围为 0 到 2147483647");
+                d.Edit=0;return;
+            }
             d.Mode=Mode.Journey;d.Side=0;
             d.Trip=new Journey(d.Book,modeSeed,preset);
             Go(Panel.Briefing);

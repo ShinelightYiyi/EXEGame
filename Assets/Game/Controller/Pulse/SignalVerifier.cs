@@ -17,7 +17,9 @@ namespace Neon.Pulse
         string directory,pending,identity;
         float started;
         int stage,lastRound,button;
-        bool network,host,local,cpu,practice,done,keyboardMode;
+        bool network,host,local,cpu,practice,done,keyboardMode,loss,risk,watched;
+        Fight baseline;
+        int challenge;
         Keyboard keyboard;
         Pilot actor;
         public void Bind(PulseGame app,string[] args)
@@ -29,7 +31,10 @@ namespace Neon.Pulse
             cpu=Array.IndexOf(args,"-signalCpu")>=0;
             practice=Array.IndexOf(args,"-signalLab")>=0;
             keyboardMode=Array.IndexOf(args,"-signalKeys")>=0;
-            identity=network?(host?"Host":"Guest"):local?"Local":cpu?"Cpu":practice?"Lab":keyboardMode?"Keys":"Solo";
+            loss=Array.IndexOf(args,"-signalLoss")>=0;
+            risk=Array.IndexOf(args,"-signalRisk")>=0;
+            challenge=loss?36:risk?24:7;
+            identity=loss?"Loss":risk?"Risk":network?(host?"Host":"Guest"):local?"Local":cpu?"Cpu":practice?"Lab":keyboardMode?"Keys":"Solo";
             directory=Path.Combine(Application.dataPath,"..","Verification",identity);
             Directory.CreateDirectory(directory);
             Application.runInBackground=true;
@@ -63,6 +68,22 @@ namespace Neon.Pulse
                 End(false,"timeout "+d.Page+" "+app.Link.Phase+" "+d.Status+" "+app.Link.LastError);return;
             }
             if(keyboardMode){Keys();return;}
+            if(d.Reviewing)
+            {
+                if(d.Age>.47f)Snap("Replay");
+                if(d.Fight.Tick>=d.ReplayEnd)
+                {
+                    var original=baseline??d.Trip?.Fight;
+                    if(original==null||ReferenceEquals(original,d.Fight)||original.Tick!=d.Fight.Tick||
+                        original.Winner!=d.Fight.Winner||original.A.Hp!=d.Fight.A.Hp||original.B.Hp!=d.Fight.B.Hp||
+                        original.A.Stats.Damage!=d.Fight.A.Stats.Damage||original.B.Stats.Damage!=d.Fight.B.Stats.Damage)
+                    {End(false,"replay does not match final state");return;}
+                    if(!watched)Debug.Log("PULSE_REPLAY "+identity+" ticks="+original.Tick);
+                    watched=true;
+                }
+                return;
+            }
+            if(d.Page==Panel.Presets)d.SeedInput=challenge.ToString();
             if(d.Page==Panel.Field)
             {
                 var f=d.Fight;
@@ -116,9 +137,14 @@ namespace Neon.Pulse
                     if(stage==0){app.Activate(1);stage++;}else app.Activate(3);
                     break;
                 case Panel.Library:app.Activate(0);break;
-                case Panel.Route:app.Activate(0);break;
+                case Panel.Route:app.Activate(risk?1:0);break;
                 case Panel.Result:
-                    End(d.Trip.Node==Node.Complete&&d.Trip.Battles==4,
+                    if(!loss&&baseline==null)
+                    {
+                        baseline=d.Fight;game.Activate(2);return;
+                    }
+                    End(watched&&d.Trip.Seed==challenge&&d.Trip.Node==(loss?Node.Lost:Node.Complete)&&d.Trip.Battles==4&&
+                        d.Trip.Totals.Damage==(loss?667:risk?859:720)&&d.Trip.Life==(loss?0:risk?77:90),
                         $"result={d.Trip.Node} seed={d.Trip.Seed} hp={d.Trip.Life} cards={d.Trip.Deck.Count} perfects={d.Trip.Totals.Perfect} damage={d.Trip.Totals.Damage}");break;
             }
         }
@@ -205,7 +231,12 @@ namespace Neon.Pulse
                     game.Activate(8);break;
                 case Panel.Result:
                     if(d.Age<1.3f)return;
-                    bool ok=cpu?d.Winner>=0:d.Winner==0&&d.Round==2&&d.Fight.A.Stats.Damage>0&&d.Fight.B.Stats.Damage>0;
+                    if(baseline==null)
+                    {
+                        baseline=d.Fight;game.Activate(2);return;
+                    }
+                    bool ok=watched&&ReferenceEquals(baseline,d.Fight)&&
+                        (cpu?d.Winner>=0:d.Winner==0&&d.Round==2&&d.Fight.A.Stats.Damage>0&&d.Fight.B.Stats.Damage>0);
                     End(ok,$"win={d.Winner} rounds={d.Round} tick={d.Fight.Tick} A={d.Fight.A.Hp} B={d.Fight.B.Hp} RTT={d.Rtt} dropped={game.Link.DroppedInputs}");
                     break;
             }

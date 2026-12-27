@@ -31,7 +31,7 @@ namespace Neon.Pulse
         public bool Inspect,Reviewing,FreezeReplay,CanReplay,CanRematch,Voted,PeerVoted,VoteLocked;
         public int MatchNo=1;
         public float ReplayRate=1;
-        public string RoomAddress="";
+        public string RoomAddress="",SeedInput="";
         public int LastTick, LastTiming=999, Countdown, HeldCard=-1;
         public int InputDelay=1;
         public bool PlayingDuel=>Mode==Mode.Cpu||Mode==Mode.Local||Mode==Mode.Network;

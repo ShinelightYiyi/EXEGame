@@ -60,7 +60,11 @@ namespace Neon.Pulse
                 p.EndGroup();
             }
             Button("返回主菜单",92,744,238);
-            Footer();
+            string seed=d.SeedInput.Length==0?"随机":d.SeedInput;
+            if(d.Edit>=0&&(Reduced||Sin(Time*5)>0))seed+="|";
+            Button(d.Edit>=0?"输入种子":"远征种子",958,744,367,54,seed,d.Edit>=0);
+            Button("随机",1341,744,164);
+            Footer(d.Edit>=0?"输入数字     DEL 清空     ENTER 完成":"同种子与同样的选择可复现牌序     /     ENTER 确认     ESC 返回");
         }
         void Brief()
         {
@@ -105,7 +109,7 @@ namespace Neon.Pulse
             Button("开始战斗",1137,742,375,58,"ENTER",true);
             Button("对调起手",940,742,181,58);
             Button("查看牌组",81,742,199,58);
-            Footer("进入战斗前可按 TAB 查看完整牌组");
+            Footer("种子    "+j.Seed+"     /     进入战斗前可按 TAB 查看完整牌组");
         }
         void Routes()
         {

@@ -226,6 +226,8 @@ namespace Neon.Pulse
                     break;
                 case Panel.Route:
                     if(index<2)Transition(()=>{d.Trip.Choose(index==1);SaveNode();Switch(Panel.Briefing);});
+                    else if(index==2&&d.Trip.OfferedContract!=JourneyContract.None)
+                        Transition(()=>{if(d.Trip.ChooseContract()){SaveNode();Switch(Panel.Briefing);}});
                     break;
                 case Panel.Workshop:
                     if(index==0)

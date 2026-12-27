@@ -18,6 +18,8 @@ namespace Neon.Pulse
         public int seed, preset, sector, battles, ticks, life, fuel, money, charms, battleSeed;
         public Node node;
         public bool danger, reversed;
+        // Appended fields deliberately default to zero for pre-contract saves.
+        public int contractMask,contractRewards,parryBefore,parryCount,bankBefore;
         public Loadout[] starts;
         public string[] deck, ordered, offers, enhanced;
         public int perfect, blocks, hits, evades, damage, paid, links, earned, skills, finishes, lost;
@@ -38,6 +40,8 @@ namespace Neon.Pulse
                 seed=Seed,preset=Preset,sector=Sector,node=playing?Node.Briefing:Node,
                 battles=Battles,ticks=Ticks,danger=Danger,reversed=Reversed,money=Money,battleSeed=this.battleSeed,
                 life=playing?initialLife:Life,fuel=playing?initialFuel:Fuel,charms=playing?initialCharms:Charms,
+                contractMask=this.contractMask,contractRewards=this.contractRewards,
+                parryBefore=this.parryBefore,parryCount=this.parryCount,bankBefore=this.bankBefore,
                 starts=starts.Take(Sector+1).Select(d=>new JourneySave.Loadout{deck=d?.ToArray()}).ToArray(),
                 deck=Deck.ToArray(),ordered=ordered.ToArray(),offers=Offers.ToArray(),
                 enhanced=Enhanced.OrderBy(id=>id,StringComparer.Ordinal).ToArray(),
@@ -75,6 +79,8 @@ namespace Neon.Pulse
                 (save.battles==0 && (save.life!=book.feel.health || save.fuel!=0)))return false;
 
             var candidate=new Journey(book,save.seed,save.preset);
+            error="委托、奖励模块或挑战记录与路线不符";
+            if(!candidate.LoadContracts(save))return false;
             error="牌组、奖励或车间记录与本次远征不符";
             if(!candidate.ReplayNodes(save))return false;
             error="战斗统计与牌组或关卡记录不符";
@@ -88,6 +94,32 @@ namespace Neon.Pulse
             candidate.Node=save.node;
             run=candidate;
             error=null;
+            return true;
+        }
+
+        bool LoadContracts(JourneySave s)
+        {
+            const int parry=(int)Charm.Echo,bank=(int)Charm.Adapter;
+            if((s.contractMask&~(parry|bank))!=0 || (s.contractMask&s.charms)!=0 ||
+                (s.contractMask>>s.sector)!=0 || s.parryBefore<0 || s.parryCount<0 || s.bankBefore<0)return false;
+            int rewards=0;
+            if((s.contractMask&parry)!=0)
+            {
+                if(Book.rules.startPoints<=0 || (long)s.parryBefore+s.parryCount>s.perfect)return false;
+                if(s.battles<2 && s.parryCount!=0)return false;
+                if(s.battles<=2 && s.parryBefore+s.parryCount!=s.perfect)return false;
+                if(s.battles>=2 && s.parryCount>=2)rewards|=parry;
+            }
+            else if(s.parryBefore!=0 || s.parryCount!=0)return false;
+            if((s.contractMask&bank)!=0)
+            {
+                if(s.bankBefore>s.finishes || (s.battles<3 && s.bankBefore!=s.finishes))return false;
+                if(s.battles==3 && s.bankBefore==s.finishes && s.fuel==Book.rules.ultMax)rewards|=bank;
+            }
+            else if(s.bankBefore!=0)return false;
+            if(rewards!=s.contractRewards)return false;
+            contractMask=s.contractMask;contractRewards=rewards;
+            parryBefore=s.parryBefore;parryCount=s.parryCount;bankBefore=s.bankBefore;
             return true;
         }
 
@@ -179,12 +211,15 @@ namespace Neon.Pulse
 
         bool LoadTotals(JourneySave s)
         {
+            // Only settled encounters contribute to totals. Parry removes one
+            // opening point, leaving room for one additional point to be earned.
+            long opening=(long)s.battles*Book.rules.startPoints;
+            if(s.battles>=2 && (contractMask&(int)Charm.Echo)!=0)opening--;
             if(s.cards==null || s.cards.Length>Book.skills.Count || s.perfect<0 || s.blocks<0 ||
                 (long)s.perfect+s.blocks>s.ticks || s.hits<0 || s.hits>s.ticks || s.evades<0 || s.evades>s.ticks ||
                 s.links<0 || s.links>s.hits || s.damage<0 || s.lost<0 || s.earned<0 || s.paid<0 ||
                 s.skills<0 || s.finishes<0 || (long)s.skills+s.finishes>s.ticks ||
-                s.paid>(long)s.earned+(long)s.battles*Book.rules.startPoints ||
-                s.earned>(long)s.paid+(long)s.battles*(Book.rules.maxPoints-Book.rules.startPoints) ||
+                s.paid>s.earned+opening || s.earned>s.paid+(long)s.battles*Book.rules.maxPoints-opening ||
                 s.lost<Max-s.life ||
                 (s.battles==0 && (s.damage!=0 || s.earned!=0 || s.lost!=0)))return false;
             long plays=0,paid=0,charge=0,held=0;

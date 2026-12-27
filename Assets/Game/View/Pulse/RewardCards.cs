@@ -30,7 +30,7 @@ namespace Neon.Pulse
 
         static string RewardTip(Journey j,Skill s,DraftProfile current)
         {
-            if(s.Category==AttackKind.Red && (j.Charms&(int)Charm.Echo)!=0)
+            if(s.Category==AttackKind.Red && (j.EquippedCharms&(int)Charm.Echo)!=0)
                 return "回声片   ·   完美挡后接红牌命中得盾";
             if(s.Category==AttackKind.White && current.HasFracture)
                 return "先封空格，再用白刃逼走位";

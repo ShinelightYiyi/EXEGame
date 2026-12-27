@@ -124,6 +124,11 @@ namespace Neon.Pulse
                 context=d.VoteLocked?"正在确认复赛":d.PeerVoted?"对方希望复赛":d.Voted?"已邀请对方复赛":"对战结算";
             Header(headline,context,duel?d.ScoreA+"   /   "+d.ScoreB:(j.Battles+" 战    ·    "+j.Money+" 信用点"));
             if(!duel&&!win)Label(Cause(),606,90,19,Fog,L,true);
+            else if(!duel&&!full&&j.Contract!=JourneyContract.None)
+            {
+                string reward=j.ContractWon?"已装配 "+Journey.Label(Journey.ContractPrize(j.Contract)):"未达成，保留战后奖励";
+                Label("委托   "+JobName(j.Contract)+"      /      "+reward,608,90,20,j.ContractWon?Ice:Fog,L,true);
+            }
             var stats=!duel&&full?j.Totals:d.Player.Stats;
             Breakdown(stats,full);CardBreakdown(stats);
             if(!full)

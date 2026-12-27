@@ -38,6 +38,7 @@ namespace Neon.Pulse
                     Label("胜场   "+d.ScoreA+"    /    2",x,127,17,Fog,L,true);
                 else if(d.Mode==Mode.Training)
                     Label("累计伤害   "+u.Stats.Damage+"      完美挡   "+u.Stats.Perfect,x,127,17,Fog,L,true);
+                else if(d.Trip!=null&&d.Trip.Contract!=JourneyContract.None&&!d.Reviewing)ContractLine(d.Trip);
                 else if(d.Trip!=null)Label("信用点    "+d.Trip.Money+"     /     "+(d.Trip.Danger?"危险路线":"常规路线"),x,127,17,Fog,L,true);
                 Label(Board.X(u.Cell)>=2?"前排    /    贯穿":"后排    /    短斩",x+501,127,17,Dust,R);
             }

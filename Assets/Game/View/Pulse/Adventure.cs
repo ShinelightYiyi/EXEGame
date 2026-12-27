@@ -135,6 +135,7 @@ namespace Neon.Pulse
             Label("起手白圈     /     "+spec.normal.beats[0].power+" 伤     ·     "+(spec.normal.beats[0].tick*1000/120)+" ms",120,601,20,Fog);
             Label(j.Sector switch{0=>"观察白圈闭合，按下 "+d.Keys.Guard+" 完美格挡获得 1 点。",1=>j.Danger?"浮游哨会在另一行支援。":"两次普攻后接红色重炮。",2=>"白刃纵切锁定列，横移一步离开。",_=>"留意终式蓄势，红色横扫后立刻横移。"},120,652,19,Dust);
             Label("本场起手",952,218,24,Snow,L,true);
+            Label(j.OpeningPoints+" 技能点",1511,218,19,Ice,R,true);
             for(int i=0;i<2;i++)
             {
                 float y=259+i*147;
@@ -147,8 +148,13 @@ namespace Neon.Pulse
             Label("持有模块",953,597,20,Fog,L,true);
             string names="";
             foreach(var c in new[]{Charm.Echo,Charm.Adapter,Charm.Skyway})
-                if((j.Charms&(int)c)!=0)names+=Journey.Label(c)+"     ";
+                if((j.EquippedCharms&(int)c)!=0)names+=Journey.Label(c)+"     ";
             Label(names==""?"无":names,953,645,20,Ice,L,true);
+            if(j.Contract!=JourneyContract.None)
+            {
+                Label("委托    "+JobName(j.Contract),1512,597,19,Ice,R,true);
+                Label(JobGoal(j.Contract),953,688,17,Snow);
+            }
             Button("开始战斗",1137,742,375,58,"ENTER",true);
             Button("对调起手",940,742,181,58);
             Button("查看牌组",81,742,199,58);
@@ -158,13 +164,14 @@ namespace Neon.Pulse
         {
             var j=d.Trip;
             Header("选择路线","0"+(j.Sector+2)+"    /    04",Journey.Name(j.Sector+1)+"    ·    "+j.Life+" 生命");
+            if(j.OfferedContract!=JourneyContract.None){RouteOptions(j);return;}
             for(int i=0;i<2;i++)
             {
                 float x=90+i*727;
                 Trio(i,x,211,687,500,out bool hot);
                 Color c=i==0?Ice:Crimson;
                 Label(i==0?"常规线":"危险线",x+55,330,39,Snow,L,true);
-                Label(i==0?"恢复 "+j.Settings.normalHeal+" 生命":"立即装配  ·  "+Journey.Label(j.Prize),x+55,417,26,c,L,true);
+                Label(i==0?j.Max==j.Life?"生命已满":"恢复 "+Min(j.Max-j.Life,j.Settings.normalHeal)+" 生命":"立即装配  ·  "+Journey.Label(j.Prize),x+55,417,26,c,L,true);
                 Label(i==0?"维持常规敌阵，补充生命后进入下一战。":Journey.Detail(j.Prize),x+55,470,20,Fog);
                 RuleLine(x+55,528,567);
                 Label(i==0?"敌人     "+d.Book.enemies[j.Sector+1].title:j.Sector switch

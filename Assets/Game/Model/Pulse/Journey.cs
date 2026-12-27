@@ -53,6 +53,10 @@ namespace Neon.Pulse
             return (int)(((uint)random>>8)%(uint)count);
         }
         partial void RecordDeck();
+        // Optional hooks keep the standalone balance runner's original source list valid.
+        partial void AdjustOpening(ref int points);
+        partial void ApplyContracts(Unit hero);
+        partial void SettleContract(bool won);
         void Prepare()
         {
             Node=Node.Briefing;Reversed=false;
@@ -65,7 +69,12 @@ namespace Neon.Pulse
                     int j=Next(i+1);
                     (ordered[i],ordered[j])=(ordered[j],ordered[i]);
                 }
-                int one=Array.FindIndex(ordered,id=>Book.Find(id).cost<=Book.rules.startPoints);
+                int points=Book.rules.startPoints;
+                AdjustOpening(ref points);
+                int one=Array.FindIndex(ordered,id=>Book.Find(id).cost<=points);
+                // No zero-cost card? Keep the usual affordable draw after one earned point.
+                if(one<0 && points<Book.rules.startPoints)
+                    one=Array.FindIndex(ordered,id=>Book.Find(id).cost<=Book.rules.startPoints);
                 if(one>1)(ordered[one],ordered[0])=(ordered[0],ordered[one]);
             }
             initialLife=Life;initialFuel=Fuel;initialCharms=Charms;
@@ -93,6 +102,7 @@ namespace Neon.Pulse
             var u=f.AddHero(0,6,ordered);
             if(Reversed)(u.Hand[0],u.Hand[1])=(u.Hand[1],u.Hand[0]);
             u.Hp=initialLife;u.Fuel=initialFuel;u.Charms=initialCharms;
+            ApplyContracts(u);
             u.Upgrades.UnionWith(Enhanced);
             f.AddEnemy(Sector,6,Danger);
             if(Danger&&Sector==1)f.AddEnemy(0,9,false,103);
@@ -130,6 +140,7 @@ namespace Neon.Pulse
             var hero=Fight.A;
             Life=hero.Hp;Fuel=hero.Fuel;Ticks+=Fight.Tick; Battles++;
             Collect(hero.Stats);
+            SettleContract(Fight.Winner==0);
             Route.Add(Zone+(Danger?" · 危险":""));
             if(Fight.Winner!=0){Node=Node.Lost;return;}
             Money+=Revenue;

@@ -20,7 +20,7 @@ namespace Neon.Pulse
         bool network,host,local,cpu,practice,done,keyboardMode,loss,risk,watched;
         Fight baseline;
         int challenge,resumes;
-        bool setup,compared;
+        bool setup,compared,jobs,examined;
         bool jumped,checkedMoments;int markerCount;
         float advanceAt;
         readonly MemoryRunSlot slot=new();
@@ -38,8 +38,9 @@ namespace Neon.Pulse
             keyboardMode=setup||Array.IndexOf(args,"-signalKeys")>=0;
             loss=Array.IndexOf(args,"-signalLoss")>=0;
             risk=Array.IndexOf(args,"-signalRisk")>=0;
-            challenge=loss?36:risk?24:7;
-            identity=setup?"Setup":loss?"Loss":risk?"Risk":network?(host?"Host":"Guest"):local?"Local":cpu?"Cpu":practice?"Lab":keyboardMode?"Keys":"Solo";
+            jobs=Array.IndexOf(args,"-signalJobs")>=0;
+            challenge=jobs?6:loss?36:risk?24:7;
+            identity=jobs?"Jobs":setup?"Setup":loss?"Loss":risk?"Risk":network?(host?"Host":"Guest"):local?"Local":cpu?"Cpu":practice?"Lab":keyboardMode?"Keys":"Solo";
             directory=Path.Combine(Application.dataPath,"..","Verification",identity);
             Directory.CreateDirectory(directory);
             Application.runInBackground=true;
@@ -146,7 +147,11 @@ namespace Neon.Pulse
             if(network||cpu||local){Duel();return;}
             if(d.Page==Panel.Field)return;
             if(d.Page==Panel.Loot&&d.Age>.17f)Snap("Deal");
-            if(d.Age>.49f)Snap(d.Page==Panel.Library&&d.Shelf==Shelf.Replace?"Compare":d.Page.ToString());
+            if(d.Age>.49f)
+            {
+                bool chapter=jobs&&(d.Page==Panel.Briefing||d.Page==Panel.Recap||d.Page==Panel.Route);
+                Snap(chapter?d.Page.ToString()+d.Sector:d.Page==Panel.Library&&d.Shelf==Shelf.Replace?"Compare":d.Page.ToString());
+            }
             if(d.Age<.56f)return;
             switch(d.Page)
             {
@@ -156,17 +161,40 @@ namespace Neon.Pulse
                 case Panel.Leave:
                     app.Activate(1);break;
                 case Panel.Briefing:
-                    actor=new Pilot(435+d.Sector,2);
-                    app.TestPilot=f=>actor.Think(f,f.A);
+                    if(jobs&&d.Sector>0&&resumes<d.Sector){Reload();break;}
+                    if(jobs)
+                    {
+                        if(d.Sector==1&&(d.Trip.Contract!=JourneyContract.Parry||d.Trip.OpeningPoints!=0)||
+                           d.Sector==2&&d.Trip.Contract!=JourneyContract.Bank||
+                           d.Sector==3&&d.Trip.EquippedCharms!=((int)Charm.Echo|(int)Charm.Adapter))
+                        {End(false,"contract state sector "+d.Sector);return;}
+                        Debug.Log("PULSE_TASK "+d.Sector+" "+d.Trip.Contract+" sp="+d.Trip.OpeningPoints+" buffs="+d.Trip.EquippedCharms);
+                    }
+                    actor=new Pilot(435+d.Sector+(jobs?37*challenge:0),2);
+                    app.TestPilot=f=>{
+                        var order=actor.Think(f,f.A);
+                        return jobs&&d.Sector==2&&order.Key==Act.Finish?new Order(Act.Shot):order;
+                    };
                     app.Activate(0);break;
-                case Panel.Recap:app.Activate(0);break;
+                case Panel.Recap:
+                    if(jobs&&d.Sector>0&&!d.Trip.ContractWon){End(false,"commission failed "+d.Sector);return;}
+                    if(jobs&&d.Sector==1&&!examined)
+                    {
+                        if(!watched){baseline=d.Fight;app.Activate(1);break;}
+                        if(baseline!=d.Fight){End(false,"missing report");return;}
+                        baseline=null;examined=true;watched=checkedMoments=jumped=false;
+                    }
+                    app.Activate(0);break;
                 case Panel.Loot:
+                    if(jobs){app.Activate(d.Trip.Offers.Count);break;}
                     if(risk&&resumes==0){Reload();break;}
                     if(risk&&!compared){app.Activate(d.Trip.Offers.Count+2);break;}
                     app.Activate(0);break;
                 case Panel.Workshop:
                     if(risk&&stage==1&&resumes==1){Reload();break;}
-                    if(stage==0){app.Activate(1);stage++;}else app.Activate(3);
+                    if(stage==0){app.Activate(1);stage++;}
+                    else if(jobs&&stage==1){app.Activate(0);stage++;}
+                    else app.Activate(3);
                     break;
                 case Panel.Library:
                     if(d.Shelf==Shelf.Replace)
@@ -175,14 +203,14 @@ namespace Neon.Pulse
                         app.Back();compared=true;break;
                     }
                     app.Activate(0);break;
-                case Panel.Route:app.Activate(risk?1:0);break;
+                case Panel.Route:app.Activate(jobs&&d.Sector<2?2:risk?1:0);break;
                 case Panel.Result:
                     if(!loss&&baseline==null)
                     {
                         baseline=d.Fight;game.Activate(2);return;
                     }
                     End(watched&&(!risk||resumes==2&&compared)&&string.IsNullOrEmpty(slot.Data)&&d.Trip.Seed==challenge&&d.Trip.Node==(loss?Node.Lost:Node.Complete)&&d.Trip.Battles==4&&
-                        d.Trip.Totals.Damage==(loss?667:risk?859:720)&&d.Trip.Life==(loss?0:risk?77:90),
+                        (jobs?resumes==3&&examined:d.Trip.Totals.Damage==(loss?667:risk?859:720))&&d.Trip.Life==(jobs?88:loss?0:risk?77:90),
                         $"result={d.Trip.Node} seed={d.Trip.Seed} hp={d.Trip.Life} cards={d.Trip.Deck.Count} perfects={d.Trip.Totals.Perfect} damage={d.Trip.Totals.Damage}");break;
             }
         }

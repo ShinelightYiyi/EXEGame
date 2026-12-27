@@ -448,17 +448,40 @@ namespace Neon.Pulse
             int lead=q.Total(ReadingMark.Late)==0?fight.Rules.moveTicks-3:fight.Rules.moveTicks+16;
             return left==lead?new Order(Act.Step,0,Board.Y(fight.A.Cell)==1?1:-1):default;
         }
+        Order DrillInput(Fight f)
+        {
+            var q=d.Offence;
+            // Give every lesson a short reading beat before striking. Follow
+            // live buffer and recovery data so that tuning is exercised too.
+            if(f.Tick<81||q.Next==Act.Idle||q.Timing.Phase==InputPhase.Buffered)return default;
+            if(q.TargetTick>q.Timing.Submit)return default;
+            return new Order(q.Next);
+        }
         void Practice()
         {
             if(d.Page==Panel.Home&&d.Age>.4f){game.Activate(2);return;}
             if(d.Page==Panel.Practice&&d.Age>.45f)
             {
                 Snap("Lessons");if(stage==0){stage=1;game.Activate(0);}
-                else End(stage==4,"lessons="+(stage-1));
+                else if(stage==4){stage=5;game.TestPilot=DrillInput;game.Activate(5);}
+                else End(stage==8,"lessons=3 offence="+(stage-5));
                 return;
             }
             if(d.Page!=Panel.Field)return;
             var f=d.Fight;
+            if(d.Mode==Mode.Offence)
+            {
+                var q=d.Offence;
+                if(f.Tick>24&&f.Tick<80)Snap("Offence"+q.Index);
+                if(!q.Success&&f.Tick>88&&q.Timing.Phase==InputPhase.Window)Snap("Timing"+q.Index);
+                if(q.Success&&stage==q.Index+5)
+                {
+                    Debug.Log($"PULSE_OFFENCE index={q.Index} tick={q.SuccessTick} hit={q.Hits} damage={q.Damage} links={q.Links} earn={q.Earned} sp={f.A.Sp} early={q.Early} late={q.Late} conflict={q.Conflicts}");
+                    stage++;
+                }
+                if(q.Success&&f.Tick>q.SuccessTick+13)Snap("ComboDone"+q.Index);
+                return;
+            }
             if(d.Status.StartsWith("成功")||d.Status.StartsWith("反击成功"))
             {
                 stage=Math.Max(stage,d.Lesson+2);Snap("Lesson"+d.Lesson);return;

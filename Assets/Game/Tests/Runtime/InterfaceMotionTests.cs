@@ -60,7 +60,7 @@ namespace Neon.Tests
                 ink.Begin(Vector2.zero);ink.Pointer=new(710,190);
                 ui.Draw(.3f);
                 Assert.AreEqual(0,ui.Over);
-                Assert.AreEqual(6,ui.Count);
+                Assert.AreEqual(7,ui.Count);
                 Assert.AreEqual(ink.Pointer,ink.LayerPointer);
             }
             finally

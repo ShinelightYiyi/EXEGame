@@ -146,7 +146,7 @@ namespace Neon.Pulse
                 ref bool armed=ref(two?ref state.Swap2:ref state.Swap);
                 bool toggle=bindings.Toggle(seat);
                 bool modifier=Press(Command.Swap,!toggle);
-                if(toggle&&modifier)armed=!armed;
+                if(toggle&&modifier&&state.Mode!=Mode.Offence)armed=!armed;
                 bool swap=armed||!toggle&&modifier;
                 bool first=Press(Command.First),second=Press(Command.Second);
                 bool blade=Press(Command.Blade),shot=Press(Command.Shot,true);
@@ -266,9 +266,10 @@ namespace Neon.Pulse
             if(d.Page==Panel.Field)
             {
                 d.Inspect=d.PlayingDuel&&(Held(k?.tabKey)||Held(pad?.selectButton));
-                if(d.Mode is Mode.Training or Mode.Drill or Mode.Reading)
+                if(d.Mode is Mode.Training or Mode.Drill or Mode.Reading or Mode.Offence)
                 {
-                    if(Down(k?.tKey)){Restart();return;}
+                    if(Down(k?.tKey)||d.Mode==Mode.Offence&&Down(pad?.selectButton)){Restart();return;}
+                    if(d.Mode==Mode.Offence&&confirm){NextOffence();return;}
                     if(d.Mode==Mode.Training)
                     {
                         if(confirm)SetTrainingPause(!d.FrameHold);
@@ -281,7 +282,7 @@ namespace Neon.Pulse
                 }
                 if(d.Countdown>0||motion.IsPlaying(field.Ready))return;
                 hover=d.Mouse?field.Pick(ink.Pointer,out other):-1;
-                d.HeldCard=d.Mode!=Mode.Reading&&!d.Inspect&&d.Mode!=Mode.Local&&d.Mouse&&ink.Pointer.y>=705&&ink.Pointer.y<=824?
+                d.HeldCard=d.Mode is not (Mode.Reading or Mode.Offence)&&!d.Inspect&&d.Mode!=Mode.Local&&d.Mouse&&ink.Pointer.y>=705&&ink.Pointer.y<=824?
                     ink.Pointer.x>=362&&ink.Pointer.x<=667?0:ink.Pointer.x>=682&&ink.Pointer.x<=987?1:-1:-1;
                 Gamepad p1=pad,p2=null;
                 if(d.Mode==Mode.Local)

@@ -103,7 +103,7 @@ namespace Neon.Pulse
             net.Close();Application.runInBackground=background;
             ClearReview();UseSource();
             d.CanRematch=d.Voted=d.PeerVoted=d.VoteLocked=false;d.MatchNo=1;d.SeedInput="";
-            d.Fight=null;d.Trip=null;d.Reading=null;d.Mode=Mode.Journey;d.Side=0;d.Slow=false;
+            d.Fight=null;d.Trip=null;d.Reading=null;d.Offence=null;d.Mode=Mode.Journey;d.Side=0;d.Slow=false;
             d.InputDelay=1;ResetFrameHold();
             d.Tip=d.Status=d.Detail="";d.Paused=d.Swap=d.Ready=d.PeerReady=d.Rejoin=false;
             d.Countdown=d.ScoreA=d.ScoreB=d.ScoreDraws=0;d.Round=1;d.Winner=-1;
@@ -277,7 +277,8 @@ namespace Neon.Pulse
                     }
                     break;
                 case Panel.Practice:
-                    if(index==5)Transition(Home);
+                    if(index==6)Transition(Home);
+                    else if(index==5)Transition(()=>Offence(0));
                     else if(index==4)BeginReading(Environment.TickCount&int.MaxValue);
                     else if(index==3)Transition(()=>Preview(null));
                     else if(index<3)Transition(()=>Lesson(index));
@@ -324,6 +325,13 @@ namespace Neon.Pulse
                         if(d.Fight.Ended)return;
                     }
                     if(d.Reviewing||d.Countdown>0||motion.IsPlaying(field.Ready)||d.Mode==Mode.Reading)return;
+                    if(d.Mode==Mode.Offence)
+                    {
+                        if(index<3)first=new Order(index==0?Act.Shot:index==1?Act.Blade:Act.Left);
+                        if(index==3)Restart();
+                        if(index==4)NextOffence();
+                        return;
+                    }
                     if(index<2){first=new Order(d.Swap?(index==0?Act.SwapLeft:Act.SwapRight):(index==0?Act.Left:Act.Right));d.Swap=false;}
                     if(index==2)d.Swap=!d.Swap;
                     if(index==3)first=new Order(Act.Finish);

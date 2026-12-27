@@ -71,9 +71,9 @@ namespace Neon.Pulse
             }
             else
             {
-                string caption=d.Mode==Mode.Journey?d.Trip.Zone:d.Mode==Mode.Reading?"混合判读":d.Mode==Mode.Drill?"防守训练":"交战";
+                string caption=d.Mode==Mode.Journey?d.Trip.Zone:d.Mode==Mode.Reading?"混合判读":d.Mode==Mode.Drill?"防守训练":d.Mode==Mode.Offence?OffenceName():"交战";
                 string note=d.Mode==Mode.Journey?(d.Trip.Danger?"危险路线":"常规路线")+"     /     0"+(d.Sector+1):
-                    d.Mode==Mode.Reading?"白圈红弧要挡    /    白刃移位":d.Mode==Mode.Drill?"练习    0"+(d.Lesson+1):"准备就绪";
+                    d.Mode==Mode.Reading?"白圈红弧要挡    /    白刃移位":d.Mode==Mode.Offence?"进攻训练    /    0"+(1+d.Offence.Index):d.Mode==Mode.Drill?"练习    0"+(d.Lesson+1):"准备就绪";
                 Label(caption,800,388,42,Snow,C,true);
                 Label(note,800,435,16,d.Trip!=null&&d.Trip.Danger?Rose:Ice,C,true);
             }

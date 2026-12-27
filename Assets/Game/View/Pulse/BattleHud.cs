@@ -14,6 +14,7 @@ namespace Neon.Pulse
         }
         string UnitName(Unit u)
         {
+            if(d.Mode==Mode.Offence&&u!=d.Player)return "固定靶";
             if(d.Mode==Mode.Reading&&u.Enemy!=null)return "训练投影";
             if(u.Enemy!=null)return u.Enemy.title+(d.Fight.SecondPhase(u)?"   /   二阶段":u.Elite?"   /   强化":"");
             if(d.Mode==Mode.Local)return u.Side==0?"P1    破晓":"P2    逆光";
@@ -35,7 +36,9 @@ namespace Neon.Pulse
             }
             if(!right)
             {
-                if(d.Mode==Mode.Reading)
+                if(d.Mode==Mode.Offence)
+                    Label("累计命中    "+d.Offence.Hits+"      变招    "+d.Offence.Links+"      产点    "+d.Offence.Earned,x,127,17,Ice,L,true);
+                else if(d.Mode==Mode.Reading)
                     Label("当前连对    "+d.Reading.Chain+"      最高    "+d.Reading.BestChain,x,127,17,Ice,L,true);
                 else if(d.PlayingDuel)
                     Label("胜场   "+d.ScoreA+"    /    2",x,127,17,Fog,L,true);
@@ -46,6 +49,11 @@ namespace Neon.Pulse
                 else if(d.Trip!=null&&d.Trip.Contract!=JourneyContract.None&&!d.Reviewing)ContractLine(d.Trip);
                 else if(d.Trip!=null)Label("信用点    "+d.Trip.Money+"     /     "+(d.Trip.Danger?"危险路线":"常规路线"),x,127,17,Fog,L,true);
                 Label(Board.X(u.Cell)>=2?"前排    /    贯穿":"后排    /    短斩",x+501,127,17,Dust,R);
+            }
+            else if(d.Mode==Mode.Offence)
+            {
+                Label("累计伤害    "+d.Offence.Damage,x,127,17,Fog,L,true);
+                Label("同排    /    静止",x+501,127,17,Dust,R);
             }
             else if(u.Enemy!=null)
             {
@@ -80,12 +88,13 @@ namespace Neon.Pulse
             string header=d.Mode switch
             {
                 Mode.Journey=>d.Trip.Zone, Mode.Training=>"自由训练", Mode.Drill=>"防守训练",
-                Mode.Reading=>"混合判读", Mode.Playback=>"战斗回放", Mode.Rehearsal=>"接手练习",_=>"第 "+d.Round+" 局"
+                Mode.Offence=>OffenceName(), Mode.Reading=>"混合判读", Mode.Playback=>"战斗回放", Mode.Rehearsal=>"接手练习",_=>"第 "+d.Round+" 局"
             };
             string sub=d.Mode==Mode.Network?"联机     "+(d.Rtt<0?"--":d.Rtt.ToString())+" ms":d.Mode==Mode.Local?"同机对战":
                 d.Mode==Mode.Cpu?"人机对战":d.Mode==Mode.Journey?"0"+(1+d.Sector)+"    /    04":"P R A C T I C E";
             if(d.Mode==Mode.Network&&d.InputDelay>8)sub+="   /   缓冲 "+CeilToInt(d.InputDelay*1000f/Fight.Hz)+" ms";
             if(d.Mode==Mode.Reading)sub="第    "+Max(1,d.Reading.Number).ToString("00")+"    /    20    招";
+            if(d.Mode==Mode.Offence)sub="进攻训练    /    0"+(d.Offence.Index+1)+"    /    03";
             if(d.Rehearsing)sub=d.Trip.Zone+"    /    "+(d.Slow?"慢速":"原速");
             if(d.Reviewing)sub="回看中    /    "+(d.FreezeReplay?"暂停":d.ReplayRate.ToString("0.0")+" 倍速");
             Label(sub,800,39,16,d.Mode==Mode.Network&&(d.Rtt>=60||d.InputDelay>=14)?Rose:Ice,C,true);
@@ -118,6 +127,7 @@ namespace Neon.Pulse
             }
             else if(f.TargetAt>=0)
                 Label(f.Tick<f.TargetAt?"即将争夺":"灰格驻留 0.8 秒  +1 点",800,129,18,Fog,C,true);
+            else if(d.Mode==Mode.Offence)Label(d.Offence.Goal,800,128,18,Snow,C,true);
             else if(d.Tip!="")Label(d.Tip,800,129,17,Fog,C);
             else Label(d.Keys.Guard+"   格挡     /     白刃需移位",800,128,17,Dust,C);
 
@@ -151,6 +161,12 @@ namespace Neon.Pulse
             }
             bool full=me.Sp>=r.maxPoints;
             Label(full?"点数已满":"普攻    "+me.Meter+" / "+r.hitsPerPoint,74,809,16,full?Ice:Dust,L,true);
+            if(d.Mode==Mode.Offence)
+            {
+                OffenceHud();
+                if(motion.IsPlaying(field.Ready))Opening();
+                return;
+            }
             Label("冲刺",193,809,16,Fog);
             Gauge(240,806,82,5,1-(me.DashReady-f.Tick)/(float)Max(1,r.dashCooldown),Ice);
             Hand(me,0,362);Hand(me,1,682);

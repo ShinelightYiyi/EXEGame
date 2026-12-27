@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using Neon.MotionLab;
+using SkillFx = Neon.Pulse.SkillFx;
 using static Neon.Editor.DesignerUI;
 
 namespace Neon.Editor
@@ -144,15 +146,14 @@ namespace Neon.Editor
             b.aim=(Aim)EditorGUI.Popup(ValueRow("目标形状","自绘模式下位置固定"),(int)b.aim,Aims2);
             b.power=Integer("效果数值",b.power,"横移以格为单位，增伤为固定值");
             b.durationTicks=Integer("持续刻数",b.durationTicks,"临时效果的持续时间。120 刻为 1 秒");
-            b.cue=(Cue)EditorGUI.Popup(ValueRow("表现","不改变防御判定"),(int)b.cue,Cues);
             b.sound=(AudioClip)EditorGUI.ObjectField(ValueRow("可选音效","仅表现层"),b.sound,typeof(AudioClip),false);
-            b.sprite=(Sprite)EditorGUI.ObjectField(ValueRow("可选特效图","仅表现层"),b.sprite,typeof(Sprite),false);
             GUILayout.EndVertical();
             GUILayout.Space(10);
             GUILayout.BeginVertical(GUILayout.Width(196));
             DrawMask(b);
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
+            DrawBeatFx(b);
             DrawResponse(s,b);
             GUILayout.Space(8);
             if(card && Button("删除当前技能","先移除主牌组和备牌引用",false,true))
@@ -168,6 +169,65 @@ namespace Neon.Editor
                     s.releaseTick=0;
                     if(abilityIndex==3)book.enemies[sourceIndex-2].ultEvery=0;
                 },0);
+        }
+
+        static List<MotionClip> defaultFxClips;
+        static IEnumerable<MotionClip> FxClips()
+        {
+            var lib=AssetDatabase.LoadAssetAtPath<MotionLibrary>(MotionLibrary.AssetPath);
+            if(lib!=null && lib.clips!=null)
+                foreach(var clip in lib.clips)if(clip!=null && clip.Error()==null)yield return clip;
+            defaultFxClips??=MotionDefaults.Create();
+            foreach(var clip in defaultFxClips)yield return clip;
+        }
+        void ChooseFxMotion(Beat beat)
+        {
+            var target=book;
+            void Bind(string id)
+            {
+                if(!target || target!=book)return;
+                Undo.RecordObject(target,"绑定分段动效");
+                beat.fxMotion=id;
+                EditorUtility.SetDirty(target);
+                Repaint();
+            }
+            var menu=new GenericMenu();
+            menu.AddItem(new GUIContent("仅用内置形态"),string.IsNullOrEmpty(beat.fxMotion),()=>Bind(""));
+            menu.AddSeparator("");
+            var ids=new HashSet<string>();
+            foreach(var clip in FxClips())
+            {
+                string id=clip.id;
+                if(!ids.Add(id))continue;
+                menu.AddItem(new GUIContent(clip.name.Replace('/','·')+"   ·   "+id),beat.fxMotion==id,()=>Bind(id));
+            }
+            menu.ShowAsContext();
+        }
+        void DrawBeatFx(Beat b)
+        {
+            Heading("分段特效","仅改变画面  /  数值 0 继承默认");
+            GUILayout.BeginHorizontal();
+            b.cue=(Cue)EditorGUI.Popup(ValueRow("几何形态","伤害段沿攻击范围绘制。支援段锚定实际生效的位置"),(int)b.cue,Cues);
+            b.sprite=(Sprite)EditorGUI.ObjectField(ValueRow("叠加贴图","实际命中或效果成立时叠加。推荐透明底白色 Sprite，运行时乘以行为色"),b.sprite,typeof(Sprite),false);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            b.fxIntensity=Number("强度 ×",b.fxIntensity,"0 默认 1，正值限制在 0.25 至 1.6");
+            b.fxWidth=Number("宽度 ×",b.fxWidth,"0 默认 1，正值限制在 0.4 至 2");
+            b.fxLife=Number("寿命 / 秒",b.fxLife,"0 继承场景拖尾，正值限制在 0.04 至 0.60 秒。与状态持续刻数无关");
+            GUILayout.EndHorizontal();
+            b.fxMotion=Input("动效 ID",b.fxMotion??"","留空只播放几何形态。使用透明度、缩放、辉光与拖尾轨道，时长匹配本段寿命");
+            GUILayout.BeginHorizontal();
+            if(Button("从动效库选择","可选用自定义或内置动效"))ChooseFxMotion(b);
+            if(Button("恢复默认","清除本段的动效、贴图和三个倍率，保留几何形态及音效"))
+                Apply("恢复分段特效",()=>{
+                    b.fxWidth=b.fxLife=b.fxIntensity=0;b.fxMotion="";b.sprite=null;
+                },0);
+            GUILayout.EndHorizontal();
+            var fx=new SkillFx(b);
+            bool valid=string.IsNullOrEmpty(b.fxMotion) || fx.Motion!=null && FxClips().Any(c=>c.id==fx.Motion);
+            string life=b.fxLife>0 && !float.IsInfinity(b.fxLife)?$"{fx.Life:0.00} 秒":"场景拖尾";
+            string status=valid?"":"未找到有效动效，使用几何形态。";
+            Hint($"生效值    强度 ×{fx.Intensity:0.##}    宽度 ×{fx.Width:0.##}    寿命 {life}。{status}",!valid);
         }
 
         void DrawSignalTracks(Skill s)

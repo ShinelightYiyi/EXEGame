@@ -23,6 +23,9 @@ namespace Neon
         public int mask = 0x0660;
         public AudioClip sound;
         public Sprite sprite;
+        // Pulse presentation only. Zero inherits the scene/default value.
+        public float fxIntensity, fxWidth, fxLife;
+        public string fxMotion = "";
     }
 
     [Serializable]

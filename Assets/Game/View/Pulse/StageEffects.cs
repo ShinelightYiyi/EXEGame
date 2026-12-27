@@ -35,9 +35,9 @@ namespace Neon.Pulse
         void ApplyContact()
         {
             if(contactStrength<=0)return;
-            if(!Reduced&&t-lastPunch>=.18f)
+            if(!Reduced&&t-lastPunch>=Style.impactGap)
             {
-                punch=motion.Play(MotionIds.Critical,0,Min(1,contactStrength));
+                punch=PlayCue(MotionIds.Critical,0,Min(1,contactStrength));
                 lens.Contact(contactPoint,contactTint,contactStrength);
                 lastPunch=t;
             }
@@ -97,12 +97,12 @@ namespace Neon.Pulse
                     foreach(var ev in match.Events)
                         if(ev.Hit==e.Hit && (ev.Kind==PulseEvent.Perfect||ev.Kind==PulseEvent.Block||
                             ev.Kind==PulseEvent.Damage&&ev.Value!=0))v.Contact=true;
-                    v.Life=v.Contact?.19f:.12f;
+                    v.Life=Style.trailSeconds*(v.Contact?1:.63f);
                     break;
                 case PulseEvent.Dash:
                 case PulseEvent.Step:
                     if(Reduced)return;
-                    v.Life=e.Kind==PulseEvent.Dash?.19f:.12f;v.Tone=right?Rose:Ice;
+                    v.Life=Style.trailSeconds*(e.Kind==PulseEvent.Dash?1:.63f);v.Tone=right?Rose:Ice;
                     break;
                 case PulseEvent.Shield:case PulseEvent.Charge:
                     v.Tone=Ice;v.Life=.33f;break;
@@ -123,8 +123,8 @@ namespace Neon.Pulse
                     RequestContact(e,right,v.Tone,1);break;
                 case PulseEvent.Point:
                     if(right&&Screen?.Mode!=Mode.Local)return;
-                    v.Handle=motion.Play(MotionIds.Point);
-                    v.Life=motion.Duration(MotionIds.Point);
+                    v.Handle=PlayCue(MotionIds.Point);
+                    v.Life=CueDuration(MotionIds.Point);
                     int slot=source.Sp-1;
                     foreach(var prior in particles)
                         if(prior.Event.Kind==PulseEvent.Point&&prior.Event.Tick==e.Tick&&prior.Event.Source==e.Source)slot--;
@@ -133,8 +133,8 @@ namespace Neon.Pulse
                         new Vector2(71+255f*fraction,766);
                     v.Tone=Ice;break;
                 case PulseEvent.Perfect:
-                    v.Tone=Ice;v.Handle=motion.Play(MotionIds.Parry);
-                    v.Life=Max(.38f,motion.Duration(MotionIds.Parry));
+                    v.Tone=Ice;v.Handle=PlayCue(MotionIds.Parry);
+                    v.Life=Max(.38f,CueDuration(MotionIds.Parry));
                     RequestContact(e,right,Ice,1.12f);break;
                 case PulseEvent.Link:case PulseEvent.Dodge:case PulseEvent.Block:case PulseEvent.Miss:
                     v.Tone=e.Kind==PulseEvent.Block||e.Kind==PulseEvent.Miss?Fog:Ice;v.Life=.38f;break;
@@ -186,7 +186,7 @@ namespace Neon.Pulse
                 if(v.Event.Kind!=PulseEvent.Point)continue;
                 var point=motion.Sample(v.Handle);
                 var center=Floor(v.Event.Cell,match.Units[v.Event.Source].Side!=side,19);
-                var loc=Reduced?v.End:Vector2.Lerp(center,v.End,point.Progress)+Vector2.up*point.Y;
+                var loc=Style.PointPath(center,v.End,point,Reduced);
                 p.Disc(loc,12*point.Scale,Alpha(Ice,.19f));
                 p.Diamond(loc,7*point.Scale,Ice);
                 p.Diamond(loc,3,Snow);
@@ -263,12 +263,13 @@ namespace Neon.Pulse
         void Burst(Vector2 center,Color c,float z,int count,float radius)
         {
             if(z>=1)return;
+            count=Style.Fragments(count,Reduced);
             for(int j=0;j<count;j++)
             {
                 Vector2 dir=Polar(j*2.4f,1);Vector2 ortho=Vector2.Perpendicular(dir);
                 var end=center+dir*((.47f+Hash(j+3)*.53f)*radius*(1-Pow(1-z,3)))+Vector2.up*(z*z*22);
                 float size=(1-z)*(j%3==0?3:1.7f);
-                p.Tri(end+ortho*size,end-ortho*size,end-dir*(size*6),Alpha(j%3==0?Snow:c,1-z*z));
+                p.Tri(end+ortho*size,end-ortho*size,end-dir*(size*6*Style.fragmentLength),Alpha(j%3==0?Snow:c,1-z*z));
             }
             float q=Clamp01(1-4*z);
             if(q>0)
@@ -352,13 +353,14 @@ namespace Neon.Pulse
                     float arc=(v.Variant==2?13:v.Variant%2==0?27:-27)*power*scale;
                     var last=start;
                     int segments=sweep?28:18;
+                    float blade=width*Style.arcWidth;
                     for(int j=1;j<=segments;j++)
                     {
                         float k=(float)j/segments,bow=Sin(k*PI);
                         float curve=sweep?bow:bow*(1-2.9f*k);
                         var next=Vector2.Lerp(start,end,k)+Vector2.up*(arc*curve);
-                        p.Line(last,next,(1+bow*2)*width,Alpha(color,(sweep?.42f:.33f)*color.a));
-                        p.Line(last,next,Max(1,width*bow),color);
+                        p.Line(last,next,(1+bow*2)*blade,Alpha(color,(sweep?.42f:.33f)*color.a));
+                        p.Line(last,next,Max(1,blade*bow),color);
                         last=next;
                     }
                 }

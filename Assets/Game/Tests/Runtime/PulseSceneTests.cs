@@ -1,5 +1,6 @@
 using System.Collections;
 using Neon.Pulse;
+using Neon.MotionLab;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -29,6 +30,16 @@ namespace Neon.Tests
             Assert.Greater(host.GetComponent<MeshFilter>().sharedMesh.vertexCount,800);
             LabBridge.PreviewSignal("arc");
             Assert.AreEqual(Panel.Field,g.Data.Page);
+            Assert.AreEqual(StageScene.Practice,g.BoardView.Style.scene);
+            var styles=Resources.Load<StageStyleLibrary>(StageStyleLibrary.ResourcePath);
+            Assert.NotNull(styles);
+            Assert.AreSame(styles.Find(StageScene.Practice),g.BoardView.Style);
+            Assert.IsNull(styles.Error(g.Animations));
+            int play=g.BoardView.PlayCue(MotionIds.Parry);
+            Assert.True(g.Animations.IsPlaying(play));
+            Assert.Greater(g.BoardView.CueDuration(MotionIds.Parry),0);
+            g.Animations.Skip(play);
+            Assert.True(g.Animations.Sample(play).Done);
             float stop=Time.realtimeSinceStartup+4;
             while(g.Data.Fight.Tick<57&&Time.realtimeSinceStartup<stop)yield return null;
             Assert.AreEqual(26,g.Data.Player.Stats.Damage);
@@ -99,6 +110,7 @@ namespace Neon.Tests
             game.Activate(0);yield return Wait(game,Panel.Presets);
             game.Activate(0);yield return Wait(game,Panel.Briefing);
             game.Activate(1);game.Activate(0);yield return Wait(game,Panel.Field);
+            Assert.AreEqual(StageScene.Skyline,game.BoardView.Style.scene);
             Assert.AreEqual("guard",game.Data.Player.Hand[0].id);
             Assert.AreEqual("volta",game.Data.Book.deck[0]);
             game.Back();Assert.AreEqual(Panel.Pause,game.Data.Page);
@@ -108,6 +120,8 @@ namespace Neon.Tests
             game.Activate(8);yield return Wait(game,Panel.Field);
             Assert.AreEqual(0,game.Data.Fight.Tick);
             Assert.IsTrue(game.Data.Fight.Duel);
+            Assert.AreEqual(StageScene.Duel,game.BoardView.Style.scene);
+            Assert.AreEqual(6,game.Data.PublicCards.Count);
             Assert.AreEqual(Mode.Cpu,game.Data.Mode);
             game.Home();
         }

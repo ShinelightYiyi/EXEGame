@@ -1,0 +1,243 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6932583be1aa182479e6d1c0ebb012e5, type: 3}
+  m_Name: StageStyleLibrary
+  m_EditorClassIdentifier: Neon.Motion::Neon.MotionLab.StageStyleLibrary
+  styles:
+  - scene: 0
+    heroColor: {r: 0.40784314, g: 0.7647059, b: 1, a: 1}
+    enemyColor: {r: 1, g: 0.27450982, b: 0.34509805, a: 1}
+    bobAmplitude: 2.2
+    bobFrequency: 1.45
+    entryTravel: 28
+    actorScale: 1
+    fragmentDensity: 1
+    fragmentLength: 1
+    arcWidth: 1
+    trailSeconds: 0.19
+    impactGap: 0.18
+    shakeLimit: 4.5
+    pointHeight: 56
+    pointSide: 0
+    bindings:
+    - semantic: board.enter
+      id: board.enter
+    - semantic: battle.open
+      id: battle.open
+    - semantic: hit.critical
+      id: hit.critical
+    - semantic: guard.perfect
+      id: guard.perfect
+    - semantic: point.gain
+      id: point.gain
+    - semantic: battle.result
+      id: battle.result
+    - semantic: scene.wipe
+      id: scene.wipe
+    - semantic: card.deal
+      id: card.deal
+    - semantic: card.draw
+      id: card.draw
+    - semantic: card.hover
+      id: card.hover
+    - semantic: card.confirm
+      id: card.confirm
+  - scene: 1
+    heroColor: {r: 0.37, g: 0.83, b: 1, a: 1}
+    enemyColor: {r: 1, g: 0.33, b: 0.31, a: 1}
+    bobAmplitude: 1.4
+    bobFrequency: 1.88
+    entryTravel: 42
+    actorScale: 1
+    fragmentDensity: 1
+    fragmentLength: 1.18
+    arcWidth: 1
+    trailSeconds: 0.19
+    impactGap: 0.18
+    shakeLimit: 5
+    pointHeight: 66
+    pointSide: -36
+    bindings:
+    - semantic: board.enter
+      id: board.enter
+    - semantic: battle.open
+      id: battle.open
+    - semantic: hit.critical
+      id: hit.critical
+    - semantic: guard.perfect
+      id: guard.perfect
+    - semantic: point.gain
+      id: point.gain
+    - semantic: battle.result
+      id: battle.result
+    - semantic: scene.wipe
+      id: scene.wipe
+    - semantic: card.deal
+      id: card.deal
+    - semantic: card.draw
+      id: card.draw
+    - semantic: card.hover
+      id: card.hover
+    - semantic: card.confirm
+      id: card.confirm
+  - scene: 2
+    heroColor: {r: 0.32, g: 0.69, b: 1, a: 1}
+    enemyColor: {r: 1, g: 0.27450982, b: 0.34509805, a: 1}
+    bobAmplitude: 2.6
+    bobFrequency: 1.61
+    entryTravel: 28
+    actorScale: 1
+    fragmentDensity: 1.16
+    fragmentLength: 1.24
+    arcWidth: 1.08
+    trailSeconds: 0.19
+    impactGap: 0.18
+    shakeLimit: 5
+    pointHeight: 68
+    pointSide: 21
+    bindings:
+    - semantic: board.enter
+      id: board.enter
+    - semantic: battle.open
+      id: battle.open
+    - semantic: hit.critical
+      id: hit.critical
+    - semantic: guard.perfect
+      id: guard.perfect
+    - semantic: point.gain
+      id: point.gain
+    - semantic: battle.result
+      id: battle.result
+    - semantic: scene.wipe
+      id: scene.wipe
+    - semantic: card.deal
+      id: card.deal
+    - semantic: card.draw
+      id: card.draw
+    - semantic: card.hover
+      id: card.hover
+    - semantic: card.confirm
+      id: card.confirm
+  - scene: 3
+    heroColor: {r: 0.59, g: 0.84, b: 1, a: 1}
+    enemyColor: {r: 1, g: 0.26, b: 0.35, a: 1}
+    bobAmplitude: 3.15
+    bobFrequency: 1.13
+    entryTravel: 54
+    actorScale: 1
+    fragmentDensity: 1.3
+    fragmentLength: 1.24
+    arcWidth: 1.18
+    trailSeconds: 0.19
+    impactGap: 0.22
+    shakeLimit: 6
+    pointHeight: 80
+    pointSide: 33
+    bindings:
+    - semantic: board.enter
+      id: board.enter
+    - semantic: battle.open
+      id: battle.open
+    - semantic: hit.critical
+      id: hit.critical
+    - semantic: guard.perfect
+      id: guard.perfect
+    - semantic: point.gain
+      id: point.gain
+    - semantic: battle.result
+      id: battle.result
+    - semantic: scene.wipe
+      id: scene.wipe
+    - semantic: card.deal
+      id: card.deal
+    - semantic: card.draw
+      id: card.draw
+    - semantic: card.hover
+      id: card.hover
+    - semantic: card.confirm
+      id: card.confirm
+  - scene: 4
+    heroColor: {r: 0.40784314, g: 0.7647059, b: 1, a: 1}
+    enemyColor: {r: 1, g: 0.27450982, b: 0.34509805, a: 1}
+    bobAmplitude: 0.6
+    bobFrequency: 1.18
+    entryTravel: 18
+    actorScale: 1
+    fragmentDensity: 0.8
+    fragmentLength: 1
+    arcWidth: 1
+    trailSeconds: 0.19
+    impactGap: 0.18
+    shakeLimit: 2
+    pointHeight: 68
+    pointSide: 0
+    bindings:
+    - semantic: board.enter
+      id: board.enter
+    - semantic: battle.open
+      id: battle.open
+    - semantic: hit.critical
+      id: hit.critical
+    - semantic: guard.perfect
+      id: guard.perfect
+    - semantic: point.gain
+      id: point.gain
+    - semantic: battle.result
+      id: battle.result
+    - semantic: scene.wipe
+      id: scene.wipe
+    - semantic: card.deal
+      id: card.deal
+    - semantic: card.draw
+      id: card.draw
+    - semantic: card.hover
+      id: card.hover
+    - semantic: card.confirm
+      id: card.confirm
+  - scene: 5
+    heroColor: {r: 0.40784314, g: 0.7647059, b: 1, a: 1}
+    enemyColor: {r: 1, g: 0.27450982, b: 0.34509805, a: 1}
+    bobAmplitude: 0.95
+    bobFrequency: 1.33
+    entryTravel: 28
+    actorScale: 1
+    fragmentDensity: 0.7
+    fragmentLength: 1
+    arcWidth: 1
+    trailSeconds: 0.14
+    impactGap: 0.245
+    shakeLimit: 2.5
+    pointHeight: 42
+    pointSide: 0
+    bindings:
+    - semantic: board.enter
+      id: board.enter
+    - semantic: battle.open
+      id: battle.open
+    - semantic: hit.critical
+      id: hit.critical
+    - semantic: guard.perfect
+      id: guard.perfect
+    - semantic: point.gain
+      id: point.gain
+    - semantic: battle.result
+      id: battle.result
+    - semantic: scene.wipe
+      id: scene.wipe
+    - semantic: card.deal
+      id: card.deal
+    - semantic: card.draw
+      id: card.draw
+    - semantic: card.hover
+      id: card.hover
+    - semantic: card.confirm
+      id: card.confirm

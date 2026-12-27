@@ -13,6 +13,13 @@ namespace Neon.Pulse
         readonly BattleLens lens=new();
         readonly Night night;
         readonly MotionPlayer motion;
+        readonly StageStyles styles;
+        public StageStyle Style {get; private set;}
+        public void UseStage(StageScene scene)=>Style=styles[scene];
+        /// <summary>Play an authored semantic or a custom clip and sample its handle in Animations.</summary>
+        public int PlayCue(string semantic,float delay=0,float strength=1,float speed=1)
+            =>motion.Play(Style.Id(semantic),delay,strength,speed);
+        public float CueDuration(string semantic)=>motion.Duration(Style.Id(semantic));
         readonly MotionFrame[] rows=new MotionFrame[4];
         readonly float[] height=new float[8];
         readonly int[] attackHeat=new int[32];
@@ -27,18 +34,21 @@ namespace Neon.Pulse
         public Playfield(Ink ink,MotionPlayer player)
         {
             p=ink; motion=player; actors=new Characters(p);night=new Night(p);
+            styles=StageStyleLibrary.Load(player);
+            UseStage(StageScene.Skyline);
         }
         public void Begin(Fight fight,int local,bool immediate=false)
         {
             match=fight;side=local;
+            UseStage(fight.Duel?StageScene.Duel:fight.Training?StageScene.Practice:(StageScene)(Screen?.Sector??0));
             lens.ResetPose();t=0;result=punch=0;
             lastPunch=-1;contactStrength=0;
             particles.Clear();System.Array.Clear(attackHeat,0,attackHeat.Length);
-            board=motion.Play(MotionIds.Board);
-            opening=motion.Play(MotionIds.Opening);
+            board=PlayCue(MotionIds.Board);
+            opening=PlayCue(MotionIds.Opening);
             if(immediate){motion.Skip(board);motion.Skip(opening);}
         }
-        public void Settle(){result=motion.Play(MotionIds.Result);}
+        public void Settle(){result=PlayCue(MotionIds.Result);}
         static int Mirror(int cell,bool right)=>right?cell^3:cell;
         static Vector2 Home(int cell,bool right)=>Pos(Mirror(cell,right),right);
         float Lift(int cell,bool right)=>height[(right?4:0)+Board.Y(cell)];
@@ -60,7 +70,7 @@ namespace Neon.Pulse
             return Vector2.Lerp(feet,Floor(u.Destination,right,-14),k)+Vector2.down*(Sin(k*PI)*(u.Dashing?8:4));
         }
         float Depth(Unit u)=>Lerp(Board.Y(u.Cell),Board.Y(u.Destination),Travel(u));
-        float UnitScale(Unit u)=>lens.Scale(257+108*Depth(u));
+        float UnitScale(Unit u)=>lens.Scale(257+108*Depth(u))*Style.actorScale;
         public int Pick(Vector2 pixel,out bool right)
         {
             right=pixel.x>=800;
@@ -93,16 +103,13 @@ namespace Neon.Pulse
             var me=match.Units[side];
             var at=Home(me.Cell,false);
             if(me.Moving)at=Vector2.Lerp(at,Home(me.Destination,false),Travel(me));
-            lens.Pose(f,at,dt,Vector2.ClampMagnitude(shake*camera.Shake*(f.shake/3.5f),6),camera.Zoom*exit.Zoom,Reduced);
+            lens.Pose(f,at,dt,Vector2.ClampMagnitude(shake*camera.Shake*(f.shake/3.5f),Style.shakeLimit),camera.Zoom*exit.Zoom,Reduced);
             night.Draw(Reduced?0:t,sector,lens.Horizon);
             for(int y=0;y<4;y++)
             {
                 var frame=rows[y]=motion.Sample(board,y);
                 for(int s=0;s<2;s++)
-                {
-                    float floatY=Reduced?0:2.2f*Sin(t*1.45f+s*.52f)+.66f*Sin(t*2.55f+y*.48f);
-                    height[y+s*4]=floatY-frame.Y;
-                }
+                    height[y+s*4]=Style.Lift(t,y,s,frame,Reduced);
             }
             FloorPanels(hover,other,preview);
             EnemyPlans();
@@ -129,7 +136,7 @@ namespace Neon.Pulse
             {
                 bool right=s==1;
                 float start=right?830:170;
-                Color accent=right?Crimson:Ice;
+                Color accent=right?Style.enemyColor:Style.heroColor;
                 float bottom=Lift(12,right);
                 Vector2 center=lens.Ground(new(start+300,635),bottom-48);
                 p.Ellipse(center,350,31,Alpha(Void,.62f));

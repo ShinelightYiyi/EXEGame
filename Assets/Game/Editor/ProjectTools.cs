@@ -15,6 +15,10 @@ namespace Neon.Editor
         {
             SignalAssets.Prepare();
             MotionLab.Editor.MotionLibraryTools.EnsureDefaults();
+            MotionLab.Editor.StageStyleTools.EnsureDefaults();
+            var stages=AssetDatabase.LoadAssetAtPath<MotionLab.StageStyleLibrary>(MotionLab.StageStyleLibrary.AssetPath);
+            string error=stages.Error(new MotionLab.MotionPlayer());
+            if(error!=null)throw new InvalidDataException("检查战斗表现库 "+error);
             var book=AssetDatabase.LoadAssetAtPath<CombatBook>(CombatBook.Path);
             if(!book)
             {

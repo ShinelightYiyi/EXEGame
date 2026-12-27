@@ -11,7 +11,7 @@ namespace Neon.Pulse
         void Trio(int index,float x,float y,float w,float h,out bool active)
         {
             active=Hit(x,y,w,h,out float heatValue);
-            if(active&&last!=index)hover[index]=motion.Play(MotionIds.Hover);
+            if(active&&last!=index)hover[index]=field.PlayCue(MotionIds.Hover);
             var appear=motion.Sample(deal,index);
             var focus=motion.Sample(hover[index]);
             var take=chosen==index?motion.Sample(confirm):MotionFrame.Rest;

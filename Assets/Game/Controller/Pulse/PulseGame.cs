@@ -64,6 +64,10 @@ namespace Neon.Pulse
             d.Page=page;d.Age=0;d.Cursor=0;d.Mouse=false;d.NoticeTime=0;d.Edit=-1;
             d.Selection=-1;entered=true;first=second=default;
             primary.Reset();secondary.Reset();
+            if(page is Panel.Versus or Panel.Connect or Panel.Pairing or Panel.Room)field.UseStage(StageScene.Duel);
+            else if(page is Panel.Practice)field.UseStage(StageScene.Practice);
+            else if(page is Panel.Home or Panel.Presets)field.UseStage(StageScene.Skyline);
+            else if(page==Panel.Briefing)field.UseStage((StageScene)d.Sector);
             ui.Enter();
         }
         void Go(Panel page)=>Transition(()=>Switch(page));
@@ -71,7 +75,7 @@ namespace Neon.Pulse
         {
             if(transitioning)return;
             covered=commit;transitioning=true;
-            wipe=motion.Play(MotionIds.Scene);
+            wipe=field.PlayCue(MotionIds.Scene);
         }
         void StepWipe()
         {

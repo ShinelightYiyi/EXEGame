@@ -41,10 +41,10 @@ namespace Neon.Pulse
             last=-1; chosen=-1;confirm=0;
             System.Array.Clear(heat,0,heat.Length); System.Array.Clear(hover,0,hover.Length);
             if(d.Page is Panel.Loot or Panel.Presets or Panel.Route or Panel.Versus)
-                deal=motion.Play(MotionIds.Deal);
+                deal=field.PlayCue(MotionIds.Deal);
         }
-        public void Confirm(int slot){chosen=slot;confirm=motion.Play(MotionIds.Confirm);}
-        public void DrawCard(int slot){draws[slot]=motion.Play(MotionIds.Draw);}
+        public void Confirm(int slot){chosen=slot;confirm=field.PlayCue(MotionIds.Confirm);}
+        public void DrawCard(int slot){draws[slot]=field.PlayCue(MotionIds.Draw);}
         void Label(string s,float x,float y,int size,Color c,TextAnchor anchor=L,bool bold=false)
             =>p.Text(s,x,y,size,c,anchor,bold);
         void RuleLine(float x,float y,float w)=>p.Rect(x,y,w,1,Alpha(Dust,.34f));

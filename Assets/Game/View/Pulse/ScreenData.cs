@@ -1,0 +1,37 @@
+using System.Collections.Generic;
+
+namespace Neon.Pulse
+{
+    public enum Panel
+    {
+        Home, Presets, Briefing, Field, Loot, Route, Workshop, Library, Recap, Result,
+        Versus, Connect, Room, Pairing, Loadout, Interval, Practice, Guide, Settings, Pause, Leave, Exit
+    }
+    public enum Mode { Journey, Training, Drill, Cpu, Local, Network, Playback }
+    public enum Shelf { Browse, Upgrade, Remove, Replace }
+    // Read model for the UI. The presenter never writes battle state or opens a socket.
+    public sealed class ScreenData
+    {
+        public CombatBook Book;
+        public Panel Page;
+        public Mode Mode;
+        public Shelf Shelf;
+        public Journey Trip;
+        public Fight Fight;
+        public int Side, Cursor, Selection=-1, Replacing=-1, Row, ScoreA, ScoreB, Round=1, Seconds, Rtt=-1;
+        public int Lesson, Level=1, Winner=-1, Edit=-1, ReplayEnd, BoardPreview, ScoreDraws;
+        public bool Muted,Reduced,Slow,Swap,Mouse,Host,Ready,PeerReady,Rejoin,Paused,Shared,Win,Learning;
+        public float Clock,Age,NoticeTime,Power=1;
+        public string Notice="",Tip="",Address="127.0.0.1",RoomCode="123456",NetworkLabel="",Peers="",Status="",Detail="";
+        public readonly List<string> Main=new(),Spare=new(),Rival=new(),RivalSpare=new();
+        public int LastTick, LastTiming=999, Countdown, HeldCard=-1;
+        public bool PlayingDuel=>Mode==Mode.Cpu||Mode==Mode.Local||Mode==Mode.Network;
+        public Unit Player=>Fight.Units[Side];
+        public int Sector=>Trip!=null?Trip.Sector:PlayingDuel?2:0;
+        public void ResetDeck()
+        {
+            Main.Clear();Main.AddRange(Book.deck);
+            Spare.Clear();Spare.AddRange(Book.reserve);
+        }
+    }
+}

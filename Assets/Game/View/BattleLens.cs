@@ -17,6 +17,30 @@ namespace Neon
         public float Pulse => strength*Clamp01(1-age/.32f);
         public float Phase => Clamp01(age/.32f);
         public float Intensity {get;private set;}
+        public void ResetPose()
+        {
+            follow=drift=Vector2.zero;focus=new Vector2(800,Pivot);
+            age=1;strength=kick=0;zoom=1;battle=null;
+        }
+        public void Contact(Vector2 point,Color tint,float power)
+        {
+            if(power<Pulse)return;
+            age=0;strength=power;focus=point;hue=tint;
+        }
+        public void Pose(Feel config,Vector2 anchor,float dt,Vector2 shake,float push,bool reduced)
+        {
+            depth=.236f*Clamp(config.perspective,0,1.25f);
+            Vector2 goal=new((470-anchor.x)*.065f,(418-anchor.y)*.048f);
+            follow=Vector2.Lerp(follow,goal,1-Exp(-12*dt));
+            age+=dt;
+            parallaxScale=reduced?0:Clamp(config.cameraFollow,0,2);
+            zoom=reduced?1:Clamp(1+(push-1)*config.cameraPunch,.94f,1.042f);
+            drift=follow*parallaxScale+(reduced?Vector2.zero:shake);
+            drift.x+=Clamp((800-focus.x)*(zoom-1)*.42f,-8,8);
+            drift.y+=Clamp((Pivot-focus.y)*(zoom-1)*.48f,-4,4);
+            drift.x=Clamp(drift.x,-30,30);drift.y=Clamp(drift.y,-16,16);
+            Intensity=reduced?0:Clamp(config.lensFx,0,2);
+        }
         public void Track(Battle b,float dt,Vector2 shake)
         {
             if(battle!=b)

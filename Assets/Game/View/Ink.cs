@@ -27,6 +27,25 @@ namespace Neon
         Vector2 anchor, basePoint;
         float lift,unitScale;
         bool upright;
+        float opacity=1, localScale=1;
+        Vector2 offset;
+        // One transient 2D transform per composed element, including its labels.
+        public void Group(Vector2 pivot,Vector2 move,float scale=1,float alpha=1)
+        {
+            localScale=scale;offset=move+pivot*(1-scale);opacity=Mathf.Clamp01(alpha);
+        }
+        public void EndGroup(){offset=default;opacity=localScale=1;}
+        public void FadeLabels(float factor)
+        {
+            for(int i=0;i<labels.Count;i++)
+            {
+                var l=labels[i];l.tint.a*=factor;labels[i]=l;
+            }
+            for(int i=0;i<icons.Count;i++)
+            {
+                var icon=icons[i];icon.tint.a*=factor;icons[i]=icon;
+            }
+        }
         public void Plane(BattleLens view,float height=0)
         {
             lens=view;lift=height;upright=false;
@@ -40,7 +59,7 @@ namespace Neon
         }
         Vector2 Project(Vector2 pt)
         {
-            if(lens==null)return pt;
+            if(lens==null)return pt*localScale+offset;
             return upright?basePoint+(pt-anchor)*unitScale:lens.Ground(pt,lift);
         }
         public void Composite()
@@ -82,7 +101,7 @@ namespace Neon
             camera.orthographicSize=Screen.height*.5f/Scale;
             Margin=new Vector2((Screen.width-1600*Scale)*.5f,(Screen.height-900*Scale)*.5f);
             Pointer=(new Vector2(mouse.x,Screen.height-mouse.y)-Margin)/Scale;
-            lens=null;
+            lens=null;EndGroup();
             verts.Clear();triangles.Clear();colors.Clear();labels.Clear();icons.Clear();
         }
         public void End()
@@ -94,6 +113,7 @@ namespace Neon
         void V(Vector2 p,Color color)
         {
             var position=Project(p);
+            color.a*=opacity;
             verts.Add(new Vector3(position.x,-position.y,0));colors.Add(color);
         }
         void Index(int a,int b,int c){triangles.Add(a);triangles.Add(b);triangles.Add(c);}
@@ -158,10 +178,13 @@ namespace Neon
         }
         public void Text(string s,float x,float y,int size,Color c,TextAnchor anchor=TextAnchor.MiddleLeft,bool bold=false)
         {
-            labels.Add(new Label {value=s,pos=Project(new Vector2(x,y)),tint=c,size=size,anchor=anchor,bold=bold});
+            c.a*=opacity;
+            if(c.a<.005f||size*localScale<7||string.IsNullOrEmpty(s))return;
+            labels.Add(new Label {value=s,pos=Project(new Vector2(x,y)),tint=c,size=Mathf.RoundToInt(size*localScale),anchor=anchor,bold=bold});
         }
         public void Sprite(Sprite sprite,Vector2 center,float size,Color c)
         {
+            c.a*=opacity;size*=localScale;
             if(sprite)icons.Add((sprite,new Rect(Project(center)-Vector2.one*size*.5f,Vector2.one*size),c));
         }
         public void Overlay()

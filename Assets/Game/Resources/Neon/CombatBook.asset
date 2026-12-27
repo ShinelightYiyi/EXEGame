@@ -91,7 +91,7 @@ MonoBehaviour:
       sprite: {fileID: 0}
   - id: guard
     title: "\u955C\u9762\u76FE"
-    description: "\u83B7\u5F97 32 \u70B9\u62A4\u76FE\uFF0C\u6301\u7EED\u81F3\u672C\u573A\u7ED3\u675F"
+    description: "\u83B7\u5F97 24 \u70B9\u62A4\u76FE\uFF0C\u6301\u7EED\u81F3\u672C\u573A\u7ED3\u675F"
     cost: 1
     recovery: 0.36
     cancelAt: 0.24
@@ -102,7 +102,7 @@ MonoBehaviour:
       effect: 1
       aim: 5
       cue: 4
-      power: 32
+      power: 24
       duration: 2
       mask: 1632
       sound: {fileID: 0}
@@ -365,8 +365,8 @@ MonoBehaviour:
     warning: 0.88
     cooldown: 1.37
   - title: "\u5929\u67A2 \xB7 \u96F6\u5F0F"
-    hp: 1540
-    damage: 23
+    hp: 2400
+    damage: 31
     delay: 1.1
-    warning: 1.02
-    cooldown: 1.08
+    warning: 0.94
+    cooldown: 0.85

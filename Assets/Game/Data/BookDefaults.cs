@@ -14,14 +14,14 @@ namespace Neon
                 new EnemySpec { title="浮游哨", hp=165, damage=14, warning=.98f, cooldown=1.52f },
                 new EnemySpec { title="轨道炮", hp=210, damage=18, warning=1.24f, cooldown=2.05f },
                 new EnemySpec { title="刃螳", hp=245, damage=19, warning=.88f, cooldown=1.37f },
-                new EnemySpec { title="天枢 · 零式", hp=1540, damage=23, delay=1.1f, warning=1.02f, cooldown=1.08f }
+                new EnemySpec { title="天枢 · 零式", hp=2400, damage=31, delay=1.1f, warning=.94f, cooldown=.85f }
             };
             b.deck = new List<string>{"arc","guard","tag","volta","wisp","ember"};
             b.skills = new List<Skill>();
             Add(b,"arc","光轨斩","贯穿同排，造成两段伤害",2,"53F1DF",
                 Hit(.09f,Effect.Damage,Aim.Row,Cue.Slash,33),Hit(.21f,Effect.Damage,Aim.Row,Cue.Slash,36));
-            Add(b,"guard","镜面盾","获得 32 点护盾，持续至本场结束",1,"80FBC1",
-                Hit(.04f,Effect.Shield,Aim.Self,Cue.Ward,32));
+            Add(b,"guard","镜面盾","获得 24 点护盾，持续至本场结束",1,"80FBC1",
+                Hit(.04f,Effect.Shield,Aim.Self,Cue.Ward,24));
             Add(b,"tag","追迹弹","同排首个目标易伤 50%，持续 5 秒",1,"FF9796",
                 Hit(.06f,Effect.Damage,Aim.First,Cue.Laser,25),Hit(.06f,Effect.Mark,Aim.First,Cue.Burst,50,5));
             Add(b,"volta","天雷引","轰击敌区对应格及相邻十字区域",2,"FFC662",

@@ -102,7 +102,9 @@ namespace Neon.Pulse
                 Label(card.cost+" 点    /    "+RewardType(card),x+111,y+71,17,c);
                 if(upgraded)Label("已强化",x+423,y+32,16,Rose,R,true);
                 else if(i==suggested)Label("可省 "+(card.cost-incoming.cost)+" 点",x+429,y+32,16,Ice,R,true);
-                if(active)p.Diamond(new(x+420,y+71),7,Ice);
+                var trade=DraftTrade.Read(j,d.Selection,i);
+                if(trade.HasLoss)Label(trade.Label,x+430,y+71,16,Rose,R,true);
+                else if(active)p.Diamond(new(x+420,y+71),7,Ice);
             }
             RuleLine(86,622,1426);
             int slot=Selected;
@@ -110,7 +112,7 @@ namespace Neon.Pulse
                 ShowTrade(j,slot,before,after);
             else Label("指向一张旧牌，比较费用、红白搭配和实际出牌次数。",86,696,20,Fog);
             Button("返回选牌",1233,738,278,60,"ESC");
-            Footer("省点提示会保留已有红白种类、强化和至少一张起手可支付的牌    /    ENTER 确认替换");
+            Footer("省点提示保留起手可付牌和已有红白种类，留意失去的独有能力    /    ENTER 确认替换");
         }
 
         void ShowTrade(Journey j,int slot,DraftProfile before,DraftProfile after)

@@ -219,7 +219,7 @@ namespace Neon.Pulse
             Header("改装车间","02    /    中途补给",j.Money+" 信用点    ·    "+j.Life+" / "+j.Max+" 生命");
             string[] titles={"修复机体","强化技能","精简牌组"};
             string[] ids={"guard","arc","wisp"};
-            string[] lines={"恢复 "+j.Settings.repairHp+" 生命，不超过生命上限。","伤害段 +2，护盾或增幅 +3，封格延长 0.5 秒。每张牌强化一次。","移除一张牌，加快循环。至少保留 5 张牌和一张低费起手牌。"};
+            string[] lines={"","伤害段 +2，护盾或增幅 +3，封格延长 0.5 秒。每张牌强化一次。","移除一张牌，加快循环。至少保留 5 张牌和一张低费起手牌。"};
             int[] price={j.Settings.repairCost,j.Settings.upgradeCost,j.Settings.removeCost};
             for(int i=0;i<3;i++)
             {
@@ -229,10 +229,30 @@ namespace Neon.Pulse
                 p.Rect(x,213,439,4,active?Ice:Rule);
                 Emblem(d.Book.Find(ids[i]),x+225,342,161);
                 Label(titles[i],x+33,473,29,Snow,L,true);
-                Copy(lines[i],x+33,524,19);
+                if(i==0)
+                {
+                    var safe=new RoutePreview(j,false);
+                    var danger=new RoutePreview(j,true);
+                    Label("入场生命      /      不修  →  修复",x+33,517,17,Dust,L,true);
+                    RepairLine("常规与委托",safe,x,553);
+                    RepairLine("危险",danger,x,585);
+                }
+                else Copy(lines[i],x+33,524,19);
                 Label(price[i]+"  信用点",x+33,638,20,price[i]<=j.Money?Ice:Rose,L,true);
             }
+            var safeRoute=new RoutePreview(j,false);
+            int actual=Min(j.Max-j.Life,j.Settings.repairHp);
+            string tip=actual==0?"生命已满，无法再修复。":
+                "现在修复 +"+actual+"    /    常规与委托额外恢复 "+j.Settings.normalHeal+
+                (safeRoute.Gain==0?"，这两条路线无需付费就能满血。":"，危险路线没有免费治疗。");
+            Label(tip,94,766,19,safeRoute.Gain==0?Ice:Fog,L,true);
             Button("离开车间",1142,737,362,62,"继续",true);Footer();
+        }
+        void RepairLine(string name,RoutePreview route,float x,float y)
+        {
+            Label(name,x+33,y,18,Fog);
+            Label(route.WithoutRepair+"  →  "+route.WithRepair,x+304,y,18,Snow,R,true);
+            Label(route.Gain>0?"+"+route.Gain:"持平",x+412,y,18,route.Gain>0?Ice:Dust,R,true);
         }
     }
 }

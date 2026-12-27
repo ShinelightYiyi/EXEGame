@@ -33,6 +33,28 @@ namespace Neon.Tests
             Assert.AreEqual(f.Tick,replay.Tick);
         }
 
+        [TestCase(true, true, 780)]
+        [TestCase(false, true, 780)]
+        [TestCase(false, false, 780)]
+        [TestCase(true, false, 772)]
+        [TestCase(false, true, 792)]
+        public void RepairForecastMatchesEntranceWithoutSpending(bool danger,bool pay,int hp)
+        {
+            book.feel.health=800;
+            var j=new Journey(book,456);
+            Clear(j);j.Take(-1);j.Choose(false);
+            Clear(j);j.Take(-1);
+            j.Life=hp;
+            int original=j.Money;
+            var preview=new RoutePreview(j,danger);
+            Assert.AreEqual(original,j.Money);
+            Assert.AreEqual(hp,j.Life);
+            if(!danger&&hp>=j.Max-j.Settings.normalHeal)Assert.AreEqual(0,preview.Gain);
+            if(pay)Assert.True(j.Repair());
+            j.Leave();j.Choose(danger);
+            Assert.AreEqual(pay?preview.WithRepair:preview.WithoutRepair,j.Launch().A.Hp);
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void FourEncountersPreserveUnlocksAndExactReplays(bool risk)

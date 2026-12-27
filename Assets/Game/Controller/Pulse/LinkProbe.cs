@@ -12,7 +12,8 @@ namespace Neon.Pulse
         DuelSession net=>game.Link;
         bool host, done, paired, cutting, restored, voted, rematched, leaving;
         int firstLink, secondLink, frozenAt = -1, rounds, matches, reviews;
-        int replayStart, replayLast, replayMode;
+        int replayStart, replayLast, replayMode, missedAt = -1;
+        ReplayMoments expected;
         float started, changedAt;
         string role, stage, frozenState, reportState;
         Fight report;
@@ -154,7 +155,7 @@ namespace Neon.Pulse
 
         void ObserveRecovery()
         {
-            Check(paired && d.MatchNo == 1 && d.Round == 1 && net.DisconnectCount == 1 &&
+            Check(paired && d.MatchNo == 1 && d.Round == 2 && net.DisconnectCount == 1 &&
                 net.Room.PeerBound && net.Room.SessionId != firstLink && net.CountdownTicks > 0 &&
                 net.CountdownTicks <= 2 * Fight.Hz && net.Phase == DuelPhase.Countdown, "Bad resume handshake");
             if (frozenAt < 0)
@@ -162,6 +163,7 @@ namespace Neon.Pulse
                 secondLink = net.Room.SessionId;
                 frozenAt = net.Fight.Tick;
                 frozenState = State(net.Fight);
+                Check(host || missedAt > 0 && missedAt <= frozenAt, "Probe missed the recovery gap");
                 Debug.Log("PULSE_PROBE_FROZEN " + frozenState);
             }
             Check(net.Room.SessionId == secondLink && State(net.Fight) == frozenState,
@@ -173,12 +175,21 @@ namespace Neon.Pulse
             if (d.Countdown > 0 || net.Phase != DuelPhase.Fighting || d.Fight.Ended) return;
             Check(d.Fight == net.Fight && d.PublicCards.Count == 6, "Live view or public deck mismatch");
             var f = net.Fight;
-            if (!host && !cutting && d.MatchNo == 1 && d.Round == 1 && f.Tick >= 136 && f.B.Hp < f.B.Max)
+            // Only the last round is reviewable. In this opt-in, two-process
+            // loopback fixture let the host resolve one impending hit while
+            // the guest is stalled, then close before polling the queued steps.
+            if (!host && !cutting && d.MatchNo == 1 && d.Round == 2 && f.Tick >= 136 && f.B.Hp < f.B.Max)
             {
-                cutting = true;
-                Debug.Log("PULSE_PROBE_CUT tick=" + f.Tick);
-                net.Room.DisconnectPeer();
-                return;
+                foreach (var hit in f.Pending)
+                {
+                    if (!hit.Attack || !hit.Hits(f.B) || hit.At - f.Tick > 15) continue;
+                    cutting = true;
+                    missedAt = hit.At;
+                    Debug.Log($"PULSE_PROBE_CUT tick={f.Tick} hit={missedAt}");
+                    System.Threading.Thread.Sleep(250);
+                    net.Room.DisconnectPeer();
+                    return;
+                }
             }
             if (!restored && frozenAt >= 0)
             {
@@ -194,12 +205,45 @@ namespace Neon.Pulse
         {
             var f = net.Fight;
             int index = (d.MatchNo - 1) * 2 + d.Round;
-            Check(restored && rounds + 1 == index && f == d.Fight && f.Ended &&
+            Check((index == 1 || restored) && rounds + 1 == index && f == d.Fight && f.Ended &&
                 f.Winner == d.MatchNo - 1 && f.A.Stats.Damage > 0 && f.B.Stats.Damage > 0,
                 "Unexpected round result");
-            Check(net.DisconnectCount == (d.MatchNo == 1 ? 1 : 0), "Wrong disconnect count");
+            Check(net.DisconnectCount == (index == 2 ? 1 : 0), "Wrong disconnect count");
             rounds = index;
             Debug.Log($"PULSE_PROBE_ROUND match={d.MatchNo} round={d.Round} " + State(f));
+        }
+
+        // Compare a separately reconstructed event stream with both the
+        // three-second and the full replay. Never use the UI to derive expectations.
+        void VerifyMoments()
+        {
+            if (expected == null)
+            {
+                expected = new ReplayMoments(d.Side);
+                var cursor = net.OpenReplay(0);
+                Check(cursor != null && cursor.Fight != report, "Missing independent replay");
+                while (cursor.Step()) expected.Record(cursor.Fight);
+            }
+            var actual = d.Moments;
+            Check(actual.Count > 0 && actual.Count == expected.Count && actual.LastRecordedTick == report.Tick,
+                "Incomplete recovered timeline");
+            for (int i = 0; i < actual.Count; i++)
+            {
+                var a = actual[i]; var b = expected[i];
+                Check(a.Tick == b.Tick && a.UnitId == b.UnitId && a.Side == b.Side &&
+                    a.IsLocal == (b.Side == d.Side) && a.Kind == b.Kind && a.Value == b.Value &&
+                    a.Attack == b.Attack && a.Guard == b.Guard && a.Label == b.Label && a.Hint == b.Hint,
+                    "Event or perspective mismatch at " + b.Tick);
+            }
+            int target = host ? actual.NextTick(-1) : missedAt;
+            Check(actual.TryAt(target, out var marker) && (host || marker.IsLocal &&
+                marker.Kind == PulseEvent.Damage && marker.Value > 0), "Recovered injury not indexed");
+            Check(game.FocusReplay(target) && d.FreezeReplay && d.Fight.Tick == target &&
+                game.FocusReplay(replayStart) && d.Fight.Tick == replayStart &&
+                net.Fight == report && State(report) == reportState && actual.Count == expected.Count,
+                "Review seek changed the score or index");
+            d.FreezeReplay = false;
+            Debug.Log($"PULSE_PROBE_MOMENTS {role} count={actual.Count} target={target} mode={replayMode}");
         }
 
         void Result()
@@ -235,6 +279,7 @@ namespace Neon.Pulse
                 game.Activate(replayMode == 1 ? 2 : 3);
                 Check(d.Reviewing && d.Fight != report && d.Fight.Tick == replayStart &&
                     d.ReplayEnd == report.Tick, "Review start position mismatch");
+                VerifyMoments();
                 return;
             }
             if (voted) return;

@@ -24,6 +24,8 @@ namespace Neon
         string toast;
         Vector2Int lastDir;
         PlayerCheck check;
+        bool classic,original;
+        public Pulse.PulseGame PulseGame {get;private set;}
         Keyboard tracked;
         public Run Current=>run;
         public Page ScreenPage=>screen;
@@ -36,9 +38,14 @@ namespace Neon
             TrackKeys(Keyboard.current);
             pen=new Ink(Camera.main,gameObject);
             arena=new Arena(pen);hud=new Interface(pen,arena);fx=new Kinetics();sfx=new RelayAudio(gameObject);
-            LabBridge.Preview=Preview;
-            LabBridge.Exit=Home;
-            LabBridge.Status=()=>run==null?"标题":run.Training?"假人   伤害 "+run.TotalDamage+"   连段 "+run.Battle.Combo:run.Zone;
+            var args=Environment.GetCommandLineArgs();
+            classic=original=Array.IndexOf(args,"-classic")>=0||Array.IndexOf(args,"-relayVerify")>=0;
+            PulseGame=new Pulse.PulseGame(Resources.Load<CombatBook>("Neon/SignalBook"),pen,sfx);
+            LabBridge.Preview=id=>{classic=true;Preview(id);};
+            LabBridge.Exit=()=>{Home();classic=original;};
+            LabBridge.PreviewSignal=id=>{classic=false;PulseGame.Preview(id);};
+            LabBridge.ExitSignal=()=>{PulseGame.Home();classic=original;};
+            LabBridge.Status=()=>!classic?PulseGame.Status:run==null?"标题":run.Training?"假人   伤害 "+run.TotalDamage+"   连段 "+run.Battle.Combo:run.Zone;
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-relayVerify")>=0)
             {
                 check=gameObject.AddComponent<PlayerCheck>();check.Bind(this);
@@ -46,11 +53,12 @@ namespace Neon
         }
         void OnDestroy()
         {
-            LabBridge.Unbind();sfx?.Dispose();pen?.Dispose();
+            LabBridge.Unbind();PulseGame?.Dispose();sfx?.Dispose();pen?.Dispose();
         }
         void OnApplicationFocus(bool focus)
         {
             focusLost=!focus;
+            if(!classic){PulseGame?.Focus(focus);return;}
             if(!focus&&!Application.isEditor&&InGame&&!check)Switch(Page.Pause);
         }
         internal void Switch(Page page)
@@ -146,6 +154,12 @@ namespace Neon
         }
         void Update()
         {
+            if(!classic)
+            {
+                TrackKeys(Keyboard.current);
+                PulseGame.Update(Mathf.Min(Time.unscaledDeltaTime,.10f));
+                return;
+            }
             var mouse=Mouse.current;var keys=Keyboard.current;
             var pointer=mouse==null?new Vector2(-999,-999):mouse.position.ReadValue();
             bool click=!check&&!focusLost&&mouse!=null&&mouse.leftButton.wasPressedThisFrame&&!InGame;

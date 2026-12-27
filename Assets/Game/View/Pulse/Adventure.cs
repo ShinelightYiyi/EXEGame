@@ -1,0 +1,174 @@
+using UnityEngine;
+using Neon.MotionLab;
+using static UnityEngine.Mathf;
+using static Neon.Ink;
+using static Neon.Pulse.Pigment;
+
+namespace Neon.Pulse
+{
+    public sealed partial class PulseUI
+    {
+        void Trio(int index,float x,float y,float w,float h,out bool active)
+        {
+            active=Hit(x,y,w,h,out float heatValue);
+            if(active&&last!=index)hover[index]=motion.Play(MotionIds.Hover);
+            var appear=motion.Sample(deal,index);
+            var focus=motion.Sample(hover[index]);
+            var take=chosen==index?motion.Sample(confirm):MotionFrame.Rest;
+            float a=appear.Alpha, s=appear.Scale, b=active?focus.Y:heatValue*-10;
+            if(active)s*=focus.Scale;
+            Vector2 center=new(x+w*.5f,y+h*.5f);
+            Vector2 move=Reduced?default:new Vector2((800-center.x)*(1-appear.Progress),appear.Y+b+72*(1-appear.Progress));
+            if(chosen==index)
+            {
+                s*=take.Scale;
+                if(!Reduced)move+=(new Vector2(1430,104)-center)*take.Progress+Vector2.up*take.Y;
+                a*=take.Alpha;
+            }
+            else if(chosen>=0)a*=1-motion.Sample(confirm).Progress;
+            p.Group(center,move,s,a);
+            PanelCut(x+5,y+9,w,h,Alpha(Void,.77f),22);
+            PanelCut(x,y,w,h,active?Rgb(0x24354b):Deep,22);
+            p.Rect(x,y,w-22,4,active?Snow:Rule);
+            p.Rect(x,y,4,h,active?Blue:Deck);
+            p.Line(new(x+w-22,y+1),new(x+w-1,y+22),3,active?Snow:Rule);
+            Label("0"+(index+1),x+28,y+36,17,active?Snow:Dust,L,true);
+            if(active)p.Diamond(new(x+w-32,y+h-30),7,Ice);
+        }
+        void Copy(string value,float x,float y,int count,int size=18)
+        {
+            if(string.IsNullOrWhiteSpace(value))return;
+            for(int i=0;i<value.Length;i+=count)
+                Label(value.Substring(i,Min(count,value.Length-i)),x,y+(i/count)*(size+8),size,Fog);
+        }
+        void Presets()
+        {
+            Header("选择起手构筑","01    /    远征准备","4 场战斗     ·     3 次选牌     ·     1 次改装");
+            string[] titles={"反击","换手","封路"};
+            string[] tips={"天雷逼走，镜盾保位，等对手出手再赚点。","让刀与枪交替命中，用变招加快出牌。","先锁住空格，再用白刃和双行压缩退路。"};
+            string[] powers={"guard","lance","rift"};
+            for(int i=0;i<3;i++)
+            {
+                float x=90+i*481;
+                Trio(i,x,212,455,493,out bool active);
+                Label(i==0?"推荐起手":i==1?"主动压制":"空间控制",x+421,249,16,Ice,R,true);
+                Emblem(d.Book.Find(powers[i]),x+227,377,190);
+                Label(titles[i],x+36,517,37,Snow,L,true);
+                Copy(tips[i],x+36,579,19);
+                Label(active?"选用构筑    →":"六张起手牌",x+36,666,17,active?Ice:Dust,L,true);
+                p.EndGroup();
+            }
+            Button("返回主菜单",92,744,238);
+            Footer();
+        }
+        void Brief()
+        {
+            var j=d.Trip;
+            Header(j.Zone,"0"+(j.Sector+1)+"    /    04",j.Life+" 生命    ·    "+j.Fuel+" 终式蓄能    ·    "+j.Money+" 信用点");
+            PanelCut(81,192,818,510,Deep);
+            Label("敌方情报",120,236,21,Fog,L,true);
+            var spec=d.Book.enemies[j.Sector];
+            Label(spec.title,120,307,43,Snow,L,true);
+            Label(j.Danger?"危险路线":"常规路线",855,237,18,j.Danger?Rose:Dust,R,true);
+            var boss=poster.B;boss.Stage=j.Sector;boss.Enemy=spec;
+            portrait.Draw(poster,boss,new(681,527),true,Time,j.Sector==3?2.3f:3.1f,Reduced);
+            Skill[] skills={spec.normal,spec.special,spec.ultimate};
+            for(int i=0;i<skills.Length;i++)
+            {
+                var s=skills[i];
+                if(s==null||s.beats.Count==0||i==2&&spec.eliteOnly&&!j.Danger)continue;
+                float y=393+i*57;
+                var beat=s.beats[0];
+                Playfield.Stamp(p,new(136,y),beat.kind,13,Of(beat.kind));
+                Label(s.title,170,y,21,Snow,L,true);
+                Label(i==2?"先挡后移":Type(beat.kind),304,y,17,Of(beat.kind));
+            }
+            RuleLine(120,567,738);
+            Label("起手白圈     /     "+spec.normal.beats[0].power+" 伤     ·     "+(spec.normal.beats[0].tick*1000/120)+" ms",120,601,20,Fog);
+            Label(j.Sector switch{0=>"观察白圈闭合，按下 F 完美格挡获得 1 点。",1=>j.Danger?"浮游哨会在另一行支援。":"两次普攻后接红色重炮。",2=>"白刃纵切锁定列，横移一步离开。",_=>"留意终式蓄势，红色横扫后立刻横移。"},120,652,19,Dust);
+            Label("本场起手",952,218,24,Snow,L,true);
+            for(int i=0;i<2;i++)
+            {
+                float y=259+i*147;
+                var card=j.Opening(i);
+                PanelCut(951,y,561,128,Deck);
+                Emblem(card,1026,y+65,97);
+                Label((i==0?"U":"I")+"     "+card.title,1109,y+41,24,Snow,L,true);
+                Label(card.cost+" 点    /    "+Type(card.Category),1109,y+88,18,Of(card.Category));
+            }
+            Label("持有模块",953,597,20,Fog,L,true);
+            string names="";
+            foreach(var c in new[]{Charm.Echo,Charm.Adapter,Charm.Skyway})
+                if((j.Charms&(int)c)!=0)names+=Journey.Label(c)+"     ";
+            Label(names==""?"无":names,953,645,20,Ice,L,true);
+            Button("开始战斗",1137,742,375,58,"ENTER",true);
+            Button("对调起手",940,742,181,58);
+            Button("查看牌组",81,742,199,58);
+            Footer("进入战斗前可按 TAB 查看完整牌组");
+        }
+        void Routes()
+        {
+            var j=d.Trip;
+            Header("选择路线","0"+(j.Sector+2)+"    /    04",Journey.Name(j.Sector+1)+"    ·    "+j.Life+" 生命");
+            for(int i=0;i<2;i++)
+            {
+                float x=90+i*727;
+                Trio(i,x,211,687,500,out bool hot);
+                Color c=i==0?Ice:Crimson;
+                Label(i==0?"常规线":"危险线",x+55,330,39,Snow,L,true);
+                Label(i==0?"恢复 15 生命":"立即装配  ·  "+Journey.Label(j.Prize),x+55,417,26,c,L,true);
+                Label(i==0?"维持常规敌阵，补充生命后进入下一战。":Journey.Detail(j.Prize),x+55,470,20,Fog);
+                RuleLine(x+55,528,567);
+                Label(i==0?"敌人     "+d.Book.enemies[j.Sector+1].title:j.Sector switch
+                    {0=>"额外敌人     浮游哨",1=>"刃螳强化     生命 +25，解锁大招",_=>"首领强化     生命 +54"},x+55,573,20,Snow,L,true);
+                Label("战后信用点    +"+(i==0?30:48),x+55,650,19,c);
+                p.EndGroup();
+            }
+            Footer("危险线模块将保留至本次远征结束     /     ENTER 前往");
+        }
+        void Rewards()
+        {
+            var j=d.Trip;
+            Header("带走一张技能牌","区域肃清     /     +"+j.Revenue+" 信用点",j.Deck.Count+" / 9 张     ·     "+j.Life+" 生命");
+            for(int i=0;i<j.Offers.Count;i++)
+            {
+                var s=d.Book.Find(j.Offers[i]);float x=91+i*482;
+                Color c=Of(s.Category);
+                Trio(i,x,211,451,498,out bool active);
+                Label(Type(s.Category),x+414,249,18,c,R,true);
+                p.Disc(new(x+226,374),109,Alpha(c,.045f));
+                p.Ring(new(x+226,374),112,1,Alpha(c,.36f));
+                Emblem(s,x+226,374,167);
+                Label(s.title,x+36,519,32,Snow,L,true);
+                p.Diamond(new(x+388,519),24,Blue);Label(s.cost.ToString(),x+388,519,22,Snow,C,true);
+                Copy(s.description,x+36,571,19);
+                Label(active?"加入牌组     →":"生效     "+s.beats[0].tick+" 刻",x+36,667,17,active?Ice:Dust,L,true);
+                p.EndGroup();
+            }
+            Button("跳过  ·  恢复 10 生命",92,742,317);
+            Button("查看牌组",1230,742,275,55,"TAB");
+            Footer("每组只选一次     /     新牌从下一场开始参与循环");
+        }
+        void Shop()
+        {
+            var j=d.Trip;
+            Header("改装车间","02    /    中途补给",j.Money+" 信用点    ·    "+j.Life+" / "+j.Max+" 生命");
+            string[] titles={"修复机体","强化技能","精简牌组"};
+            string[] ids={"guard","arc","wisp"};
+            string[] lines={"恢复 25 生命，不超过生命上限。","伤害段 +2，护盾或增幅 +3，封格延长 0.5 秒。每张牌强化一次。","移除一张牌，加快循环。至少保留 5 张牌和一张低费起手牌。"};
+            int[] price={22,38,24};
+            for(int i=0;i<3;i++)
+            {
+                float x=91+i*482;
+                bool active=Hit(x,213,451,465,out _);
+                PanelCut(x,213,451,465,active?Deck:Deep);
+                p.Rect(x,213,439,4,active?Ice:Rule);
+                Emblem(d.Book.Find(ids[i]),x+225,342,161);
+                Label(titles[i],x+33,473,29,Snow,L,true);
+                Copy(lines[i],x+33,524,19);
+                Label(price[i]+"  信用点",x+33,638,20,price[i]<=j.Money?Ice:Rose,L,true);
+            }
+            Button("离开车间",1142,737,362,62,"继续",true);Footer();
+        }
+    }
+}

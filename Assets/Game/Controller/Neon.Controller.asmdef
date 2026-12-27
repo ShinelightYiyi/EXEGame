@@ -5,6 +5,9 @@
     "Neon.Data",
     "Neon.Model",
     "Neon.View",
+    "Neon.Motion",
+    "Neon.Network",
+    "Neon.Session",
     "Unity.InputSystem"
   ],
   "includePlatforms": [],

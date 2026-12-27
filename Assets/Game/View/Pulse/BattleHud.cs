@@ -1,0 +1,228 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+using static Neon.Ink;
+using static Neon.Pulse.Pigment;
+
+namespace Neon.Pulse
+{
+    public sealed partial class PulseUI
+    {
+        void Gauge(float x,float y,float w,float h,float value,Color ink)
+        {
+            p.Rect(x,y,w,h,Rule);
+            p.Rect(x,y,w*Clamp01(value),h,ink);
+        }
+        string UnitName(Unit u)
+        {
+            if(u.Enemy!=null)return u.Enemy.title+(u.Elite?"   /   强化":"");
+            if(d.Mode==Mode.Local)return u.Side==0?"P1    破晓":"P2    逆光";
+            return u.Side==d.Side?"破晓":d.Mode==Mode.Cpu?"训练机":"逆光";
+        }
+        void StatusBar(Unit u,bool right)
+        {
+            float x=right?1027:70;
+            Color main=right?Crimson:Ice;
+            Label(right?"02":"01",x,58,19,main,L,true);
+            Label(UnitName(u),x+48,56,26,Snow,L,true);
+            Label(u.Hp+"  /  "+u.Max,x+501,57,23,Snow,R,true);
+            Gauge(x,87,501,10,(float)u.Hp/u.Max,right?Crimson:Snow);
+            for(int j=1;j<10;j++)p.Rect(x+j*50.1f,87,1,10,Deep);
+            if(u.Shield>0)
+            {
+                p.Rect(x,99,501*Clamp01((float)u.Shield/u.Max),4,Ice);
+                Label("盾 "+u.Shield,x+318,56,18,Ice,L,true);
+            }
+            if(!right)
+            {
+                if(d.PlayingDuel)
+                    Label("胜场   "+d.ScoreA+"    /    2",x,127,17,Fog,L,true);
+                else if(d.Mode==Mode.Training)
+                    Label("累计伤害   "+u.Stats.Damage+"      完美挡   "+u.Stats.Perfect,x,127,17,Fog,L,true);
+                else if(d.Trip!=null)Label("信用点    "+d.Trip.Money+"     /     "+(d.Trip.Danger?"危险路线":"常规路线"),x,127,17,Fog,L,true);
+                Label(Board.X(u.Cell)>=2?"前排    /    贯穿":"后排    /    短斩",x+501,127,17,Dust,R);
+            }
+            else if(u.Enemy!=null)
+            {
+                if(d.Fight.Units.Count>2)
+                {
+                    var v=d.Fight.Units[2];
+                    Label(v.Enemy.title,x,128,18,Fog,L,true);
+                    Gauge(x+118,123,235,6,(float)v.Hp/v.Max,Crimson);
+                    Label(v.Hp+"  /  "+v.Max,x+501,127,17,Snow,R,true);
+                }
+                else
+                {
+                    Label("行动     "+u.Sp+" / "+u.Enemy.skillCost,x,127,17,Fog,L,true);
+                    if(u.Enemy.ultEvery>0&&(!u.Enemy.eliteOnly||u.Elite))
+                        Label("终式蓄势   "+u.Stacks+" / "+u.Enemy.ultEvery,x+501,127,17,Rose,R,true);
+                }
+            }
+            else
+            {
+                Label("技能点   "+u.Sp+"      终式   "+u.Fuel+" / "+d.Book.rules.ultMax,x,127,17,Fog,L,true);
+                Label("胜场   "+d.ScoreB+"    /    2",x+501,127,17,Fog,R,true);
+            }
+        }
+
+        void BattleHud()
+        {
+            var f=d.Fight;var me=d.Player;var foe=f.Units[1-d.Side];var r=f.Rules;
+            p.Gradient(-300,-4,2200,171,Void,Alpha(Void,.65f));
+            StatusBar(me,false);StatusBar(foe,true);
+            string header=d.Mode switch
+            {
+                Mode.Journey=>d.Trip.Zone, Mode.Training=>"自由训练", Mode.Drill=>"防守训练",
+                Mode.Playback=>"战斗回放",_=>"第 "+d.Round+" 局"
+            };
+            string sub=d.Mode==Mode.Network?"联机     "+(d.Rtt<0?"--":d.Rtt.ToString())+" ms":d.Mode==Mode.Local?"同机对战":
+                d.Mode==Mode.Cpu?"人机对战":d.Mode==Mode.Journey?"0"+(1+d.Sector)+"    /    04":"P R A C T I C E";
+            Label(sub,800,39,16,Ice,C,true);
+            if(d.PlayingDuel)
+            {
+                int sec=Max(0,((f.Overtime?Fight.RoundTicks+1200:Fight.RoundTicks)-f.Tick+119)/120);
+                header=(f.Overtime?"加时   ":header+"     ")+(sec/60).ToString("00")+" : "+(sec%60).ToString("00");
+            }
+            Label(header,800,78,28,Snow,C,true);
+            var threat=field.Threat(me);
+            if(threat!=null)
+            {
+                bool guard=threat.Blockable;
+                bool hot=guard&&threat.At-f.Tick<=r.perfectTicks;
+                string name=threat.Kind==AttackKind.Basic?"白圈":guard?"红弧":"白刃";
+                string message=name+(hot?"    F  现在格挡":guard?"    F  合环格挡":"    立即移位");
+                Color hue=Of(threat.Kind);
+                p.Rect(663,108,274,39,hot?hue:Deep);
+                Label(message,800,127,19,hot?Void:hue,C,true);
+                Gauge(663,147,274,3,1-(float)(threat.At-f.Tick)/Max(1,threat.At-threat.Warn),hue);
+            }
+            else if(f.TargetAt>=0)
+                Label(f.Tick<f.TargetAt?"即将争夺":"灰格驻留 0.8 秒  +1 点",800,129,18,Fog,C,true);
+            else if(d.Tip!="")Label(d.Tip,800,129,17,Fog,C);
+            else Label("F   格挡     /     白刃需移位",800,128,17,Dust,C);
+
+            p.Rect(-300,685,2200,400,Void);
+            p.Rect(70,683,1460,1,Rule);
+            Label("技能点",74,724,23,Snow,L,true);
+            Label(me.Sp+"   /   "+r.maxPoints,323,724,23,Ice,R,true);
+            float step=255f/r.maxPoints;
+            for(int i=0;i<r.maxPoints;i++)
+            {
+                float x=74+i*step;
+                p.Rect(x,755,step-6,22,i<me.Sp?Blue:Deck);
+                p.Rect(x,755,step-6,3,i<me.Sp?Ice:Rule);
+                if(i==me.Sp)
+                    for(int m=0;m<r.hitsPerPoint;m++)
+                    {
+                        float w=(step-6)/r.hitsPerPoint;
+                        p.Rect(x+w*m,781,w-2,5,m<me.Meter?Ice:Rule);
+                    }
+            }
+            Label("普攻    "+me.Meter+" / "+r.hitsPerPoint,74,809,16,Dust,L,true);
+            Label("冲刺",193,809,16,Fog);
+            Gauge(240,806,82,5,1-(me.DashReady-f.Tick)/(float)Max(1,r.dashCooldown),Ice);
+            Hand(me,0,362);Hand(me,1,682);
+
+            var next=me.Stack.Count>0?me.Stack[0]:null;
+            Label("下一张",1019,716,16,Dust,L,true);
+            if(next!=null)
+            {
+                Emblem(next,1048,764,54);
+                Label(next.title,1093,749,19,Snow,L,true);
+                Label(next.cost+" 点",1093,779,17,Ice);
+            }
+            else Label(me.ShuffleEnd>0?"重洗中":"待重洗",1020,755,18,Fog);
+            bool swap=Hit(1010,790,181,33,out _);
+            p.Rect(1010,790,181,33,swap?Rule:Deck);
+            Label(d.Swap?"指定 U 或 I":me.SwapReady>f.Tick?"换牌 "+((me.SwapReady-f.Tick)/120f).ToString("0.0")+"s":"R    换牌",1100,806,17,d.Swap?Ice:Snow,C,true);
+            bool can=me.Fuel>=r.ultMax;
+            bool focus=Hit(1212,706,316,118,out _);
+            PanelCut(1212,706,316,118,can?Blue:focus?Rule:Deep);
+            Emblem(d.Book.ultimate,1264,761,80);
+            Label("Q    断层终式",1319,742,22,can?Snow:Fog,L,true);
+            for(int i=0;i<r.ultMax;i++)
+            {
+                float stride=179f/r.ultMax;
+                p.Rect(1320+i*stride,779,stride-4,10,i<me.Fuel?Snow:Rule);
+            }
+            RuleLine(70,840,1460);
+            string help=d.Mode switch
+            {
+                Mode.Training=>"T 重置     1 白圈     2 白刃     3 红弧     4 大招     TAB 试牌     ESC 暂停",
+                Mode.Drill=>"F 合环格挡      WASD 移位      U 出牌      T 重试      ENTER 跳过",
+                Mode.Playback=>"致死前的最后 3 秒     /     ENTER 跳过",
+                Mode.Local=>"P1  WASD · J K · F · U I · Q      P2  手柄或方向键 · 小键盘 1 2 · 3 · 4 5 · 6",
+                _=>"WASD 移动      空格 冲刺      J 刀击      K 连射      F 格挡      U / I 出牌      R + U / I 换牌      Q 终式"
+            };
+            Label(help,72,870,17,Fog,L,true);
+            if(d.Mode!=Mode.Training&&d.Mode!=Mode.Local&&d.Mode!=Mode.Drill)
+                Label(d.Mode==Mode.Network?"ESC 离开":"ESC 暂停",1528,870,17,Dust,R,true);
+            if(d.Mode==Mode.Drill)
+            {
+                p.Rect(416,639,768,39,Deep);Label(d.Status,800,658,20,Snow,C,true);
+            }
+            if(d.Mode==Mode.Training&&d.LastTiming!=999)
+            {
+                p.Rect(579,636,442,40,Deep);
+                Label(d.Status,800,656,19,Ice,C,true);
+            }
+            if(d.Paused||d.Countdown>0||motion.IsPlaying(field.Ready))Opening();
+            if(field.Result>0)Closing();
+        }
+
+        void Hand(Unit u,int slot,float x)
+        {
+            bool focus=Hit(x,705,305,120,out float m);
+            var card=u.Hand[slot];
+            var frame=motion.Sample(draws[slot]);
+            float k=Reduced?0:m;
+            p.Group(new(x+152,765),new Vector2(frame.X,frame.Y-k*6),frame.Scale,frame.Alpha);
+            Color tone=card==null?Dust:Of(card.Category);
+            bool legal=card!=null&&u.Sp>=card.cost;
+            PanelCut(x,705,305,119,focus?Rule:legal?Deck:Deep);
+            p.Rect(x,705,292,3,legal?tone:Rule);
+            p.Rect(x+10,717,29,27,legal?Snow:Rule);
+            Label(slot==0?"U":"I",x+25,730,17,legal?Void:Snow,C,true);
+            if(card!=null)
+            {
+                Emblem(card,x+78,766,79);
+                Label(card.title+(u.Upgrades.Contains(card.id)?" +":""),x+134,747,23,legal?Snow:Dust,L,true);
+                Label(Type(card.Category),x+134,786,16,tone);
+                p.Diamond(new(x+274,739),19,legal?Blue:Rule);
+                Label(card.cost.ToString(),x+274,739,19,Snow,C,true);
+            }
+            else Label(u.ShuffleEnd>0?"重洗中":"补牌中",x+157,766,19,Dust,C);
+            p.EndGroup();
+        }
+        void Opening()
+        {
+            var o=motion.Sample(field.Ready);
+            float alpha=d.Countdown>0||d.Paused?1:o.Alpha;
+            string caption=d.Paused?"重新连接中":d.Countdown>0?((d.Countdown+119)/120).ToString():"交战";
+            if(d.Mode==Mode.Journey&&d.Countdown<=0)caption=d.Trip.Zone;
+            p.Group(new(800,398),new(0,o.Y),o.Scale,alpha);
+            p.Rect(0,340,1600,116,Alpha(Void,.87f));
+            p.Rect(381,398,238+o.Glow*70,2,Ice);p.Rect(981-o.Glow*70,398,238+o.Glow*70,2,Crimson);
+            Label(caption,800,394,46,Snow,C,true);
+            p.EndGroup();
+        }
+        void Closing()
+        {
+            var o=motion.Sample(field.Result);
+            var final=d.Fight.Winner;
+            Color tint=final==d.Side?Ice:final==2?Fog:Crimson;
+            for(int i=0;i<26&&!Reduced;i++)
+            {
+                Vector2 to=new(800+(i-13)*28,470);
+                Vector2 from=new(860+Hash(i)*488,186+Hash(i*13)*384);
+                var pt=Vector2.Lerp(from,to,o.Progress);
+                p.Diamond(pt,(1+Hash(i)*8)*(1-o.Progress),Alpha(tint,o.Trail));
+            }
+            p.FadeLabels(1-o.Alpha*.7f);
+            p.Group(new(800,400),new(0,0),1,o.Alpha);
+            p.Rect(0,334,1600,128,Alpha(Void,.92f));
+            p.Rect(532,457,536,3,tint);
+            Label(final==2?"平局":final==d.Side?"区域肃清":"信号中断",800,395,48,tint,C,true);
+            p.EndGroup();
+        }
+    }
+}

@@ -1,0 +1,115 @@
+using System.Collections;
+using Neon.Pulse;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Neon.Tests
+{
+    public sealed class PulseSceneTests
+    {
+        static IEnumerator Wait(PulseGame game,Panel page)
+        {
+            float deadline=Time.realtimeSinceStartup+4;
+            while((game.Data.Page!=page||game.Busy)&&Time.realtimeSinceStartup<deadline)yield return null;
+            Assert.AreEqual(page,game.Data.Page);
+            Assert.IsFalse(game.Busy);
+        }
+        [UnityTest] public IEnumerator LiveScenePresentsNewRulesAndBothPreviews()
+        {
+            yield return SceneManager.LoadSceneAsync("SampleScene",LoadSceneMode.Single);
+            yield return null;
+            var host=Object.FindFirstObjectByType<RelayController>();
+            var g=host.PulseGame;
+            Assert.NotNull(g);Assert.AreEqual(Panel.Home,g.Data.Page);
+            Assert.AreSame(Resources.Load<CombatBook>("Neon/SignalBook"),g.Data.Book);
+            Assert.Greater(host.GetComponent<MeshFilter>().sharedMesh.vertexCount,800);
+            LabBridge.PreviewSignal("arc");
+            Assert.AreEqual(Panel.Field,g.Data.Page);
+            float stop=Time.realtimeSinceStartup+4;
+            while(g.Data.Fight.Tick<57&&Time.realtimeSinceStartup<stop)yield return null;
+            Assert.AreEqual(26,g.Data.Player.Stats.Damage);
+            LabBridge.PreviewSignal("ultimate_3");
+            Assert.AreEqual(2,g.Data.Fight.Pending.Count);
+            Assert.AreEqual(AttackKind.White,g.Data.Fight.Pending[1].Kind);
+            LabBridge.ExitSignal();Assert.AreEqual(Panel.Home,g.Data.Page);
+        }
+        [UnityTest] public IEnumerator RealInputEdgesReachNewController()
+        {
+            yield return SceneManager.LoadSceneAsync("SampleScene",LoadSceneMode.Single);
+            yield return null;
+            var game=Object.FindFirstObjectByType<RelayController>().PulseGame;
+#if UNITY_EDITOR
+            var original=InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            var keyboard=InputSystem.AddDevice<Keyboard>();
+            var mode=InputSystem.settings.updateMode;
+            try
+            {
+                InputSystem.settings.updateMode=InputSettings.UpdateMode.ProcessEventsManually;
+                InputSystem.EnableDevice(keyboard);keyboard.MakeCurrent();
+                game.Focus(true);LabBridge.PreviewSignal(null);
+                yield return null;
+                // Process the queued device events at known simulation boundaries.
+                void Send(KeyboardState state)
+                {
+                    InputSystem.QueueStateEvent(keyboard,state);
+                    InputSystem.Update();
+                }
+                Send(new KeyboardState(Key.S));
+                Assert.True(keyboard.sKey.isPressed,$"enabled={keyboard.enabled} value={keyboard.sKey.ReadValue()}");
+                game.Update(1f/60);
+                Send(new KeyboardState());
+                for(int i=0;i<8;i++){game.Update(1f/60);InputSystem.Update();}
+                Assert.AreEqual(10,game.Data.Player.Cell);
+                // Exercise even a short tap, with press and release in one input update.
+                _=keyboard.fKey.wasPressedThisFrame;
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.F));
+                Send(new KeyboardState());
+                var command=Act.Idle;
+                game.Driver=g=>command=g.PendingInput.Key;
+                bool edge=keyboard.fKey.wasPressedThisFrame;
+                game.Update(1f/60);
+                game.Driver=null;
+                Send(new KeyboardState());
+                int time=game.Data.Player.LastGuard;
+                Assert.Greater(time,0,$"edge={edge} cmd={command} tick={game.Data.Fight.Tick} arrival={game.Data.Player.Arrival} ready={game.Data.Player.GuardReady} focus={game.HasFocus}");
+                yield return null;
+                Assert.AreEqual(time,game.Data.Player.LastGuard);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);LabBridge.ExitSignal();
+                InputSystem.settings.updateMode=mode;
+#if UNITY_EDITOR
+                InputSystem.settings.editorInputBehaviorInPlayMode=original;
+#endif
+            }
+        }
+        [UnityTest] public IEnumerator JourneyAndDuelCanBeEnteredWithoutAssetMutation()
+        {
+            yield return SceneManager.LoadSceneAsync("SampleScene",LoadSceneMode.Single);
+            yield return null;
+            var game=Object.FindFirstObjectByType<RelayController>().PulseGame;
+            game.Automated=true;
+            game.Activate(0);yield return Wait(game,Panel.Presets);
+            game.Activate(0);yield return Wait(game,Panel.Briefing);
+            game.Activate(1);game.Activate(0);yield return Wait(game,Panel.Field);
+            Assert.AreEqual("guard",game.Data.Player.Hand[0].id);
+            Assert.AreEqual("volta",game.Data.Book.deck[0]);
+            game.Back();Assert.AreEqual(Panel.Pause,game.Data.Page);
+            game.Activate(5);yield return Wait(game,Panel.Home);
+            game.Activate(1);yield return Wait(game,Panel.Versus);
+            game.Activate(0);yield return Wait(game,Panel.Pairing);
+            game.Activate(8);yield return Wait(game,Panel.Field);
+            Assert.AreEqual(0,game.Data.Fight.Tick);
+            Assert.IsTrue(game.Data.Fight.Duel);
+            Assert.AreEqual(Mode.Cpu,game.Data.Mode);
+            game.Home();
+        }
+    }
+}

@@ -74,6 +74,12 @@ namespace Neon.Pulse
             Node=Node.Clash;Tape.Clear();
             Fight=Rebuild();return Fight;
         }
+        public Fight Retry()
+        {
+            if(Node!=Node.Clash)return Fight;
+            Tape.Clear();
+            return Fight=Rebuild();
+        }
         public Fight Rebuild(int until=0)
         {
             var f=new Fight(Book,battleSeed);

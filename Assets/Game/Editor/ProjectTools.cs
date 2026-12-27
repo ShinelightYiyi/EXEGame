@@ -13,6 +13,8 @@ namespace Neon.Editor
         [MenuItem("霓虹断层/初始化缺失的配置")]
         public static void Prepare()
         {
+            SignalAssets.Prepare();
+            MotionLab.Editor.MotionLibraryTools.EnsureDefaults();
             var book=AssetDatabase.LoadAssetAtPath<CombatBook>(CombatBook.Path);
             if(!book)
             {
@@ -53,9 +55,10 @@ namespace Neon.Editor
         {
             Prepare();
             DesignerChecks.Run();
+            SignalAssets.Check();
             var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 scenes = EditorBuildSettings.scenes.Where(s=>s.enabled).Select(s=>s.path).ToArray(),
-                locationPathName = "Builds/Windows/NeonRelay.exe",
+                locationPathName = "Builds/Signal/NeonRelay.exe",
                 target=BuildTarget.StandaloneWindows64,options=BuildOptions.None
             });
             if(result.summary.result!=BuildResult.Succeeded)throw new Exception(result.summary.result.ToString());

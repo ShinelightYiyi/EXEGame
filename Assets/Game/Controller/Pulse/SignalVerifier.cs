@@ -1,0 +1,224 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace Neon.Pulse
+{
+    // Opt-in smoke harness. Uses the normal menus, protocol, commands and
+    // renderer. No test-only stats, spawn positions, damage or card changes.
+    public sealed class SignalVerifier : MonoBehaviour
+    {
+        PulseGame game;
+        ScreenData d;
+        readonly HashSet<string> saved=new();
+        string directory,pending,identity;
+        float started;
+        int stage,lastRound,button;
+        bool network,host,local,cpu,practice,done,keyboardMode;
+        Keyboard keyboard;
+        Pilot actor;
+        public void Bind(PulseGame app,string[] args)
+        {
+            game=app;d=game.Data;
+            host=Array.IndexOf(args,"-signalHost")>=0;
+            network=host||Array.IndexOf(args,"-signalJoin")>=0;
+            local=Array.IndexOf(args,"-signalLocal")>=0;
+            cpu=Array.IndexOf(args,"-signalCpu")>=0;
+            practice=Array.IndexOf(args,"-signalLab")>=0;
+            keyboardMode=Array.IndexOf(args,"-signalKeys")>=0;
+            identity=network?(host?"Host":"Guest"):local?"Local":cpu?"Cpu":practice?"Lab":keyboardMode?"Keys":"Solo";
+            directory=Path.Combine(Application.dataPath,"..","Verification",identity);
+            Directory.CreateDirectory(directory);
+            Application.runInBackground=true;
+            game.LoopbackOnly=true;game.Port=29651;
+            game.Automated=!keyboardMode;
+            game.Driver=Drive;
+            started=Time.realtimeSinceStartup;
+            if(keyboardMode)
+            {
+                keyboard=InputSystem.AddDevice<Keyboard>();keyboard.MakeCurrent();
+                game.Focus(true);game.Preview(null);
+            }
+            Debug.Log("PULSE_VERIFY_START "+identity);
+        }
+        void Snap(string id)
+        {
+            if(pending==null&&saved.Add(id))pending=id;
+        }
+        void End(bool ok,string detail)
+        {
+            if(done)return;
+            done=true;
+            Debug.Log("PULSE_"+(ok?"OK ":"FAILED ")+identity+" "+detail);
+            Application.Quit(ok?0:24);
+        }
+        void Drive(PulseGame app)
+        {
+            if(done)return;
+            if(Time.realtimeSinceStartup-started>155)
+            {
+                End(false,"timeout "+d.Page+" "+app.Link.Phase+" "+d.Status+" "+app.Link.LastError);return;
+            }
+            if(keyboardMode){Keys();return;}
+            if(d.Page==Panel.Field)
+            {
+                var f=d.Fight;
+                if(d.Age>.10f&&d.Age<.3f)Snap("Entry");
+                if(f.Ended&&d.Age>.9f){Snap("FinalHit");if(saved.Contains("FinalHit")&&pending==null)Snap("Resolve");}
+                if(f.Tick>5)Snap("Field");
+                if(f.Tick>120)Snap("Action");
+                if(d.Sector==3&&f.Tick>120)Snap("Boss");
+                foreach(var e in f.Events)
+                {
+                    if(e.Kind==PulseEvent.Perfect)Snap("Guard");
+                    if(e.Kind==PulseEvent.Damage&&e.Value>=12)Snap("Impact");
+                }
+                if(d.Fight.Ended&&lastRound!=d.Round+100*d.Sector)
+                {
+                    lastRound=d.Round+100*d.Sector;
+                    Debug.Log($"PULSE_ROUND {lastRound} ticks={f.Tick} A={f.A.Hp}/{f.A.Stats.Damage} B={f.B.Hp}/{f.B.Stats.Damage} win={f.Winner} drops={game.Link.DroppedInputs}");
+                }
+            }
+            if(app.Busy)return;
+            if(practice){Practice();return;}
+            if(network||cpu||local){Duel();return;}
+            if(d.Page==Panel.Field)return;
+            if(d.Age>.32f)Snap(d.Page.ToString());
+            if(d.Age<.56f)return;
+            switch(d.Page)
+            {
+                case Panel.Home:app.Activate(0);break;
+                case Panel.Presets:app.Activate(0);break;
+                case Panel.Briefing:
+                    actor=new Pilot(435+d.Sector,2);
+                    app.TestPilot=f=>actor.Think(f,f.A);
+                    app.Activate(0);break;
+                case Panel.Recap:app.Activate(0);break;
+                case Panel.Loot:app.Activate(0);break;
+                case Panel.Workshop:
+                    if(stage==0){app.Activate(1);stage++;}else app.Activate(3);
+                    break;
+                case Panel.Library:app.Activate(0);break;
+                case Panel.Route:app.Activate(0);break;
+                case Panel.Result:
+                    End(d.Trip.Node==Node.Complete&&d.Trip.Battles==4,
+                        $"result={d.Trip.Node} seed={d.Trip.Seed} hp={d.Trip.Life} cards={d.Trip.Deck.Count} perfects={d.Trip.Totals.Perfect} damage={d.Trip.Totals.Damage}");break;
+            }
+        }
+        void Keys()
+        {
+            int t=d.Fight.Tick;
+            if(t<30)return;
+            if(stage==0){Tap(Key.S);stage++;}
+            if(t>=63&&stage==1){Tap(Key.F);stage++;}
+            if(t>=128&&stage==2){Tap(Key.J);stage++;}
+            if(t>=200&&stage==3){Tap(Key.U);stage++;}
+            if(t>=290)
+            {
+                var u=d.Player;
+                End(u.Cell==10&&u.LastGuard>0&&u.Stats.Skills==1&&u.Stats.Damage==10,
+                    $"cell={u.Cell} F={u.LastGuard} skills={u.Stats.Skills} damage={u.Stats.Damage} focus={game.HasFocus}");
+            }
+        }
+        void Tap(Key key)
+        {
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(key));
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+        }
+        void Practice()
+        {
+            if(d.Page==Panel.Home&&d.Age>.4f){game.Activate(2);return;}
+            if(d.Page==Panel.Practice&&d.Age>.45f)
+            {
+                Snap("Lessons");if(stage==0){stage=1;game.Activate(0);}
+                else End(stage==4,"lessons="+(stage-1));
+                return;
+            }
+            if(d.Page!=Panel.Field)return;
+            var f=d.Fight;
+            if(d.Status.StartsWith("成功")||d.Status.StartsWith("反击成功"))
+            {
+                stage=Math.Max(stage,d.Lesson+2);Snap("Lesson"+d.Lesson);return;
+            }
+            if(d.Lesson==2&&f.A.Stats.Perfect>0)
+            {game.SimulatedA=new Order(Act.Left);return;}
+            foreach(var h in f.Pending)
+            {
+                if(h.Owner!=f.B)continue;
+                if(h.At-f.Tick<35)Snap("Warn"+d.Lesson);
+                if(d.Lesson==1&&f.A.Cell==6&&h.At-f.Tick<54&&!f.A.Moving)game.SimulatedA=new Order(Act.Step,0,1);
+                if(d.Lesson!=1&&h.At-f.Tick<=10&&!f.A.Guarding)game.SimulatedA=new Order(Act.Guard);
+            }
+        }
+        void Duel()
+        {
+            if(d.Page==Panel.Field)
+            {
+                if(d.Countdown>0)return;
+                var f=d.Fight;
+                if(f.Ended)return;
+                bool fast=!network||host;
+                if(cpu)
+                {
+                    if(actor==null)actor=new Pilot(22,2);
+                    game.TestPilot=x=>actor.Think(x,x.A);
+                    return;
+                }
+                if(fast||f.Tick%109<18)game.SimulatedA=new Order(Act.Shot);
+                if(local&&f.Tick%113<16)game.SimulatedB=new Order(Act.Shot);
+                return;
+            }
+            if(d.Age>.26f)Snap(d.Page.ToString());
+            if(d.Age<.42f)return;
+            switch(d.Page)
+            {
+                case Panel.Home:game.Activate(1);break;
+                case Panel.Versus:game.Activate(network?2:cpu?0:1);break;
+                case Panel.Connect:
+                    if(!host&&Time.realtimeSinceStartup-started<2)break;
+                    if(d.Age>12){End(false,"connect "+d.Status);break;}
+                    d.RoomCode="053487";d.Address="127.0.0.1";game.Activate(host?2:3);break;
+                case Panel.Pairing:case Panel.Interval:
+                    if(d.Ready)return;
+                    if(network&&d.Page==Panel.Interval&&button<d.Round)
+                    {
+                        game.Activate(5);game.Activate(6);button=d.Round;
+                        Debug.Log("PULSE_SWAP "+d.Main[5]);
+                    }
+                    game.Activate(8);break;
+                case Panel.Result:
+                    if(d.Age<1.3f)return;
+                    bool ok=cpu?d.Winner>=0:d.Winner==0&&d.Round==2&&d.Fight.A.Stats.Damage>0&&d.Fight.B.Stats.Damage>0;
+                    End(ok,$"win={d.Winner} rounds={d.Round} tick={d.Fight.Tick} A={d.Fight.A.Hp} B={d.Fight.B.Hp} RTT={d.Rtt} dropped={game.Link.DroppedInputs}");
+                    break;
+            }
+        }
+        void LateUpdate()
+        {
+            if(pending==null||done)return;
+            var cam=Camera.main;
+            var target=RenderTexture.GetTemporary(Screen.width,Screen.height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
+            var old=cam.targetTexture;var prior=RenderTexture.active;
+            var frame=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            try
+            {
+                cam.targetTexture=target;cam.Render();RenderTexture.active=target;
+                frame.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
+                File.WriteAllBytes(Path.Combine(directory,pending+".png"),frame.EncodeToPNG());
+                Debug.Log("PULSE_FRAME "+identity+" "+pending);
+            }
+            finally
+            {
+                cam.targetTexture=old;RenderTexture.active=prior;
+                Destroy(frame);RenderTexture.ReleaseTemporary(target);pending=null;
+            }
+        }
+        void OnDestroy()
+        {
+            if(keyboard!=null)InputSystem.RemoveDevice(keyboard);
+        }
+    }
+}

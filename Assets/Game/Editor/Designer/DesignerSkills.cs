@@ -176,7 +176,10 @@ namespace Neon.Editor
             int mask = b.aim switch
             {
                 Aim.Row => 0x00F0, Aim.First => 0x0010, Aim.Cross => 0x0272, Aim.All => 0xFFFF,
-                Aim.AdjacentRows => 0x0F0F, Aim.Nearest => 0x0020, Aim.Self => 0x0020, _ => b.mask
+                Aim.AdjacentRows => 0x0F0F, Aim.Nearest => 0x0020, Aim.Self => 0x0020,
+                Aim.TargetCell => 0x0400, Aim.TargetRow => 0x0F00, Aim.TargetColumn => 0x4444,
+                Aim.Column => 0x2222, Aim.PairRows => 0x0F0F, Aim.OtherRow => 0x000F, Aim.EmptyPair => 0x0060,
+                _ => b.mask
             };
             var ev = Event.current;
             int id = GUIUtility.GetControlID(FocusType.Passive);

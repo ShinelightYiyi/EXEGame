@@ -1,0 +1,154 @@
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using static Neon.Editor.DesignerUI;
+
+namespace Neon.Editor
+{
+    public sealed partial class BattleDesignerWindow
+    {
+        [SerializeField] string rulesBackup = "";
+        [SerializeField] int ruleTab;
+        static readonly string[] RuleSections = { "点数与格挡", "移动与普攻", "补牌与换牌", "敌方行为", "画面反馈" };
+
+        void DrawReserve()
+        {
+            Heading("标准赛  ·  备牌与资格","备牌不进入冒险起手");
+            var names=book.skills.Select(s=>s.title+" · "+s.id).ToArray();
+            for (int i=0;i<book.reserve.Count;i++)
+            {
+                int original=book.skills.FindIndex(s=>s.id==book.reserve[i]);
+                int index=EditorGUI.Popup(ValueRow("备牌 "+(i+1),"主牌和备牌必须互不重复"),original,names);
+                if(index>=0 && index!=original) book.reserve[i]=book.skills[index].id;
+            }
+            if (book.reserve.Count!=2 && Button("调整为两张备牌","保留已有前两张，空位补入牌库中未使用的技能"))
+                Apply("调整备牌",()=>{
+                    book.reserve=book.reserve.Take(2).ToList();
+                    foreach(var s in book.skills)
+                        if(book.reserve.Count<2 && !book.deck.Contains(s.id) && !book.reserve.Contains(s.id)) book.reserve.Add(s.id);
+                },1);
+            var report=SignalDeck.Check(book,book.deck,book.reserve);
+            int cost=book.deck.Sum(id=>book.Find(id)?.cost ?? 0);
+            Hint($"主牌总费 {cost} / 12   ·   "+(report.Count==0 ? "可用于标准赛" : "未通过标准赛检查。冒险可另行保存。"),report.Count>0);
+            foreach(var line in report) Hint("• "+line,true);
+        }
+
+        void DrawSignalParameters(float width)
+        {
+            var r=book.rules;
+            var f=book.feel;
+            Heading("第二版规则","120 刻 = 1 秒   /   12 刻 = 100 毫秒");
+            GUILayout.BeginHorizontal();
+            if (Button("暂存当前参数","只记录玩家规则、镜头和手感，保留当前敌人与牌库"))
+            {
+                baseline=JsonUtility.ToJson(f);
+                rulesBackup=JsonUtility.ToJson(r);
+                ShowNotification(new GUIContent("已暂存第二版参数"));
+            }
+            using(new EditorGUI.DisabledScope(string.IsNullOrEmpty(baseline)||string.IsNullOrEmpty(rulesBackup)))
+                if (Button("与暂存互换","同时交换玩家规则与手感"))
+                    Apply("交换第二版规则",()=>{
+                        string current=JsonUtility.ToJson(f), currentRules=JsonUtility.ToJson(r);
+                        JsonUtility.FromJsonOverwrite(baseline,f);
+                        JsonUtility.FromJsonOverwrite(rulesBackup,r);
+                        baseline=current; rulesBackup=currentRules;
+                    },2);
+            GUILayout.EndHorizontal();
+            GUILayout.Space(7);
+            GUILayout.BeginHorizontal();
+            for(int i=0;i<RuleSections.Length;i++)
+                if(Button(RuleSections[i],"切换正在调整的规则",i==ruleTab)){ruleTab=i;Navigate(2);}
+            GUILayout.EndHorizontal();
+            GUILayout.Space(5);
+            switch(ruleTab)
+            {
+                case 0:
+                    Heading("交锋资源","普攻进度不由卡牌或持续伤害触发");
+                    f.health=Integer("玩家生命",f.health,"进入新对局时生效");
+                    r.startPoints=Integer("开场技能点",r.startPoints,"开场可用技能点，无自然回复");
+                    r.maxPoints=Integer("技能点容量",r.maxPoints,"技能费用必须在上限内");
+                    r.hitsPerPoint=Integer("每点所需段数",r.hitsPerPoint,"有效普攻转化为技能点的门槛");
+                    r.ultMax=Integer("终结槽容量",r.ultMax,"蓄满后才能释放大招");
+                    r.chargeCap=Integer("每牌蓄能上限",r.chargeCap,"一次施放按实付费用充能一次，受此值限制");
+                    Heading("合环格挡","按下沿触发   /   不走输入缓存");
+                    r.guardTicks=Integer("有效窗口",r.guardTicks,"普通挡与完美挡的总刻数");
+                    r.perfectTicks=Integer("完美窗口",r.perfectTicks,"含生效时刻本身，向前计算");
+                    r.reduction=Integer("普通减伤 %",r.reduction,"0 至 100");
+                    r.missRecovery=Integer("挡空恢复",r.missRecovery,"可挡窗口结束后额外恢复");
+                    r.guardRecovery=Integer("普通挡恢复",r.guardRecovery,"从生效时刻计算");
+                    r.perfectRecovery=Integer("完美挡恢复",r.perfectRecovery,"从生效时刻计算");
+                    r.pointCooldown=Integer("回点间隔",r.pointCooldown,"不影响防御本身");
+                    if (r.guardTicks>r.perfectTicks && r.perfectTicks>0)
+                    {
+                        Rect line=Row(28);
+                        float split=line.width*(1f-r.perfectTicks/(float)r.guardTicks);
+                        var a=new Rect(line.x,line.y,split,25);var b=new Rect(line.x+split,line.y,line.width-split,25);
+                        Fill(a,Field);Fill(b,Teal);
+                        Text(a,$"普通   S−{r.guardTicks-1} … S−{r.perfectTicks}",White,12,false,TextAnchor.MiddleCenter);
+                        Text(b,$"完美   S−{r.perfectTicks-1} … S",InkColor,12,true,TextAnchor.MiddleCenter);
+                    }
+                    Hint("S 是伤害生效刻。白圈和红弧能挡，白刃必须移动。");
+                    break;
+                case 1:
+                    Heading("移动与冲刺","移动到达后才改变占格");
+                    r.moveTicks=Integer("移动时长",r.moveTicks,"一格");
+                    r.repeatTicks=Integer("长按间隔",r.repeatTicks,"连续移格的间隔");
+                    r.bufferTicks=Integer("预输入时长",r.bufferTicks,"仅用于允许缓存的动作");
+                    r.dashTicks=Integer("冲刺时长",r.dashTicks,"无额外无敌时间");
+                    r.dashDistance=Integer("冲刺距离",r.dashDistance,"1 到 3 格");
+                    r.dashCooldown=Integer("冲刺冷却",r.dashCooldown,"再次冲刺最少等待刻数");
+                    Heading("白圈普攻","前摇刻数与基础伤害");
+                    for(int i=0;i<3;i++)
+                    {
+                        GUILayout.BeginHorizontal();
+                        r.bladeTicks[i]=Integer($"刀 {i+1} · 前摇",r.bladeTicks[i],"从出手到命中");
+                        r.bladeDamage[i]=Integer($"刀 {i+1} · 伤害",r.bladeDamage[i],"基础伤害");
+                        GUILayout.EndHorizontal();
+                    }
+                    r.comboWindow=Integer("连段窗口",r.comboWindow,"衔接下一刀");
+                    r.shotTicks=Integer("射击前摇",r.shotTicks,"第一发预告");
+                    r.shotInterval=Integer("连射间隔",r.shotInterval,"连续两发之间");
+                    r.shotDamage=Integer("射击伤害",r.shotDamage,"射击基础伤害");
+                    r.skillCancel=Integer("接技能间隔",r.skillCancel,"命中后允许接技能的刻数");
+                    r.guardCancel=Integer("接格挡间隔",r.guardCancel,"命中后允许格挡的刻数");
+                    r.finisherExtra=Integer("第三刀加时",r.finisherExtra,"第三刀额外取消间隔");
+                    break;
+                case 2:
+                    Heading("牌序与恢复");
+                    r.refillTicks=Integer("出牌后补牌",r.refillTicks,"只补充已打出的槽位");
+                    r.shuffleTicks=Integer("弃牌重洗",r.shuffleTicks,"保留手里未出的牌");
+                    r.swapTicks=Integer("换牌时长",r.swapTicks,"手动弃牌后的补牌延迟");
+                    r.swapCooldown=Integer("换牌冷却",r.swapCooldown,"两次手动换牌的最短间隔");
+                    Heading("额外进度");
+                    r.switchWindow=Integer("变招窗口",r.switchWindow,"刀枪切换命中同一目标");
+                    r.switchCooldown=Integer("变招冷却",r.switchCooldown,"两次变招奖励最短间隔");
+                    r.dodgeWindow=Integer("精准闪避窗口",r.dodgeWindow,"结算前多久离开危险格算精准闪避");
+                    r.dodgeBonus=Integer("闪避奖励保留",r.dodgeBonus,"后续有效普攻获得额外进度的有效期");
+                    break;
+                case 3:
+                    int chosen=EditorGUI.Popup(ValueRow("敌方单位","行为类型固定"),enemyIndex,EnemyTypes);
+                    if(chosen!=enemyIndex){enemyIndex=chosen;Navigate(2);}
+                    var e=book.enemies[enemyIndex];
+                    e.title=Input("名称",e.title,"名称不改变敌方行为类型");
+                    e.hp=Integer("生命",e.hp,"新战斗生效");
+                    e.delayTicks=Integer("首次等待",e.delayTicks,"入场后多久启动第一次攻击");
+                    e.cooldownTicks=Integer("行动间隔",e.cooldownTicks,"出招后等待刻数");
+                    e.skillCost=Integer("行动点门槛",e.skillCost,"累计多少普攻后使用技能");
+                    e.ultEvery=Integer("大招周期",e.ultEvery,"每几次技能后释放大招。0 表示禁用");
+                    e.eliteOnly=Toggle("仅精英有大招",e.eliteOnly,"普通版不会释放大招");
+                    if(Button("前往单位招式","编辑该单位的普通攻击、技能、轮替技与大招"))
+                    {sourceIndex=enemyIndex+2;abilityIndex=beatIndex=0;Navigate(0);}
+                    break;
+                case 4:
+                    DrawLens(f,width);
+                    Heading("战斗反馈","以下时间单位为秒");
+                    f.pace=Number("战斗速度",f.pace,"1 为正常速度",.01f);
+                    f.shake=Number("震动强度",f.shake,"0 关闭震动");
+                    f.hitStop=Number("命中停顿",f.hitStop,"供离线战斗使用");
+                    f.flash=Number("闪白时长",f.flash,"0 关闭闪光");
+                    f.knockback=Number("受击偏移",f.knockback,"只调整表现层");
+                    break;
+            }
+        }
+    }
+}

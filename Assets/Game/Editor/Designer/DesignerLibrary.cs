@@ -10,6 +10,13 @@ namespace Neon.Editor
     public sealed partial class BattleDesignerWindow
     {
         const string Pending = "Neon.BattleDesigner.preview";
+        [SerializeField] bool legacy;
+        [SerializeField] int sourceIndex, abilityIndex;
+        bool Signal => !legacy;
+        string ActivePath => Signal ? CombatBook.SignalPath : CombatBook.Path;
+        Action<string> PreviewHook => Signal ? LabBridge.PreviewSignal : LabBridge.Preview;
+        Action ExitHook => Signal ? LabBridge.ExitSignal : LabBridge.Exit;
+        Skill PreviewTarget => Signal && tab == 0 ? EditedAbility : Current;
         CombatBook book;
         List<string> issues;
         [SerializeField] int beatIndex;
@@ -28,11 +35,11 @@ namespace Neon.Editor
             string request = SessionState.GetString(Pending, "");
             if (request == "") return;
             if (waitingSince == 0) waitingSince = EditorApplication.timeSinceStartup;
-            if (LabBridge.Preview == null && EditorApplication.timeSinceStartup - waitingSince < 10) return;
+            if (PreviewHook == null && EditorApplication.timeSinceStartup - waitingSince < 10) return;
             SessionState.EraseString(Pending);
             waitingSince = 0;
-            if (LabBridge.Preview == null) ShowNotification(new GUIContent("预览超时。请打开游戏场景后重试。"));
-            else LabBridge.Preview(request == "reset" ? null : request.Substring(1));
+            if (PreviewHook == null) ShowNotification(new GUIContent("预览超时。请打开游戏场景后重试。"));
+            else PreviewHook(request == "reset" ? null : request.Substring(1));
             Repaint();
         }
 
@@ -47,14 +54,30 @@ namespace Neon.Editor
 
         bool DrawHeader(float w)
         {
-            if (!book) book = AssetDatabase.LoadAssetAtPath<CombatBook>(CombatBook.Path);
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+            {
+                int mode = EditorGUI.Popup(new Rect(150,17,105,22),legacy ? 1 : 0,new[] { "第二版 · 刻", "旧版 · 秒" });
+                if ((mode == 1) != legacy)
+                {
+                    legacy = mode == 1;
+                    book = null;
+                    baseline = "";
+                    rulesBackup = "";
+                    search = "";
+                    sideScroll = Vector2.zero;
+                    beatIndex = sourceIndex = abilityIndex = 0;
+                    Navigate(0,0);
+                }
+            }
+            if (!book) book = AssetDatabase.LoadAssetAtPath<CombatBook>(ActivePath);
             if (!book)
             {
-                Text(new Rect(24, 76, w-45, 40), "缺少主数据库。请执行「霓虹断层 / 初始化缺失的配置」。", Gold);
+                Text(new Rect(24, 76, w-45, 40), Signal ? "缺少第二版数据库。请在菜单选择「霓虹断层 / 准备第二版战斗库」。" :
+                    "缺少主数据库。请执行「霓虹断层 / 初始化缺失的配置」。", Gold);
                 return false;
             }
             issues = DesignerChecks.Validate(book);
-            if (Press(new Rect(147, 13, 130, 28), "CombatBook  ↗", CombatBook.Path))
+            if (Press(new Rect(262, 13, 60, 28), "定位 ↗", ActivePath))
             {
                 EditorGUIUtility.PingObject(book);
                 Selection.activeObject = book;
@@ -66,14 +89,21 @@ namespace Neon.Editor
                 Text(new Rect(24, 75, w-48, 40), "配置包含空对象，请点击 CombatBook 并在 Inspector 修复后重新打开。", Gold);
                 return false;
             }
-            if (book.skills.Any(s => s.beats.Any(b => (uint)b.effect >= Effects.Length || (uint)b.aim >= AimNames.Length || (uint)b.cue >= Cues.Length)))
+            if ((Signal && (book.version != 2 || book.rules == null || book.reserve == null || book.ultimate == null ||
+                    book.ultimate.beats == null || book.enemies.Count != 4 || book.rules.bladeTicks?.Length != 3 ||
+                    book.rules.bladeDamage?.Length != 3)) || (legacy && book.version >= 2))
+            {
+                Text(new Rect(24,75,w-48,40),"规则版本不符或缺少关键字段。点击定位并检查 Inspector。",Gold);
+                return false;
+            }
+            if (legacy && book.skills.Any(s => s.beats.Any(b => (uint)b.effect >= Effects.Length || (uint)b.aim >= AimNames.Length || (uint)b.cue >= Cues.Length)))
             {
                 Text(new Rect(24, 75, w-48, 40), "事件使用未知枚举值，请在 Inspector 复查效果、目标和视觉反馈。", Gold);
                 return false;
             }
             selected = Mathf.Clamp(selected, 0, Mathf.Max(0, book.skills.Count - 1));
-            if (w > 860)
-                Text(new Rect(292, 0, w-657, 54), EditorUtility.IsDirty(book) ? "有未保存的调整" : "已与资源同步",
+            if (w > 820)
+                Text(new Rect(330, 0, w-690, 54), EditorUtility.IsDirty(book) ? "有未保存的调整" : "已与资源同步",
                     EditorUtility.IsDirty(book) ? Gold : Muted);
             if (Press(new Rect(w - 345, 12, 68, 30), "撤销", "撤销 Unity 最近一次编辑"))
             { GUI.FocusControl(null); Undo.PerformUndo(); GUIUtility.ExitGUI(); }
@@ -88,21 +118,21 @@ namespace Neon.Editor
         void DrawTesting(float w)
         {
             bool playing = EditorApplication.isPlaying;
-            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode && LabBridge.Preview == null))
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode && PreviewHook == null))
             {
                 if (Press(new Rect(w - 305, 59, 96, 27), "重置假人", "进入假人战斗，清空战场但不施放技能")) Preview(null);
-                using (new EditorGUI.DisabledScope(Current == null))
+                using (new EditorGUI.DisabledScope(PreviewTarget?.beats == null || PreviewTarget.beats.Count == 0))
                     if (Press(new Rect(w - 205, 59, 104, 27), playing ? "预览当前招" : "运行并预览",
-                        "触发选中技能。未运行时先保存数据库并进入播放模式", false, true)) Preview(Current?.id);
+                        "触发选中技能。未运行时先保存数据库并进入播放模式", false, true)) Preview(PreviewTarget?.id);
             }
-            using (new EditorGUI.DisabledScope(!playing || LabBridge.Exit == null))
-                if (Press(new Rect(w - 97, 59, 84, 27), "返回标题", "退出假人测试，保留播放模式")) LabBridge.Exit();
+            using (new EditorGUI.DisabledScope(!playing || ExitHook == null))
+                if (Press(new Rect(w - 97, 59, 84, 27), "返回标题", "退出假人测试，保留播放模式")) ExitHook();
         }
 
         void Preview(string id)
         {
             if (issues.Count != 0) { Navigate(3); return; }
-            if (EditorApplication.isPlaying) LabBridge.Preview?.Invoke(id);
+            if (EditorApplication.isPlaying) PreviewHook?.Invoke(id);
             else
             {
                 SaveBook();
@@ -153,20 +183,20 @@ namespace Neon.Editor
                 r = Row(45);
                 bool current = i == selected;
                 Fill(r, current ? new Color32(31, 72, 79, 255) : r.Contains(Event.current.mousePosition) ? Field : Panel);
-                Fill(new Rect(r.x, r.y + 4, 3, 37), s.tint);
+                Fill(new Rect(r.x, r.y + 4, 3, 37), Signal ? SignalDefaults.ColorFor(s.Category) : s.tint);
                 Text(new Rect(r.x + 11, r.y + 2, r.width - 47, 22), s.title, current ? Teal : White, 13, current);
                 Text(new Rect(r.x + 11, r.y + 22, r.width - 30, 20), s.id, Muted, 11);
                 Text(new Rect(r.xMax - 32, r.y, 25, 43), s.cost.ToString(), Gold, 14, true, TextAnchor.MiddleRight);
                 if (GUI.Button(r, new GUIContent("", s.description), GUIStyle.none))
                 {
-                    beatIndex = 0;
+                    sourceIndex = beatIndex = 0;
                     Navigate(0, i);
                 }
             }
             if (visible == 0) Hint("未找到技能。请检查名称或 ID。");
             GUILayout.EndScrollView();
             GUILayout.Space(6);
-            using (new EditorGUI.DisabledScope(Current == null))
+            using (new EditorGUI.DisabledScope(Current == null || Signal && book.deck.Count >= 9))
                 if (Button("加入起手牌组", "追加当前技能，允许多份"))
                     Apply("追加起手牌", () => book.deck.Add(Current.id), 1);
         }
@@ -175,7 +205,7 @@ namespace Neon.Editor
         {
             var copy = DesignerChecks.Copy(book, source);
             search = "";
-            beatIndex = 0;
+            sourceIndex = beatIndex = 0;
             sideScroll.y = (book.skills.Count + 1) * 48;
             Apply("新增技能", () => book.skills.Add(copy), 0, book.skills.Count);
         }
@@ -189,9 +219,9 @@ namespace Neon.Editor
             EditorGUI.BeginChangeCheck();
             switch (tab)
             {
-                case 0: DrawSkill(width); break;
-                case 1: DrawDeck(); break;
-                case 2: DrawTuning(width); break;
+                case 0: if (Signal) DrawSignalSkill(width); else DrawSkill(width); break;
+                case 1: DrawDeck(); if (Signal) DrawReserve(); break;
+                case 2: if (Signal) DrawSignalParameters(width); else DrawTuning(width); break;
                 case 3: DrawIssues(); break;
             }
             if (EditorGUI.EndChangeCheck()) EditorUtility.SetDirty(book);
@@ -204,15 +234,17 @@ namespace Neon.Editor
             else foreach (var line in issues) Hint("•  " + line, true);
             if (book.skills.Count < 3) Hint("建议保留至少三种技能，为战后奖励提供多样选择。");
             Heading("测试建议");
-            Hint("先复制「裂界」，把两个事件的掩码都改成右上至左下的对角线。选「运行并预览」看落点，再将第二段延后 0.1 秒，重新预览。");
+            if (Signal) Hint("复制「光轨斩」，对照两段的攻击组。普通挡与完美挡会消解同组追斩。也可以在技能工坊切换到首领预览两段大招。");
+            else Hint("先复制「裂界」，把两个事件的掩码都改成右上至左下的对角线。选「运行并预览」看落点，再将第二段延后 0.1 秒，重新预览。");
             Hint("编辑对象为共享资源。播放时的调整可以保存，结束播放不会自动还原资源。撤销和重做使用 Unity 全局历史。");
-            Hint(CombatBook.Path);
+            Hint(ActivePath);
         }
 
         void DrawDeck()
         {
             Heading("起手牌组", $"{book.deck.Count} 张");
-            Hint("每行代表一份。通过下拉框替换技能，或从左侧直接追加。相同技能可以重复加入。");
+            Hint(Signal ? "冒险允许 5–9 张，竞技要求 6 张不同技能。下方单独检查竞技资格与备牌。" :
+                "每行代表一份。通过下拉框替换技能，或从左侧直接追加。相同技能可以重复加入。");
             if (book.skills.Count == 0) return;
             string[] names = book.skills.Select(s => s.title + "   ·   " + s.id).ToArray();
             for (int i = 0; i < book.deck.Count; i++)
@@ -227,8 +259,8 @@ namespace Neon.Editor
                 using (new EditorGUI.DisabledScope(i == book.deck.Count-1))
                     if (Press(new Rect(r.xMax-165,r.y,44,27),"下移","后移一位")) Swap(i,i+1);
                 using (new EditorGUI.DisabledScope(index < 0))
-                    if (Press(new Rect(r.xMax-118,r.y,56,27),"编辑","跳转到技能工坊")) Navigate(0, index);
-                using (new EditorGUI.DisabledScope(book.deck.Count <= 2))
+                    if (Press(new Rect(r.xMax-118,r.y,56,27),"编辑","跳转到技能工坊")) { beatIndex = sourceIndex = 0; Navigate(0, index); }
+                using (new EditorGUI.DisabledScope(book.deck.Count <= (Signal ? 5 : 2)))
                     if (Press(new Rect(r.xMax-59,r.y,58,27),"移除","仅从牌组移除此份",false,true))
                         Apply("移除起手牌", () => book.deck.RemoveAt(i), 1);
             }

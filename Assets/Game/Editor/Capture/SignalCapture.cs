@@ -28,18 +28,21 @@ namespace Neon.Editor
             {
                 if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
                     throw new InvalidOperationException("离线采集需要图形设备，请去掉 -nographics。");
-                int fps = FrameRate(Environment.GetCommandLineArgs());
+                var args = Environment.GetCommandLineArgs();
+                int fps = FrameRate(args);
+                bool sound = Array.IndexOf(args, "-signalCaptureAudio") >= 0;
                 var book = Resources.Load<CombatBook>("Neon/SignalBook");
                 if (!book || book.version != 2) throw new InvalidDataException("缺少第二版 SignalBook。");
                 string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds", "Previews"));
                 Directory.CreateDirectory(folder);
                 string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
                 string suffix = Guid.NewGuid().ToString("N").Substring(0, 8);
-                string output = Path.Combine(folder, $"NeonRelay-{stamp}-{fps}fps-{suffix}.mp4");
+                string audioTag = sound ? "-sfx" : "";
+                string output = Path.Combine(folder, $"NeonRelay-{stamp}-{fps}fps{audioTag}-{suffix}.mp4");
                 string part = Path.Combine(folder, $".capture-{stamp}-{suffix}.partial.mp4");
                 if (File.Exists(output) || File.Exists(part)) throw new IOException("输出文件已存在。");
-                Debug.Log($"SIGNAL_CAPTURE_START {Width}x{Height} {fps}fps {SystemInfo.graphicsDeviceType}");
-                int frames = Capture(book, fps, part);
+                Debug.Log($"SIGNAL_CAPTURE_START {Width}x{Height} {fps}fps {SystemInfo.graphicsDeviceType} sound={sound}");
+                int frames = Capture(book, fps, part, sound);
                 long bytes = new FileInfo(part).Length;
                 if (bytes < 65536) throw new IOException($"编码输出异常，只有 {bytes} 字节。");
                 File.Move(part, output);
@@ -61,7 +64,7 @@ namespace Neon.Editor
             throw new ArgumentException("-signalCaptureFps 仅支持 30 或 60。");
         }
 
-        static MediaEncoder OpenEncoder(string path, int fps)
+        static MediaEncoder OpenEncoder(string path, int fps, bool sound)
         {
             var h264 = new H264EncoderAttributes
             {
@@ -75,12 +78,14 @@ namespace Neon.Editor
                 frameRate = new MediaRational(fps, 1),
                 bitRateMode = VideoBitrateMode.High
             };
-            // Video-only overload. A future audio track would get samples from
-            // the same frame clock, never from the microphone or desktop audio.
-            return new MediaEncoder(path, video);
+            if (!sound) return new MediaEncoder(path, video);
+            return new MediaEncoder(path, video, new AudioTrackAttributes
+            {
+                sampleRate = new MediaRational(SignalTrack.Rate, 1), channelCount = 2, language = ""
+            });
         }
 
-        static int Capture(CombatBook book, int fps, string path)
+        static int Capture(CombatBook book, int fps, string path, bool sound)
         {
             var active = RenderTexture.active;
             // Batch mode starts in an unsaved untitled scene. A preview scene is
@@ -114,10 +119,11 @@ namespace Neon.Editor
                 game.SetBindings(null);
                 game.Data.Reduced = game.Animations.ReducedMotion = false;
                 game.Data.Power = game.Animations.Strength = 1;
-                audio.Muted = true;
+                using var track = sound ? new SignalTrack(audio, fps) : null;
+                audio.Muted = !sound;
                 var script = new Sequence(ink);
                 game.Driver = script.Drive;
-                using var encoder = OpenEncoder(path, fps);
+                using var encoder = OpenEncoder(path, fps, sound);
                 var area = new Rect(0, 0, Width, Height);
                 bool checkedTitle = false, checkedFight = false;
                 for (int frame = 0; frame < MaxSeconds * fps; frame++)
@@ -142,9 +148,11 @@ namespace Neon.Editor
                         checkedFight = true;
                     }
                     if (!encoder.AddFrame(pixels)) throw new IOException("无法写入视频帧 " + frame);
+                    track?.Append(encoder);
                     if (script.Done && frame + 1 >= MinSeconds * fps)
                     {
                         if (!checkedTitle || !checkedFight) throw new InvalidDataException("画面检查未完成。");
+                        track?.Check(frame + 1);
                         return frame + 1;
                     }
                 }

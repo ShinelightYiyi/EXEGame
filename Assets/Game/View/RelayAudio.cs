@@ -9,6 +9,18 @@ namespace Neon
     public sealed class RelayAudio : IDisposable
     {
         public const int SampleRate=32000;
+#if UNITY_EDITOR
+        // Optional per-instance sink for frame-stepped editor captures. The
+        // normal player build contains neither this interface nor any capture.
+        public interface ICapture
+        {
+            double Clock { get; }
+            double Start(int voice, SoundCue cue, float gain, float pitch, float pan);
+            void Silence();
+        }
+        public ICapture Capture { get; set; }
+        public int CaptureVoiceCount=>voices.Length;
+#endif
         sealed class Voice
         {
             public AudioSource Source;
@@ -122,12 +134,22 @@ namespace Neon
             var entry=bank?bank.Find(id):null;
             if(entry!=null && entry.Error()!=null)entry=null;
             if(entry!=null && (!entry.enabled||entry.gain<=0))return;
+#if UNITY_EDITOR
+            // The export may only synthesize our own effects. Do not read or
+            // play an externally assigned clip, even when one is authored.
+            if(Capture!=null)beat=null;
+            double now=Capture?.Clock??AudioSettings.dspTime;
+#else
             double now=AudioSettings.dspTime;
+#endif
             if(now<lastClock)Silence();
             lastClock=now;
             // Explicit beat clips keep their pitch and their own duplicate gate.
             if((!beat || entry!=null&&entry.gapMs>0) && !gate.TryOpen(id,now,entry?.gapMs??0))return;
             AudioClip overrideClip=beat?beat:entry?.replacement;
+#if UNITY_EDITOR
+            if(Capture!=null)overrideClip=null;
+#endif
             var clip=overrideClip?overrideClip:clips[(int)id];
             float pitch=beat?1:entry?.pitch??1;
             if(!overrideClip && spec.Priority<4)
@@ -136,16 +158,21 @@ namespace Neon
                 pitch*=1+((variation>>24)-127.5f)*.00029f;
             }
             gain=(beat ? .58f : spec.Gain*gain)*(entry?.gain??1);
-            StartVoice(clip,spec,Math.Min(.84f,gain),pitch,pan,now,overrideClip);
+            StartVoice(id,clip,spec,Math.Min(.84f,gain),pitch,pan,now,overrideClip);
         }
-        void StartVoice(AudioClip clip,SoundSpec spec,float gain,float pitch,float pan,double now,bool custom)
+        void StartVoice(Sound id,AudioClip clip,SoundSpec spec,float gain,float pitch,float pan,double now,bool custom)
         {
             Voice free=null,weak=null;
             int active=0;
             bool alert=false;
+#if UNITY_EDITOR
+            bool offline=Capture!=null;
+#else
+            const bool offline=false;
+#endif
             foreach(var v in voices)
             {
-                if(!v.Source || !v.Source.isActiveAndEnabled)continue;
+                if(!offline && (!v.Source || !v.Source.isActiveAndEnabled))continue;
                 if(custom && v.Source.clip==clip && now-v.Start<.045)return;
                 if(v.End<=now){free??=v;continue;}
                 active++;
@@ -156,11 +183,19 @@ namespace Neon
             // Two voices remain available for critical feedback during large bursts.
             Voice choice=active>=voices.Length-2 && spec.Priority<5?weak:free??weak;
             if(choice==null)return;
-            var src=choice.Source;
-            src.Stop();src.clip=clip;
             if(alert && spec.Priority<5)gain*=.64f;
             gain/=1+(spec.Priority>=5?.046f:.115f)*active;
             choice.Gain=gain;choice.Bus=spec.Bus;
+#if UNITY_EDITOR
+            if(Capture!=null)
+            {
+                double duration=Capture.Start(Array.IndexOf(voices,choice),id,gain*Level(spec.Bus),pitch,pan);
+                choice.Start=now;choice.End=now+Math.Max(.035,duration);choice.Priority=spec.Priority;
+                return;
+            }
+#endif
+            var src=choice.Source;
+            src.Stop();src.clip=clip;
             src.volume=gain*Level(spec.Bus);src.pitch=pitch;src.panStereo=pan;
             src.priority=190-spec.Priority*20;
             choice.Start=now;choice.End=now+Math.Max(.035,clip.length/pitch);choice.Priority=spec.Priority;
@@ -170,6 +205,9 @@ namespace Neon
         void Silence()
         {
             gate.Reset();
+#if UNITY_EDITOR
+            Capture?.Silence();
+#endif
             foreach (var v in voices)
             {
                 if (v == null || !v.Source) continue;

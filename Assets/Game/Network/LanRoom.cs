@@ -254,6 +254,12 @@ namespace Neon.Net
             return false;
         }
 
+        // Release only the current TCP stream. Keep listener or reconnect credentials.
+        public void DisconnectPeer()
+        {
+            if (peer != null) Drop("对端同步超时，请重新连接");
+        }
+
         /// <summary>Immediately cancel this session, discard queued messages and release listeners.</summary>
         public void Close()
         {

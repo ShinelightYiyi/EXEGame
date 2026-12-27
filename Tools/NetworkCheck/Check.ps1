@@ -33,6 +33,7 @@ $session = Join-Path $out 'SessionCheck.exe'
 $files = @(
     (Join-Path $PSScriptRoot 'CheckTypes.cs'),
     (Join-Path $PSScriptRoot 'SessionCheck.cs'),
+    (Join-Path $PSScriptRoot 'FairPlayCheck.cs'),
     (Join-Path $game 'Data\CombatBook.cs'),
     (Join-Path $game 'Data\SignalDeck.cs'),
     (Join-Path $game 'Data\SignalRules.cs'),

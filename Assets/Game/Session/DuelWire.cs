@@ -7,7 +7,7 @@ namespace Neon.Pulse
 {
     public sealed partial class DuelSession
     {
-        const byte SelectDeck = 1, Status = 2, World = 3, Batch = 4;
+        const byte SelectDeck = 1, Status = 2, World = 3, Batch = 4, Ack = 5;
         byte Flags => (byte)((hostReady ? 1 : 0) | (guestReady ? 2 : 0));
         static void Check(bool ok) { if (!ok) throw new InvalidDataException(); }
 
@@ -24,14 +24,14 @@ namespace Neon.Pulse
             }
         }
 
-        bool SendOrder(Order order) => Room.SendInput(new[] {
-            (byte)Round, order.Code, (byte)(Fight.Tick & 255), (byte)(Fight.Tick >> 8)
+        bool SendOrder(Order order, int observed) => Room.SendInput(new[] {
+            (byte)Round, order.Code, (byte)(observed & 255), (byte)(observed >> 8)
         });
 
         void SendStatus()
         {
             if (!Room.SendControl(new[] { Status, (byte)Round, (byte)phase, Flags,
-                (byte)(CountdownTicks & 255), (byte)(CountdownTicks >> 8) }))
+                (byte)(clockTicks & 255), (byte)(clockTicks >> 8), (byte)warmup, (byte)InputDelayTicks }))
                 Abort("无法发送房间状态，请重新开房");
         }
 
@@ -45,7 +45,11 @@ namespace Neon.Pulse
             {
                 w.Write(World); w.Write((byte)phase); w.Write((byte)Round);
                 w.Write((byte)WinsA); w.Write((byte)WinsB); w.Write((byte)DrawStreak);
-                w.Write(Flags); w.Write((ushort)CountdownTicks);
+                w.Write(Flags); w.Write((ushort)clockTicks);
+                w.Write((byte)warmup); w.Write((byte)InputDelayTicks);
+                w.Write((byte)DisconnectCount); w.Write((byte)(ForfeitSide + 1));
+                w.Write((ushort)dropsA); w.Write((ushort)dropsB);
+                w.Write((ushort)ConfirmedTick); w.Write((ushort)peerAge);
                 if (guestReady) proposed[1].Write(w, book);
                 if (Fight != null)
                 {
@@ -107,20 +111,24 @@ namespace Neon.Pulse
         {
             byte[] d = msg.Data;
             Check(d.Length > 0);
+            if (msg.Kind == RoomKind.Control && d[0] == Ack)
+            {
+                Check(!awaitingWorld);
+                ReadAck(d);
+                return;
+            }
             if (LocalSide == 0)
             {
                 if (msg.Kind == RoomKind.Input)
                 {
-                    Check(d.Length == 4 && Order.Decode(d[1], out _));
-                    if (phase != DuelPhase.Fighting || d[0] != Round) return;
-                    int age = Fight.Tick - Short(d, 2);
-                    if (age < 0 || age > Fight.Hz) return;
-                    if (Order.Decode(d[1], out var order) && order.Key != Act.Idle) guestInputs.Push(order);
+                    if (d.Length != 4 || !Order.Decode(d[1], out var order)) throw new InvalidDataException();
+                    if (phase != DuelPhase.Fighting || Resuming || d[0] != Round || order.Key == Act.Idle) return;
+                    Schedule(1, Short(d, 2), order);
                     return;
                 }
                 Check(msg.Kind == RoomKind.Control && d.Length == 18 && d[0] == SelectDeck);
                 if ((phase != DuelPhase.Preparing && phase != DuelPhase.Intermission) ||
-                    d[1] != Round || guestReady) return;
+                    d[1] != Round || guestReady || Resuming) return;
                 using (var r = new BinaryReader(new MemoryStream(d, 2, 16, false)))
                 {
                     var next = Loadout.Read(r, book);
@@ -141,12 +149,15 @@ namespace Neon.Pulse
             Check(!awaitingWorld);
             if (d[0] == Status)
             {
-                Check(msg.Kind == RoomKind.Control && d.Length == 6 && d[1] == Round && d[3] <= 3);
+                Check(msg.Kind == RoomKind.Control && d.Length == 8 && d[1] == Round && d[3] <= 3);
                 var next = (DuelPhase)d[2];
                 Check(next == phase || (phase == DuelPhase.Countdown && next == DuelPhase.Fighting));
                 phase = next;
-                CountdownTicks = Short(d, 4);
-                Check(CountdownTicks <= BreakTicks);
+                clockTicks = Short(d, 4);
+                warmup = d[6];
+                InputDelayTicks = d[7];
+                Check(clockTicks <= BreakTicks && warmup <= ResumeTicks &&
+                    InputDelayTicks >= MinDelay && InputDelayTicks <= MaxDelay);
                 hostReady = (d[3] & 1) != 0;
                 // A status already in transit can predate the local ready click.
                 guestReady |= (d[3] & 2) != 0;
@@ -184,11 +195,20 @@ namespace Neon.Pulse
                 Round = r.ReadByte(); WinsA = r.ReadByte(); WinsB = r.ReadByte(); DrawStreak = r.ReadByte();
                 Check(Round >= 1 && Round <= 6 && WinsA <= 2 && WinsB <= 2 && DrawStreak <= 2);
                 Winner = WinsA >= 2 ? 0 : WinsB >= 2 ? 1 : DrawStreak >= 2 ? 2 : -1;
-                Check((Winner != -1) == (phase == DuelPhase.Finished));
                 int flags = r.ReadByte();
                 Check(flags <= 3 && (flags == 0 || phase == DuelPhase.Preparing || phase == DuelPhase.Intermission));
-                CountdownTicks = r.ReadUInt16();
-                Check(CountdownTicks <= (phase == DuelPhase.Countdown ? StartTicks :
+                clockTicks = r.ReadUInt16();
+                warmup = r.ReadByte();
+                InputDelayTicks = r.ReadByte();
+                DisconnectCount = r.ReadByte();
+                ForfeitSide = r.ReadByte() - 1;
+                dropsA = r.ReadUInt16(); dropsB = r.ReadUInt16();
+                ConfirmedTick = r.ReadUInt16(); peerAge = r.ReadUInt16();
+                Check(InputDelayTicks >= MinDelay && InputDelayTicks <= MaxDelay &&
+                    warmup <= ResumeTicks && DisconnectCount <= 2 && (ForfeitSide == -1 || ForfeitSide == 1));
+                if (ForfeitSide == 1) Winner = 0;
+                Check((Winner != -1) == (phase == DuelPhase.Finished));
+                Check(clockTicks <= (phase == DuelPhase.Countdown ? StartTicks :
                     phase == DuelPhase.Intermission ? BreakTicks : 0));
                 hostReady = (flags & 1) != 0;
                 guestReady = (flags & 2) != 0;
@@ -211,10 +231,12 @@ namespace Neon.Pulse
                     for (int i = 0; i < tick; i++) Replay(r.ReadByte(), r.ReadByte(), null);
                     Fight.Events.Clear();
                     Check(r.ReadInt32() == Fingerprint());
-                    Check(Fight.Ended == (phase == DuelPhase.Intermission || phase == DuelPhase.Finished));
+                    Check(ForfeitSide == 1 || Fight.Ended == (phase == DuelPhase.Intermission || phase == DuelPhase.Finished));
                 }
                 Check(stream.Position == stream.Length);
                 awaitingWorld = false;
+                lostAt = -1;
+                error = "";
                 ResetInput();
             }
         }

@@ -14,7 +14,7 @@ namespace Neon.Pulse
             using (var stream = new MemoryStream())
             using (var w = new BinaryWriter(stream, Encoding.UTF8, true))
             {
-                w.Write("Neon.Pulse.Duel/1");
+                w.Write("Neon.Pulse.Duel/2");
                 w.Write(book.version); w.Write(book.feel.health);
                 w.Write(Fight.Hz); w.Write(Fight.RoundTicks);
                 var r = book.rules;

@@ -35,7 +35,7 @@ namespace Neon.Pulse
                 if (phase == DuelPhase.Offline || phase == DuelPhase.Finished) return phase;
                 if (!Room.Connected || awaitingWorld)
                     return phase == DuelPhase.Waiting ? DuelPhase.Waiting : DuelPhase.Reconnecting;
-                return phase;
+                return Resuming ? DuelPhase.Countdown : phase;
             }
         }
         public int LocalSide { get; private set; }
@@ -44,7 +44,6 @@ namespace Neon.Pulse
         public int WinsB { get; private set; }
         public int DrawStreak { get; private set; }
         public int Winner { get; private set; } = -1;
-        public int CountdownTicks { get; private set; }
         public bool LocalReady => LocalSide == 0 ? hostReady : guestReady;
         public bool RemoteReady => LocalSide == 0 ? guestReady : hostReady;
         public string LastError => error.Length > 0 ? error : Room.LastError;
@@ -92,10 +91,11 @@ namespace Neon.Pulse
         public void Close()
         {
             Room.Close();
+            ResetFairness();
             error = "";
             phase = DuelPhase.Offline;
             Fight = null;
-            link = CountdownTicks = WinsA = WinsB = DrawStreak = seed = 0;
+            link = clockTicks = WinsA = WinsB = DrawStreak = seed = 0;
             fraction = retry = 0;
             Round = 1;
             Winner = -1;
@@ -167,8 +167,11 @@ namespace Neon.Pulse
                 proposed[i] = null;
             }
             hostReady = guestReady = false;
+            error = "";
+            ConfirmedTick = peakRtt = 0;
+            SetDelay();
             phase = DuelPhase.Countdown;
-            CountdownTicks = StartTicks;
+            clockTicks = StartTicks;
             seed = unchecked(Environment.TickCount + Round * 73939);
             Fight = CreateFight();
             ResetInput();
@@ -182,40 +185,24 @@ namespace Neon.Pulse
             DrawStreak = Fight.Winner == 2 ? DrawStreak + 1 : 0;
             Winner = WinsA >= 2 ? 0 : WinsB >= 2 ? 1 : DrawStreak >= 2 ? 2 : -1;
             phase = Winner >= 0 ? DuelPhase.Finished : DuelPhase.Intermission;
-            CountdownTicks = Winner >= 0 ? 0 : BreakTicks;
+            clockTicks = Winner >= 0 ? 0 : BreakTicks;
             hostReady = guestReady = false;
             ResetInput();
-        }
-
-        // At most one input per player per logical tick. Auto-fire is replaceable;
-        // it never occupies slots needed by deliberate movement, guard or skill presses.
-        sealed class Inputs
-        {
-            readonly Queue<Order> queue = new Queue<Order>(12);
-            bool shot;
-            public void Push(Order action)
-            {
-                if (action.Key == Act.Shot) { shot = true; return; }
-                if (queue.Count < 12) queue.Enqueue(action);
-                else if (action.Key == Act.Guard) { queue.Clear(); queue.Enqueue(action); }
-            }
-            public Order Take()
-            {
-                bool fire = shot;
-                shot = false;
-                return queue.Count > 0 ? queue.Dequeue() : fire ? new Order(Act.Shot) : default;
-            }
-            public void Clear() { queue.Clear(); shot = false; }
         }
 
         public void Pump(float dt, Order local = default, Action<Fight> stepped = null)
         {
             if (phase == DuelPhase.Offline) return;
             dt = dt > 0 && !float.IsInfinity(dt) ? Math.Min(.25f, dt) : 0;
+            // User input refers to the most recently displayed state, never to a
+            // newly received batch that the player has not yet seen.
+            int observed = Phase == DuelPhase.Fighting && link == Room.SessionId ? Fight.Tick : -1;
+            int observedRound = Round;
             Room.Pump();
+            if (GraceExpired()) return;
             if (!Room.Connected)
             {
-                ResetInput();
+                NoteLoss();
                 if (LocalSide == 1 && phase != DuelPhase.Waiting && phase != DuelPhase.Finished &&
                     (Room.State == RoomState.Disconnected || Room.State == RoomState.Failed))
                 {
@@ -224,39 +211,45 @@ namespace Neon.Pulse
                 }
                 return;
             }
-            if (Room.SessionId != link)
-            {
-                link = Room.SessionId;
-                error = "";
-                retry = 0;
-                ResetInput();
-                awaitingWorld = LocalSide == 1;
-                if (LocalSide == 0)
-                {
-                    if (phase == DuelPhase.Waiting) phase = DuelPhase.Preparing;
-                    SendWorld();
-                }
-            }
+            if (Room.SessionId != link) BeginLink();
             try
             {
-                while (Room.TryReceive(out var msg)) ReadMessage(msg, stepped);
+                while (Room.TryReceive(out var msg))
+                {
+                    lastPeerAt = timer.ElapsedMilliseconds;
+                    ReadMessage(msg, stepped);
+                }
             }
             catch (InvalidDataException) { Abort("联机消息或战斗状态不一致，请重新开房"); return; }
             catch (EndOfStreamException) { Abort("联机消息不完整，请重新开房"); return; }
-            if (awaitingWorld || !Room.Connected) return;
-            if (phase == DuelPhase.Fighting && local.Key != Act.Idle && Order.Decode(local.Code, out var order))
+            if (!Room.Connected) return;
+            if (phase != DuelPhase.Finished && timer.ElapsedMilliseconds - lastPeerAt > SilentMs)
             {
-                if (LocalSide == 0) hostInputs.Push(order);
-                else if (!SendOrder(order)) { Abort("输入队列拥塞，请重新加入"); return; }
+                Room.DisconnectPeer();
+                NoteLoss();
+                return;
+            }
+            if (awaitingWorld) return;
+            SendAck();
+            if (!Room.Connected) { NoteLoss(); return; }
+            if (observed >= 0 && observedRound == Round && Phase == DuelPhase.Fighting &&
+                local.Key != Act.Idle && Order.Decode(local.Code, out var order))
+            {
+                if (LocalSide == 0) Schedule(0, observed, order);
+                else if (!SendOrder(order, observed)) { Room.DisconnectPeer(); NoteLoss(); return; }
             }
             fraction += (double)dt * Fight.Hz;
             int steps = (int)fraction;
             fraction -= steps;
             if (steps > 0 && LocalSide == 0) Advance(steps, stepped);
-            else if (LocalSide == 1 && CountdownTicks > 0)
-                CountdownTicks = Math.Max(0, CountdownTicks - steps);
+            else if (LocalSide == 1)
+            {
+                if (Resuming) warmup = Math.Max(1, warmup - steps);
+                else if (clockTicks > 0) clockTicks = Math.Max(0, clockTicks - steps);
+            }
             // Flush this frame now; incoming replies are handled at the next Pump.
             Room.Pump();
+            if (!Room.Connected) NoteLoss();
         }
 
         void Abort(string reason)
@@ -267,32 +260,41 @@ namespace Neon.Pulse
 
         void Advance(int steps, Action<Fight> stepped)
         {
+            if (Resuming || phase == DuelPhase.Countdown) SetDelay();
+            if (Resuming)
+            {
+                int before = warmup;
+                warmup = Math.Max(0, warmup - steps);
+                if (!Resuming || before / 30 != warmup / 30) SendStatus();
+                return;
+            }
             if (phase == DuelPhase.Countdown || phase == DuelPhase.Intermission)
             {
-                int previous = CountdownTicks;
-                CountdownTicks = Math.Max(0, CountdownTicks - steps);
-                if (CountdownTicks == 0)
+                int previous = clockTicks;
+                clockTicks = Math.Max(0, clockTicks - steps);
+                if (clockTicks == 0)
                 {
                     if (phase == DuelPhase.Intermission) StartRound();
                     else { phase = DuelPhase.Fighting; SendStatus(); }
                 }
-                else if (previous / 30 != CountdownTicks / 30) SendStatus();
+                else if (previous / 30 != clockTicks / 30) SendStatus();
                 return;
             }
             if (phase != DuelPhase.Fighting) return;
             int start = Fight.Tick;
             for (int i = 0; i < steps && !Fight.Ended; i++)
             {
-                var a = hostInputs.Take();
-                var b = guestInputs.Take();
+                var a = hostInputs.Take(Fight.Tick + 1);
+                var b = guestInputs.Take(Fight.Tick + 1);
                 int offset = Fight.Tick * 2;
                 history[offset] = a.Code;
                 history[offset + 1] = b.Code;
                 Fight.Step(a, b);
                 stepped?.Invoke(Fight);
             }
-            if (!SendSteps(start)) { Abort("同步队列拥塞，请重新开房"); return; }
+            bool sent = SendSteps(start);
             if (Fight.Ended) Score();
+            if (!sent) { Room.DisconnectPeer(); NoteLoss(); }
         }
     }
 }

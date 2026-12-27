@@ -6,7 +6,7 @@ using Neon;
 using Neon.Net;
 using Neon.Pulse;
 
-internal static class SessionCheck
+internal static partial class SessionCheck
 {
     const string Code = "093451";
     static int groups;
@@ -48,11 +48,12 @@ internal static class SessionCheck
         public void Wait(DuelPhase target, float dt = .1f, Order a = default, Order b = default)
         {
             var timer = Stopwatch.StartNew();
-            for (int i = 0; i < 5000 && timer.ElapsedMilliseconds < 7000; i++)
+            for (int i = 0; i < 20000 && timer.ElapsedMilliseconds < 10000; i++)
             {
                 Pump(dt, a, b);
                 if (H.Phase == target && G.Phase == target) return;
-                Thread.Sleep(1);
+                if (dt == 0 || (i % 32) == 0) Thread.Sleep(1);
+                else Thread.Yield();
             }
             throw new Exception("Expected " + target + ", got " + H.Phase + "/" + G.Phase +
                 " " + H.Room.State + "/" + G.Room.State + " " + H.LastError + " " + G.LastError);
@@ -99,26 +100,16 @@ internal static class SessionCheck
             Require(paused == h.Fight.Tick, "Player kept attacking an absent guest");
             Require(g.Join("127.0.0.1", h.Room.Port, Code), g.LastError);
             int old = p.GuestTicks;
-            p.Wait(DuelPhase.Fighting, 0);
+            p.Wait(DuelPhase.Countdown, 0);
+            Require(h.Resuming && g.Resuming && h.CountdownTicks == 240 && g.CountdownTicks == 240, "Resume countdown");
             p.Same();
+            p.Pump(.25f, fire, fire);
+            Require(h.Fight.Tick == paused && g.Fight.Tick == paused, "Recovery window advanced simulation");
             Require(old == p.GuestTicks, "Historical replay duplicated live callbacks");
             Pass("fight suspension and input-history recovery");
 
-            int hostPort = h.Room.Port;
-            h.Room.Close();
-            Require(h.Room.Host(hostPort, Code, MatchRules.Digest(p.book)), "Listener restart");
-            int session = g.Room.SessionId;
-            for (int i = 0; i < 500 && g.Room.SessionId == session; i++)
-            {
-                p.Pump(.05f);
-                Thread.Sleep(1);
-            }
-            Require(g.Room.SessionId != session, "Guest did not automatically reconnect");
-            p.Wait(DuelPhase.Fighting, 0);
-            p.Same();
-            Pass("client reconnect after temporary host socket loss");
-
-            p.Wait(DuelPhase.Intermission, .1f, fire);
+            p.Wait(DuelPhase.Fighting, .02f);
+            p.Wait(DuelPhase.Intermission, 1f / 120, fire);
             p.Same();
             Require(h.WinsA == 1 && h.WinsB == 0 && h.Round == 1, "First score");
             var main = new List<string>(p.book.deck);
@@ -134,14 +125,14 @@ internal static class SessionCheck
             Require(h.Round == 2 && g.Fight.A.Stack[0].id == main[2], "Guest missed selected card");
             Pass("legal sideboard swap, rejected double swap, shared round start");
             p.Wait(DuelPhase.Fighting);
-            p.Wait(DuelPhase.Intermission, .1f, default, fire);
+            p.Wait(DuelPhase.Intermission, 1f / 120, default, fire);
             p.Same();
             Require(h.WinsA == 1 && h.WinsB == 1, "Guest's input did not win second round");
             Require(h.CountdownTicks > 14 * Fight.Hz && h.CountdownTicks <= 15 * Fight.Hz, "Between-round clock");
             p.Wait(DuelPhase.Countdown, .25f);
             Require(h.Round == 3 && h.Fight.A.Stack[0].id == main[2], "Timed-out deck not preserved");
             p.Wait(DuelPhase.Fighting);
-            p.Wait(DuelPhase.Finished, .1f, fire);
+            p.Wait(DuelPhase.Finished, 1f / 120, fire);
             p.Same();
             Require(h.Winner == 0 && h.WinsA == 2 && h.WinsB == 1, "Best-of-three score");
             Pass("both peers deal damage, 15-second automatic deck retention and 2:1 result");
@@ -177,6 +168,9 @@ internal static class SessionCheck
             Pass("rule digest changes for both normal and skill edits");
             Match();
             Draws();
+            Disconnects();
+            TimeoutAndHostLoss();
+            foreach (int delay in new[] { 30, 60, 100 }) Latency(delay);
             Console.WriteLine("SESSION_CHECK_OK " + groups + " groups");
             return 0;
         }

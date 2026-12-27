@@ -7,6 +7,42 @@ namespace Neon.Pulse
 {
     public sealed partial class PulseUI
     {
+        Skill tempoSource,tempoResult;
+        void UpgradePreview(Journey j,Skill s)
+        {
+            if(tempoSource!=s)
+            {
+                tempoSource=s;
+                tempoResult=UpgradeTempo.Apply(s);
+            }
+            bool owned=j.Enhanced.Contains(s.id);
+            string status=owned?"已强化":j.Settings.upgradeCost+" 信用点";
+            string benefit="";
+            bool hit=false,barrier=false,block=false;
+            foreach(var beat in s.beats)
+            {
+                hit|=beat.effect==Effect.Damage;
+                barrier|=beat.effect==Effect.Shield||beat.effect==Effect.BoostShot;
+                block|=beat.effect==Effect.Fracture;
+            }
+            if(hit)benefit+="每段伤害 +2    ";
+            if(barrier)benefit+="护盾或增幅 +3    ";
+            if(block)benefit+="封格 +0.5 秒    ";
+            if(tempoResult!=s)
+            {
+                string before="",after="";
+                for(int i=0;i<Min(s.beats.Count,3);i++)
+                {
+                    before+=(i==0?"":"/")+s.beats[i].tick;
+                    after+=(i==0?"":"/")+tempoResult.beats[i].tick;
+                }
+                benefit+="命中 "+before+" → "+after+" 刻    收招 "+s.EndTick+" → "+tempoResult.EndTick+" 刻";
+            }
+            PanelCut(75,600,1448,72,Deep);
+            Label(owned?"现有强化":"强化预览",103,636,20,Snow,L,true);
+            Label(benefit,250,636,19,Ice,L,true);
+            Label(status,1490,636,19,owned?Dust:Snow,R,true);
+        }
         void Library()
         {
             var j=d.Trip;
@@ -35,6 +71,7 @@ namespace Neon.Pulse
             if(Selected>=0&&Selected<n)
             {
                 var s=lab?d.Book.skills[page.Start+Selected]:d.Book.Find(j.Deck[Selected]);
+                if(!lab&&(d.Shelf==Shelf.Upgrade||d.Shelf==Shelf.Browse&&j.Enhanced.Contains(s.id)))UpgradePreview(j,s);
                 Copy(s.description,79,742,43,19);
                 var hint=Footprint(s,1047,722,127,true);
                 if(hint.Valid)Label(PatternLabel(hint),1015,762,17,Fog,R,true);

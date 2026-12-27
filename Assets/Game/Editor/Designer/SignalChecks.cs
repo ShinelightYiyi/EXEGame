@@ -81,6 +81,8 @@ namespace Neon.Editor
         {
             if (string.IsNullOrWhiteSpace(s.title)) errors.Add(name+" · 名称为空。");
             if (s.beats==null || s.beats.Count==0) { errors.Add(name+" · 至少需要一个事件。"); return; }
+            if(s.upgradeHaste!=0&&(!card||UpgradeTempo.Apply(s)==s))
+                errors.Add(name+" · 远征提速需为 1–40 的有效纯白刃强化。无变化或不支持时请设回 0。");
             if (s.commit<0 || s.after<0) errors.Add(name+" · 承诺与后摇不能为负。");
             if (s.beats.Any(b=>b==null)) { errors.Add(name+" · 存在空事件。"); return; }
             if (!s.ValidDeployment)

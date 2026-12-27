@@ -82,6 +82,14 @@ namespace Neon.Editor
             if(card)
             {
                 s.cost=Integer("技能点消耗",s.cost,"出牌扣费，零费牌不充能");
+                s.upgradeHaste=Integer("远征强化提速 %",s.upgradeHaste,"0 关闭，1 至 40。仅用于起手锁定、无附带效果的纯白刃牌。按 6 刻向上对齐，预留至少 36 刻移位。");
+                if(s.upgradeHaste!=0)
+                {
+                    var tuned=Neon.Pulse.UpgradeTempo.Apply(s);
+                    if(tuned==s)Hint("当前时序不支持提速，或对齐后无变化。请设为 0 或调整事件。",true);
+                    else Hint("强化命中刻    "+string.Join(" / ",tuned.beats.Select(x=>x.tick))+
+                        "    ·    收招 "+s.EndTick+" → "+tuned.EndTick+" 刻。标准对战不变。");
+                }
                 s.charge=(ChargeRule)EditorGUI.Popup(ValueRow("终结槽充能","每次施放最多结算一次"),(int)s.charge,Charges);
                 s.icon=(Sprite)EditorGUI.ObjectField(ValueRow("可选图标","图标不能改变攻击规则"),s.icon,typeof(Sprite),false);
             }

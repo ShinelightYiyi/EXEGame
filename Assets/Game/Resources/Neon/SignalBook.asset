@@ -381,6 +381,7 @@ MonoBehaviour:
       sound: {fileID: 0}
       sprite: {fileID: 0}
   - id: ember
+    upgradeHaste: 30
     title: "\u70EC\u96E8"
     description: "\u4F9D\u6B21\u6253\u51FB\u4E24\u6761\u9884\u544A\u884C\uFF0C\u6BCF\u6B21
       12 \u4F24\u3002\u79FB\u51FA\u5BF9\u5E94\u884C\u3002"

@@ -104,6 +104,14 @@ namespace Neon.Pulse
             u.Hp=initialLife;u.Fuel=initialFuel;u.Charms=initialCharms;
             ApplyContracts(u);
             u.Upgrades.UnionWith(Enhanced);
+            if(Enhanced.Count!=0)
+            {
+                for(int i=0;i<u.Hand.Length;i++)
+                    if(u.Hand[i]!=null&&Enhanced.Contains(u.Hand[i].id))
+                        u.Hand[i]=UpgradeTempo.Apply(u.Hand[i]);
+                for(int i=0;i<u.Stack.Count;i++)
+                    if(Enhanced.Contains(u.Stack[i].id))u.Stack[i]=UpgradeTempo.Apply(u.Stack[i]);
+            }
             f.AddEnemy(Sector,6,Danger);
             if(Danger&&Sector==1)f.AddEnemy(0,9,false,103);
             if(Danger&&Sector>=2)

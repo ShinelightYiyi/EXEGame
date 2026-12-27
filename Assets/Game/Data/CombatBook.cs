@@ -46,7 +46,9 @@ namespace Neon
         public string id = "pulse", title = "脉冲", description = "贯穿当前横排";
         public int cost = 2;
         public int commit, after = 18, releaseTick;
-        internal Skill ForEncounter()
+        // Applied to a private copy only after a workshop upgrade.
+        public int upgradeHaste;
+        public Skill ForEncounter()
         {
             var copy=(Skill)MemberwiseClone();
             copy.beats=new List<Beat>(beats.Count);

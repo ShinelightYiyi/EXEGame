@@ -44,7 +44,7 @@ $files = @(
     (Join-Path $game 'Data\SignalDeck.cs'),
     (Join-Path $game 'Model\Board.cs')
 )
-foreach ($file in @('Fight','Fighter','Actions','EnemySteps','Impact','Duel','Journey','Pilot')) {
+foreach ($file in @('Fight','Fighter','Actions','EnemySteps','Impact','Duel','Journey','UpgradeTempo','Pilot')) {
     $files += Join-Path $game "Model\Pulse\$file.cs"
 }
 & $dotnet $csc @compile @files

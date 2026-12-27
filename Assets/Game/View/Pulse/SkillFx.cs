@@ -39,16 +39,24 @@ namespace Neon.Pulse
         // the custom impact sprite. A shield absorption is actual negative damage.
         public static int ImpactCells(Strike strike,List<Notice> events,out bool contact)
         {
+            int mask=ResolveContacts(strike,events,out int touch);
+            contact=touch!=0;
+            return mask;
+        }
+
+        // A guard on another row must not light up a missed lane.
+        internal static int ResolveContacts(Strike strike,List<Notice> events,out int touch)
+        {
             int mask=0;
-            contact=false;
+            touch=0;
             if(strike==null || events==null)return mask;
             foreach(var e in events)
             {
                 if(e.Hit!=strike || e.Tick!=strike.At)continue;
-                if(e.Kind==PulseEvent.Perfect || e.Kind==PulseEvent.Block)contact=true;
-                if(e.Kind!=PulseEvent.Damage || e.Value==0 || (uint)e.Cell>=16)continue;
-                if(!Board.Has(strike.Mask,e.Cell) || (strike.Nullified&(1<<e.Source))!=0)continue;
-                contact=true;
+                if((uint)e.Cell>=16 || !Board.Has(strike.Mask,e.Cell) || (strike.Nullified&(1<<e.Source))!=0)continue;
+                if(e.Kind==PulseEvent.Perfect || e.Kind==PulseEvent.Block)touch|=1<<e.Cell;
+                if(e.Kind!=PulseEvent.Damage || e.Value==0)continue;
+                touch|=1<<e.Cell;
                 mask|=1<<e.Cell;
             }
             return mask;
@@ -317,6 +325,182 @@ namespace Neon.Pulse
                     break;
             }
         }
+        // Stitch variable-width sections instead of overlapping long line
+        // segments. The edge is already at full reach on the resolution tick.
+        void SlashRibbon(Vector2 start,Vector2 end,Vector2 contact,in Particle v,float scale,float width,Color tint,float z,
+            bool sweep,bool touch)
+        {
+            var hit=v.Event.Hit;
+            bool red=hit.Kind==AttackKind.Red;
+            bool finish=hit.Cast.Action==Act.Finish;
+            bool thrust=hit.Cast.Action==Act.Blade&&v.Variant==2;
+            bool reverse=!thrust && (v.Variant&1)!=0;
+            float direction=reverse?-1:1;
+            float life=Reduced?.62f:1-z;
+            float blade=Min(Reduced?2.5f:10,width*Style.arcWidth);
+            float arch=(finish?23:thrust?7:reverse?28:32)*direction*scale*(.5f+.5f*life);
+            float k=touch?Clamp(InverseLerp(start.x,end.x,contact.x),.03f,.97f):.62f;
+            float correction=touch?contact.y-Lerp(start.y,end.y,k):0;
+            float extent=Min(1,Abs(end.x-start.x)/480f);
+            float tail=Reduced?0:SmoothStep(0,.85f,Clamp01((z-.12f)/.88f));
+            int sections=Reduced?9:sweep?22:13;
+            bool detail=touch&&!Reduced;
+            Vector2 last=default;
+            float previous=0;
+            var fade=Alpha(tint,tint.a*(red?.26f:.21f));
+            var edge=Alpha(Snow,tint.a*.91f);
+            for(int j=0;j<=sections;j++)
+            {
+                float t=j/(float)sections;
+                float at=Lerp(tail,1,t);
+                // Two arcs meet at the first actual contact, including a
+                // rear-rank hit. Match their tangents across the pivot.
+                float leg=at<k?k:k-1;
+                float u=at<k?at/k:(at-1)/leg;
+                float bend=4*u*(1-u)*leg*extent;
+                float offset=correction*u*u*(3-2*u);
+                var next=Vector2.Lerp(start,end,at)+Vector2.up*(arch*bend+offset);
+                // Thin grip, broad striking third and a needle tip.
+                float shape=4*t*(1-t)*(.38f+.94f*t);
+                float half=.48f+shape*(thrust||finish?.72f:.52f)*blade;
+                if(j!=0)
+                {
+                    Vector2 a=Vector2.up*(previous*direction);
+                    Vector2 b=Vector2.up*(half*direction);
+                    p.Quad(last-a*2,next-b*2,next+b*2.4f,last+a*2.4f,fade);
+                    p.Quad(last-a,next-b,next+b,last+a,tint);
+                    if(detail)
+                    {
+                        if(red)
+                        {
+                            p.Quad(last+a*.27f,next+b*.27f,next+b*.67f,last+a*.67f,edge);
+                            if(t>.16f && t<.94f)
+                                p.Quad(last-a*3.2f,next-b*3.2f,next-b*2.72f,last-a*2.72f,
+                                    Alpha(tint,.8f*tint.a));
+                        }
+                        else if(t>.32f && t<.95f)
+                            p.Line(last+a*3.4f,next+b*3.4f,thrust?2:1.3f,Alpha(tint,.65f*tint.a));
+                        if((finish||thrust)&&t>.47f && t<.87f)
+                            p.Line(last-a*4.7f,next-b*4.7f,1.45f,Alpha(tint,.7f*tint.a));
+                    }
+                }
+                last=next;previous=half;
+            }
+        }
+
+        // The second hit of the finisher is a vertical white cleave through
+        // the original locked column. Each tile keeps a separate silhouette.
+        void FinishBolt(Vector2 at,float scale,float width,Color tint,float z,bool landed)
+        {
+            float life=Reduced?.58f:1-z;
+            float k=scale*Sqrt(width);
+            float w=Min(8,(landed?6.6f:4.9f)*(.3f+.7f*life)*k);
+            var axis=new Vector2(-.23f,1)*scale;
+            var a=at-axis*(19+36*life);
+            var b=at+axis*(37-11*life);
+            var mid=Vector2.Lerp(a,b,.53f);
+            var offset=Vector2.right*w;
+            p.Quad(a,mid-offset,b,mid+offset,tint);
+            if(Reduced)return;
+            p.Quad(a,mid-offset*2.4f,b,mid+offset*2.4f,Alpha(tint,.21f*tint.a));
+            // Short parallel shears stay dim on vacant cells.
+            p.Tri(a-offset*4,mid-offset*2.1f,mid-offset*3,Alpha(tint,.78f*tint.a));
+            p.Tri(b+offset*4,mid+offset*2.1f,mid+offset*3,Alpha(tint,.78f*tint.a));
+            if(!landed)return;
+            for(int i=-1;i<=1;i+=2)
+            {
+                var shoulder=mid+Vector2.right*(i*(13+14*z)*scale);
+                p.Tri(shoulder+axis*(13*i),shoulder-axis*(30*i*life),
+                    shoulder+offset*(i*1.1f),Alpha(tint,.86f*tint.a));
+                p.Line(shoulder+axis*(13*i),mid+axis*(21*i),2*life,tint);
+            }
+        }
+
+        // The gap opens at the sides of the barrier. Even on a lethal hit,
+        // keep the middle clear for the actor, damage or guard feedback.
+        void Shatter(Vector2 center,float scale,float z)
+        {
+            float slide=Reduced?.1f:1-(1-z)*(1-z);
+            float a=1-z*z;
+            int shards=Fragments(6);
+            for(int side=-1;side<=1;side+=2)
+            {
+                var edge=center+Vector2.right*(side*(36+14*slide)*scale);
+                for(int j=-1;j<=1;j+=2)
+                {
+                    var tip=edge+new Vector2(-side*(18+slide*5),j*(28+13*slide))*scale;
+                    var elbow=edge+new Vector2(side*(5-8*slide),j*(12+11*slide))*scale;
+                    var root=edge+new Vector2(-side*3,j*(1+10*slide))*scale;
+                    p.Line(tip,elbow,2.4f,Alpha(Ice,a));
+                    p.Tri(elbow,root,elbow+new Vector2(-side*6,j)*scale,Alpha(Ice,.8f*a));
+                    p.Line(root,elbow,1.5f,Alpha(Snow,a));
+                }
+            }
+            for(int i=0;i<shards;i++)
+            {
+                int side=(i&1)==0?1:-1;
+                float drift=Hash(i+31)-.5f;
+                var at=center+new Vector2(side*(38+(14+12*Hash(i))*slide),
+                    drift*(31+50*slide)+z*z*18)*scale;
+                var axis=Polar(i*2.4f+side*slide,scale*(1-z));
+                var cross=Vector2.Perpendicular(axis)*2.8f;
+                p.Tri(at-cross,at+cross,at+axis*(11*Style.fragmentLength),Alpha(Ice,a));
+            }
+        }
+
+        // Direction follows the strike. The long shards kick through the
+        // target; the short ones peel back along the incoming edge.
+        void ImpactSparks(Vector2 center,in Particle v,bool right)
+        {
+            float z=v.Age/Min(v.Fx.Life,v.Life);
+            if(z>=1)return;
+            var h=v.Event.Hit;
+            bool shield=v.Value<0;
+            bool finish=h?.Cast?.Action==Act.Finish;
+            bool slash=v.Fx.Shape==Cue.Slash;
+            bool vertical=v.Fx.Shape==Cue.Thunder || v.Fx.Shape==Cue.Ember;
+            float sign=right?1:-1;
+            float incline=slash?((v.Variant&1)==0?-.46f:.46f):-.13f;
+            Vector2 axis=(vertical?new Vector2(-.18f*sign,1):new Vector2(sign,incline)).normalized;
+            var ortho=Vector2.Perpendicular(axis);
+            float width=Sqrt(v.Fx.Width);
+            float glow=Min(1,v.Fx.Intensity)*(1-z*z);
+            float snap=Clamp01(1-z*3.6f);
+            if(snap>0)
+            {
+                float length=(finish?51:slash||vertical?41:30)*snap;
+                float weight=width*(finish?6.5f:4.4f)*snap;
+                for(int i=-1;i<=1;i+=2)
+                {
+                    var origin=center+axis*(i*(shield?16:1.3f));
+                    p.Tri(origin-ortho*weight,origin+ortho*weight,origin+axis*(i*length),
+                        Alpha(v.Tone,glow*.95f));
+                    p.Tri(origin-ortho*(weight*.43f),origin+ortho*(weight*.43f),
+                        origin+axis*(i*length*1.16f),Alpha(Snow,glow));
+                    if(!shield)
+                    {
+                        var edge=center+ortho*(i*6);
+                        p.Tri(edge-axis*weight,edge+axis*weight,edge+ortho*(i*length*.46f),Alpha(Snow,glow));
+                    }
+                }
+            }
+            int count=Fragments(RoundToInt((shield?4:finish?13:8)*v.Fx.Intensity));
+            float travel=1-(1-z)*(1-z)*(1-z);
+            for(int j=0;j<count;j++)
+            {
+                float seed=Hash(j+31);
+                var ray=Polar((j%3==0?PI:0)+(Hash(j+5)-.5f)*2.08f,1);
+                var dir=axis*ray.x+ortho*ray.y;
+                float reach=(shield?42:finish?74:56)*(.62f+.38f*seed);
+                var end=center+dir*(13+reach*travel)+Vector2.up*(z*z*14);
+                float size=(1-z)*(j%3==1?2.6f:1.7f)*width;
+                var cross=Vector2.Perpendicular(dir)*size;
+                var tail=end-dir*Min(11+travel*reach,size*(5+3*seed)*Style.fragmentLength);
+                var heel=Vector2.Lerp(tail,end,.68f);
+                p.Quad(tail,heel-cross,end,heel+cross,Alpha(j%3==2?Snow:v.Tone,glow));
+            }
+        }
+
         void Trace(Vector2 center,float scale,Color color)
         {
             var d=new Vector2(15,-7)*scale;

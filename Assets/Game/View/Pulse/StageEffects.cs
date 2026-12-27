@@ -17,9 +17,11 @@ namespace Neon.Pulse
             public float Age,Life;
             public Vector2 End;
             public Color Tone;
-            public bool Contact;
+            public string Label;
+            public int ContactMask;
         }
-        readonly List<Particle> particles=new(64);
+        readonly List<Particle> particles=new(96);
+        int shardBudget;
         float contactStrength,lastPunch;
         Vector2 contactPoint;
         Color contactTint;
@@ -46,6 +48,7 @@ namespace Neon.Pulse
         }
         static bool Captioned(PulseEvent kind)=>kind is PulseEvent.Perfect or PulseEvent.Block or PulseEvent.Miss
             or PulseEvent.Link or PulseEvent.Dodge or PulseEvent.Shield;
+        static string DamageLabel(int value)=>value<0?"盾 "+(-value):value.ToString();
         bool MergeOrPlace(ref Particle v)
         {
             var e=v.Event;
@@ -62,6 +65,7 @@ namespace Neon.Pulse
                     if(e.Tick-prev.Tick<=9 && (v.Value<0)==(old.Value<0))
                     {
                         old.Value+=v.Value;
+                        old.Label=DamageLabel(old.Value);
                         particles[i]=old;
                         return true;
                     }
@@ -72,6 +76,11 @@ namespace Neon.Pulse
             }
             while(v.Lane<3 && (lanes&(1<<v.Lane))!=0)v.Lane++;
             return false;
+        }
+        static int CutIndex(Strike h)
+        {
+            if(h?.Beat?.cue!=Cue.Slash)return 0;
+            return h.Cast?.Skill!=null?Max(0,h.Cast.Skill.beats.IndexOf(h.Beat)):h.Owner.Variant;
         }
         public void Receive(Notice e)
         {
@@ -95,11 +104,10 @@ namespace Neon.Pulse
                     if(!e.Hit.Attack)return;
                     v.Mask=VisibleMask(e.Hit);
                     if(v.Mask==0)return;
-                    v.Variant=source.Variant;
-                    if(e.Hit.Cast.Skill!=null)
-                        v.Variant=Max(0,e.Hit.Cast.Skill.beats.IndexOf(e.Hit.Beat));
-                    v.ImpactMask=SkillFx.ImpactCells(e.Hit,match.Events,out v.Contact)&v.Mask;
-                    v.Life=v.Fx.Life*(v.Contact?1:.63f);
+                    v.Variant=CutIndex(e.Hit);
+                    v.ImpactMask=SkillFx.ResolveContacts(e.Hit,match.Events,out v.ContactMask)&v.Mask;
+                    v.ContactMask&=v.Mask;
+                    v.Life=v.Fx.Life*(v.ContactMask!=0?1:.63f);
                     v.Handle=StartFx(v.Fx,v.Life);
                     break;
                 case PulseEvent.Dash:
@@ -108,12 +116,20 @@ namespace Neon.Pulse
                     v.Life=Style.trailSeconds*(e.Kind==PulseEvent.Dash?1:.63f);v.Tone=right?Rose:Ice;
                     break;
                 case PulseEvent.Shield:case PulseEvent.Charge:
+                    if(e.Kind==PulseEvent.Shield)v.Label="护盾 +"+v.Value;
                     v.Tone=Ice;v.Life=.33f;break;
+                case PulseEvent.Break:
+                    // Multiple stacked barriers can empty in one hit. Their
+                    // fragments share one silhouette, even if HP was also lost.
+                    foreach(var old in particles)
+                        if(old.Event.Kind==PulseEvent.Break&&old.Event.Tick==e.Tick&&old.Event.Source==e.Source)return;
+                    v.Tone=Ice;v.Life=Reduced?.14f:.26f;break;
                 case PulseEvent.Damage:
                     // Strike describes the attack path. Only nonzero damage (or
                     // absorbed damage) generates debris, heat and a damage label.
                     if(e.Value==0)return;
                     v.Life=.49f;
+                    v.Variant=CutIndex(e.Hit);
                     v.Fx=new SkillFx(e.Hit?.Beat,v.Life/1.7f,Reduced);
                     if(e.Value<0)v.Tone=Ice;
                     int index=e.Cell+(right?16:0);
@@ -145,6 +161,7 @@ namespace Neon.Pulse
                 default:return;
             }
             if(MergeOrPlace(ref v))return;
+            if(e.Kind==PulseEvent.Damage)v.Label=DamageLabel(v.Value);
             if(particles.Count>=96)particles.RemoveAt(0);
             particles.Add(v);
         }
@@ -212,6 +229,7 @@ namespace Neon.Pulse
         }
         void DrawEffects(float dt)
         {
+            shardBudget=Reduced?0:64;
             int count=0;
             for(int i=0;i<particles.Count;i++)
             {
@@ -234,24 +252,29 @@ namespace Neon.Pulse
                             if(!Reduced)Burst(center,v.Tone,z,15,94);
                         }
                         break;
-                    case PulseEvent.Damage:
+                    case PulseEvent.Break:
+                        Shatter(center,lens.Scale(Home(e.Cell,right).y),z);
+                        break;
                     case PulseEvent.Drop:
-                        bool down=e.Kind==PulseEvent.Drop;
-                        if(!Reduced)
+                        // Damage has already drawn the contact. Let the exit
+                        // fragments follow it without a second flash or reticle.
+                        if(!Reduced)Burst(center,v.Tone,z,16,107,false);
+                        else for(int s=-1;s<=1;s+=2)
                         {
-                            if(down)Burst(center,v.Tone,z,21,132);
-                            else Burst(center,v.Tone,v.Age/Min(v.Fx.Life,v.Life),RoundToInt(9*v.Fx.Intensity),
-                                60,v.Fx.Width,v.Fx.Intensity);
+                            var edge=center+Vector2.right*(24*s);
+                            p.Tri(edge+Vector2.up*10,edge-Vector2.up*10,
+                                edge+Vector2.right*(12*s),Alpha(color,.78f*alpha));
                         }
-                        if(down)p.Ring(center,20+80*(1-Pow(1-z,3)),3*(1-z),Alpha(color,.8f*(1-z)));
-                        else
+                        break;
+                    case PulseEvent.Damage:
                         {
+                            if(!Reduced)ImpactSparks(center,v,right);
                             int sign=right?1:-1;
                             if((v.Lane&1)!=0)sign=-sign;
                             float rise=Reduced?0:Sin(z*2.25f)*35;
                             var pt=center+new Vector2(sign*(72+(Reduced?0:z*13)),-36-rise);
                             pt.y=Max(187,pt.y)+(v.Lane/2)*37;
-                            string text=v.Value<0?"盾 "+(-v.Value):v.Value.ToString();
+                            string text=v.Label;
                             float k=Reduced?1:1+.28f*Sin(Min(1,z*4)*PI);
                             int size=RoundToInt((v.Value>=16?31:24)*k);
                             p.Text(text,pt.x+2,pt.y+2,size,Alpha(Void,alpha),TextAnchor.MiddleCenter,true);
@@ -275,7 +298,7 @@ namespace Neon.Pulse
             string caption=v.Event.Kind switch
             {
                 PulseEvent.Link=>"变招命中",PulseEvent.Dodge=>"精准闪避",PulseEvent.Miss=>"格挡落空",
-                PulseEvent.Perfect=>"完美格挡",PulseEvent.Shield=>"护盾 +"+v.Value,_=>"格挡"
+                PulseEvent.Perfect=>"完美格挡",PulseEvent.Shield=>v.Label,_=>"格挡"
             };
             float x=Clamp(at.x+(right?-1:1)*81,66,1534);
             float y=Max(185,at.y-63-(Reduced?0:phase*21))+v.Lane*30;
@@ -283,28 +306,35 @@ namespace Neon.Pulse
             p.Rect(x-51,y-14,102,28,Alpha(Void,.9f*opacity));
             p.Text(caption,x,y,17,Alpha(v.Tone,opacity),TextAnchor.MiddleCenter,true);
         }
-        void Burst(Vector2 center,Color c,float z,int count,float radius,float width=1,float intensity=1)
+        int Fragments(int requested)
         {
-            if(z>=1)return;
-            count=Style.Fragments(count,Reduced);
-            float alpha=Min(1,intensity);
-            float weight=Sqrt(width);
+            if(shardBudget<=0)return 0;
+            int n=Min(shardBudget,Style.Fragments(requested,Reduced));
+            shardBudget-=n;
+            return n;
+        }
+        void Burst(Vector2 center,Color c,float z,int count,float radius,bool flash=true)
+        {
+            count=Fragments(count);
             for(int j=0;j<count;j++)
             {
-                Vector2 dir=Polar(j*2.4f,1);Vector2 ortho=Vector2.Perpendicular(dir);
-                var end=center+dir*((.47f+Hash(j+3)*.53f)*radius*(1-Pow(1-z,3)))+Vector2.up*(z*z*22);
-                float size=(1-z)*(j%3==0?3:1.7f)*weight;
-                p.Tri(end+ortho*size,end-ortho*size,end-dir*(size*6*Style.fragmentLength),Alpha(j%3==0?Snow:c,alpha*(1-z*z)));
+                var dir=Polar(j*2.4f,1);
+                var ortho=Vector2.Perpendicular(dir);
+                float start=flash?0:.20f;
+                float travel=start+(1-start)*(1-Pow(1-z,3));
+                var end=center+dir*((.47f+Hash(j+3)*.53f)*radius*travel)+Vector2.up*(z*z*22);
+                float size=(1-z)*(j%3==0?3:1.7f);
+                p.Tri(end+ortho*size,end-ortho*size,end-dir*(size*6*Style.fragmentLength),
+                    Alpha(j%3==0?Snow:c,(1-z*z)*(flash?1:.82f)));
             }
+            if(!flash)return;
             float q=Clamp01(1-4*z);
-            if(q>0)
+            if(q<=0)return;
+            p.Disc(center,16*q,Alpha(c,q));
+            for(int k=0;k<4;k++)
             {
-                p.Disc(center,16*q*weight,Alpha(c,alpha*q));
-                for(int k=0;k<4;k++)
-                {
-                    var dir=Polar(PI*k*.5f-.35f,1);var v=Vector2.Perpendicular(dir)*6*q*weight;
-                    p.Tri(center-v,center+v,center+dir*44*q,Alpha(Snow,alpha));
-                }
+                var dir=Polar(PI*k*.5f-.35f,1);var v=Vector2.Perpendicular(dir)*6*q;
+                p.Tri(center-v,center+v,center+dir*44*q,Snow);
             }
         }
         Vector2 DroneOrigin(Cast cast,bool right)
@@ -332,10 +362,8 @@ namespace Neon.Pulse
             var h=e.Hit;
             var frame=FxFrame(v.Fx,v.Handle,z);
             float power=Reduced?.62f:Clamp01(1-z);
-            float strength=v.Contact?1:.48f;
-            float width=Min(12,frame.Scale*(Reduced?2:1+power*strength*(h.Kind==AttackKind.Red?8:5)));
-            Color color=Alpha(v.Tone,frame.Alpha*strength);
-            if(color.a<.015f)return;
+            if(frame.Alpha<.015f)return;
+            Color color=Alpha(v.Tone,frame.Alpha);
             float sign=right?-1:1;
             bool drone=h.Cast.Skill?.beats[0].effect==Effect.Summon;
             Vector2 source=drone?DroneOrigin(h.Cast,right):Floor(e.Cell,right,24);
@@ -351,7 +379,9 @@ namespace Neon.Pulse
                 {
                     bool landed=Board.Has(v.ImpactMask,c);
                     var tint=landed?color:Alpha(v.Tone,frame.Alpha*.37f);
-                    DrawLocal(cue,far,scale,frame.Scale,tint,z,landed,h.Cast.Id*31+c);
+                    if(h.Cast.Action==Act.Finish&&cue==Cue.Thunder&&h.Kind==AttackKind.White)
+                        FinishBolt(far,scale,frame.Scale,tint,z,landed);
+                    else DrawLocal(cue,far,scale,frame.Scale,tint,z,landed,h.Cast.Id*31+c);
                     if(landed)AttackStamp(v.Fx,far,sign,scale,frame.Scale,color);
                     continue;
                 }
@@ -361,7 +391,12 @@ namespace Neon.Pulse
                 while(Board.X(c)<3&&Board.Has(v.Mask,c+1))c++;
                 var end=far+Vector2.right*(sign*63*scale);
                 var start=Floor(c,!right,17)-Vector2.right*(sign*65*scale);
-                bool sweep=Board.X(c)==3 && Board.Y(e.Cell)==row && cue==Cue.Slash && v.Contact && !drone;
+                int run=((1<<(c-first+1))-1)<<first;
+                bool touch=(v.ContactMask&run)!=0;
+                float strength=touch?1:.48f;
+                float width=Min(12,frame.Scale*(Reduced?2:1+power*strength*(h.Kind==AttackKind.Red?8:5)));
+                color=Alpha(v.Tone,frame.Alpha*strength);
+                bool sweep=Board.X(c)==3 && Board.Y(e.Cell)==row && cue==Cue.Slash && touch && !drone;
                 if(sweep)
                 {
                     // A connected slash originates at the leading hand. Other
@@ -377,28 +412,9 @@ namespace Neon.Pulse
                 }
                 if(cue==Cue.Slash)
                 {
-                    float arc=(v.Variant==2?13:v.Variant%2==0?27:-27)*power*scale;
-                    var last=start;
-                    int segments=Reduced?10:sweep?28:18;
-                    float blade=Min(Reduced?3:13,width*Style.arcWidth);
-                    for(int j=1;j<=segments;j++)
-                    {
-                        float k=(float)j/segments,bow=Sin(k*PI);
-                        float curve=sweep?bow:bow*(1-2.9f*k);
-                        var next=Vector2.Lerp(start,end,k)+Vector2.up*(arc*curve);
-                        p.Line(last,next,(1+bow*2)*blade,Alpha(color,(sweep?.42f:.33f)*color.a));
-                        p.Line(last,next,Max(1,blade*bow),color);
-                        if(!Reduced && bow>.28f)
-                        {
-                            p.Line(last,next,Max(1,blade*.24f*bow),Alpha(Snow,.79f*color.a));
-                            if(k>.48f)
-                            {
-                                var slip=Vector2.up*(Sign(arc)*blade*2.15f*bow);
-                                p.Line(last+slip,next+slip,1.4f,Alpha(v.Tone,.52f*color.a));
-                            }
-                        }
-                        last=next;
-                    }
+                    int contact=c;
+                    while(touch&&contact>first&&!Board.Has(v.ContactMask,contact))contact--;
+                    SlashRibbon(start,end,Floor(contact,!right,21),v,scale,width,color,z,sweep,touch);
                 }
                 else
                 {

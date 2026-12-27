@@ -114,7 +114,7 @@ namespace Neon.Pulse
         public void Focus(bool focus)
         {
             lostFocus=!focus;
-            if(!focus&&!Application.isEditor&&d.Page==Panel.Field&&!d.PlayingDuel&&!Busy&&
+            if(!focus&&!Application.isEditor&&d.Page==Panel.Field&&(!d.PlayingDuel||d.Mode==Mode.Cpu)&&!Busy&&
                !d.Reviewing&&!Automated)Back();
         }
         public void Message(string text,float duration=1.42f){d.Notice=text;d.NoticeTime=duration;}
@@ -281,6 +281,7 @@ namespace Neon.Pulse
                     break;
                 case Panel.Guide:Go(parent);break;
                 case Panel.Pause:
+                    if(d.Mode==Mode.Cpu)index=index switch{2=>3,3=>5,0 or 1=>index,_=>-1};
                     if(index==0)Switch(beforePause);
                     if(index==1||index==3){parent=Panel.Pause;Switch(index==1?Panel.Guide:Panel.Settings);}
                     if(index==2){d.Slow=!d.Slow;Message(d.Slow?"播放速度 75%":"正常速度");}
@@ -371,7 +372,7 @@ namespace Neon.Pulse
                     if(d.Reviewing){EndReplay();return;}
                     if(d.Swap){d.Swap=false;return;}
                     beforePause=Panel.Field;
-                    Switch(d.PlayingDuel?Panel.Leave:Panel.Pause);break;
+                    Switch(d.Mode is Mode.Network or Mode.Local?Panel.Leave:Panel.Pause);break;
                 case Panel.Home:Switch(Panel.Exit);break;
                 case Panel.ReplaceRun:Switch(Panel.Presets);break;
                 case Panel.Settings:case Panel.Guide:Switch(parent);break;

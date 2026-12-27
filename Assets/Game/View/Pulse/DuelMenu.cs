@@ -240,7 +240,7 @@ namespace Neon.Pulse
             string score="第 "+Max(1,d.Round)+" 局    ·    "+who+"   "+d.ScoreA+"  /  "+d.ScoreB+"   对方";
             Header(interval?"局间换牌":"赛前配牌",mode,score);
             Label("主牌   /   06",70,191,23,Snow,L,true);
-            Label(interval?"局间最多交换一组主备牌，也可保留原组。":"前两张为起手，其余按排列顺序进入抽牌队列。",250,191,18,Fog);
+            Label(interval?local?"每人 15 秒，可交换一组主备牌。超时保留原组。":"局间最多交换一组主备牌，也可保留原组。":"前两张为起手，其余按排列顺序进入抽牌队列。",250,191,18,Fog);
             Label("备牌   /   02",1184,191,23,Snow,L,true);
             if (interval)
             {

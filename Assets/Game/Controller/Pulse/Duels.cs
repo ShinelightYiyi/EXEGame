@@ -160,6 +160,7 @@ namespace Neon.Pulse
                 if(d.Side==1)
                 {
                     SaveDeck();d.PeerReady=true;
+                    if(between)swapClock=d.Seconds=15;
                     Switch(between?Panel.Interval:Panel.Pairing);
                     Message("请交给 P2 确认构筑");return;
                 }
@@ -185,7 +186,6 @@ namespace Neon.Pulse
             if(swapClock<=0)
             {
                 RestoreDeck();SubmitDeck(true);
-                if(d.Page==Panel.Interval){RestoreDeck();SubmitDeck(true);}
             }
         }
         void ScoreOffline()

@@ -65,7 +65,7 @@ namespace Neon.Pulse
         {
             Header("操作指南","120 Hz    /    防守时机","格挡只在按下的瞬间启动");
             string[] name={"白圈    普通攻击","白刃    无法格挡","红弧    可挡技能","蓝色    增益","灰色    中立"};
-            string[] tip={"白圈闭合前 100 毫秒内按 "+d.Keys.Guard,"锁定后离开高亮格","可格挡，先看清后续段","护盾、蓄能、后撤增幅","地形、争夺与移动方向"};
+            string[] tip={"合环前 "+RoundToInt(d.Book.rules.perfectTicks*1000f/Fight.Hz)+" 毫秒内按 "+d.Keys.Guard,"锁定后离开高亮格","可格挡，先看清后续段","护盾、蓄能、后撤增幅","地形、争夺与移动方向"};
             AttackKind[] kinds={AttackKind.Basic,AttackKind.White,AttackKind.Red,AttackKind.Blue,AttackKind.Grey};
             for(int i=0;i<5;i++)
             {
@@ -77,13 +77,13 @@ namespace Neon.Pulse
             var k=d.Keys;
             string[] keys={k.Move+"  /  "+k[Command.Dash],k[Command.Blade]+"  /  "+k[Command.Shot],
                 k.Guard+"  /  中键",k.Skill(0)+"  /  "+k.Skill(1),k.Swap+(k.Toggle?" 再选槽":" + 槽位"),k.Ult,"TAB  /  ESC"};
-            string[] desc={"移动一格  /  冲刺两格","三段刀击  /  按住连射","格挡，长按不重复","消耗技能点打出对应牌","指定弃牌，冷却 3 秒","终式，先红横斩再白纵切","牌组  /  暂停或退出"};
+            string[] desc={"移动一格  /  冲刺 "+d.Book.rules.dashDistance+" 格","三段刀击  /  按住连射","格挡，长按不重复","消耗技能点打出对应牌","指定弃牌，冷却 "+(d.Book.rules.swapCooldown/(float)Fight.Hz).ToString("0.##")+" 秒","终式，蓄满 "+d.Book.rules.ultMax+" 格后释放","牌组  /  暂停或退出"};
             for(int i=0;i<keys.Length;i++)
             {
                 float y=225+i*71;
                 Label(keys[i],849,y,keys[i].Length>12?15:20,Ice,L,true);Label(desc[i],1075,y,19,Snow);RuleLine(849,y+35,660);
             }
-            Label("每 3 次有效普攻 +1 点，刀枪换手额外 +1 段。技能生效才为终式蓄能。",80,763,20,Snow);
+            Label("每 "+d.Book.rules.hitsPerPoint+" 次有效普攻 +1 点，刀枪换手额外 +1 段。技能生效才为终式蓄能。",80,763,20,Snow);
             Button("返回",1250,735,258,61,"ESC");Footer();
         }
         void Options()
@@ -107,6 +107,13 @@ namespace Neon.Pulse
             {
                 Button("继续",x,199,702,66,"ESC",true);
                 Button("操作指南",x,281,702,66);
+                if(d.Mode==Mode.Cpu)
+                {
+                    Button("设置",x,363,702,66);
+                    Button("结束对战并返回主菜单",x,445,702,66);
+                    Label("人机对战已暂停，倒计时和双方动作均已冻结。",800,596,19,Fog,C);
+                    Footer();return;
+                }
                 Button("慢速练习",x,363,702,66,d.Slow?"75%":"关闭");
                 Button("设置",x,445,702,66);
                 Button("重新开始本场",x,527,702,66);
@@ -115,7 +122,7 @@ namespace Neon.Pulse
             }
             else
             {
-                Label(d.Page==Panel.Exit?"关闭霓虹断层？":d.Mode==Mode.Network?"联机仍在继续，离开将断开连接。":d.Trip!=null?(d.SlotIssue!=""?d.SlotIssue:"当前进度已保存，返回主菜单？"):"离开会清除当前对局。",800,342,31,Snow,C,true);
+                Label(d.Page==Panel.Exit?"关闭霓虹断层？":d.Mode==Mode.Network?"联机仍在继续，离开将断开连接。":d.Mode==Mode.Local?"同机对战仍在继续。确定结束对战？":d.Trip!=null?(d.SlotIssue!=""?d.SlotIssue:"当前进度已保存，返回主菜单？"):"离开会清除当前对局。",800,342,31,Snow,C,true);
                 Button("取消",x,445,340,68,"ESC",true);
                 Button("确定离开",x+362,445,340,68);
             }

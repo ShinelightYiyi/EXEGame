@@ -361,8 +361,20 @@ namespace Neon.Pulse
                 if(d.Lesson!=1&&h.At-f.Tick<=10&&!f.A.Guarding)game.SimulatedA=new Order(Act.Guard);
             }
         }
+        int pausedTick;
         void Duel()
         {
+            if(cpu&&d.Page==Panel.Pause)
+            {
+                if(d.Fight.Tick!=pausedTick){End(false,"CPU advanced while paused");return;}
+                if(d.Age>.5f){Snap("Paused");}
+                if(d.Age>.85f)
+                {
+                    Debug.Log("PULSE_CPU_PAUSE frozen="+pausedTick);
+                    game.Activate(0);
+                }
+                return;
+            }
             if(d.Page==Panel.Field)
             {
                 if(d.Countdown>0)return;
@@ -371,6 +383,12 @@ namespace Neon.Pulse
                 bool fast=!network||host;
                 if(cpu)
                 {
+                    if(pausedTick==0&&f.Tick>220)
+                    {
+                        pausedTick=f.Tick;game.Back();
+                        if(d.Page!=Panel.Pause)End(false,"CPU pause");
+                        return;
+                    }
                     if(actor==null)actor=new Pilot(22,2);
                     game.TestPilot=x=>actor.Think(x,x.A);
                     return;
@@ -391,6 +409,15 @@ namespace Neon.Pulse
                     d.RoomCode="053487";d.Address="127.0.0.1";game.Activate(host?2:3);break;
                 case Panel.Pairing:case Panel.Interval:
                     if(d.Ready)return;
+                    if(local&&d.Page==Panel.Interval&&button==0)
+                    {
+                        // P1 deliberately lets the clock expire. P2 must get a
+                        // fresh clock even after the last possible hand-off.
+                        if(d.Side==0)return;
+                        if(d.Seconds<14){End(false,"P2 did not get a fresh clock");return;}
+                        Debug.Log("PULSE_HANDOFF side="+d.Side+" seconds="+d.Seconds);
+                        button=1;Snap("SecondClock");
+                    }
                     if(network&&d.Page==Panel.Interval&&button<d.Round)
                     {
                         game.Activate(5);game.Activate(6);button=d.Round;
@@ -403,7 +430,7 @@ namespace Neon.Pulse
                     {
                         baseline=d.Fight;game.Activate(2);return;
                     }
-                    bool ok=watched&&ReferenceEquals(baseline,d.Fight)&&
+                    bool ok=watched&&ReferenceEquals(baseline,d.Fight)&&(!local||button==1)&&(!cpu||pausedTick>0)&&
                         (cpu?d.Winner>=0:d.Winner==0&&d.Round==2&&d.Fight.A.Stats.Damage>0&&d.Fight.B.Stats.Damage>0);
                     End(ok,$"win={d.Winner} rounds={d.Round} tick={d.Fight.Tick} A={d.Fight.A.Hp} B={d.Fight.B.Hp} RTT={d.Rtt} dropped={game.Link.DroppedInputs}");
                     break;

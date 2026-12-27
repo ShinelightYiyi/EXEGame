@@ -61,7 +61,7 @@ namespace Neon.Pulse
         }
         void Switch(Panel page)
         {
-            d.Page=page;d.Age=0;d.Cursor=0;d.Mouse=false;d.NoticeTime=0;d.Edit=-1;
+            d.Page=page;d.Age=0;d.Cursor=d.CardPage=0;d.Mouse=false;d.NoticeTime=0;d.Edit=-1;
             d.Selection=-1;entered=true;first=second=default;
             primary.Reset();secondary.Reset();
             if(page is Panel.Versus or Panel.Connect or Panel.Pairing or Panel.Room)field.UseStage(StageScene.Duel);
@@ -147,9 +147,28 @@ namespace Neon.Pulse
             foreach(var b in u.Hand[slot].beats)if(b.effect==Effect.Damage)return d.Fight.PreviewArea(u,b);
             return 0;
         }
+        void TurnPage(int by)
+        {
+            d.CardPage=d.Catalog.Change(by);
+            d.Cursor=0;
+            ui.Enter();
+            audio.Click();
+        }
         public void Activate(int index)
         {
             if(index<0||Busy)return;
+            if(d.CatalogOpen)
+            {
+                var page=d.Catalog;
+                int by=page.Turn(index);
+                if(by!=0){TurnPage(by);return;}
+                if(index==page.Visible)index=d.Book.skills.Count;
+                else
+                {
+                    index=page.Slot(index);
+                    if(index<0)return;
+                }
+            }
             audio.Click();
             switch(d.Page)
             {

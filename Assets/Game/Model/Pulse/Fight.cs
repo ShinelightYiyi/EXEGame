@@ -107,7 +107,6 @@ namespace Neon.Pulse
         void Discard(Unit u,int index,int delay)
         {
             var s=u.Hand[index];
-            Stats.Count(u.Stats.Held,s.id,Tick-u.Drawn[index]);
             u.Bin.Add(s); u.Hand[index]=null; u.Refill[index]=Tick+delay;
             if(delay==0)Deal(u);
         }
@@ -206,6 +205,7 @@ namespace Neon.Pulse
             }
             u.Sp-=s.cost; u.Stats.Paid+=s.cost;u.Stats.Skills++;
             Stats.Count(u.Stats.Played,s.id);
+            Stats.Count(u.Stats.Held,s.id,Tick-u.Drawn[slot]);
             Discard(u,slot,Rules.refillTicks);
             Use(u,s,order.Key,slot);
         }

@@ -28,6 +28,17 @@ namespace Neon.Tests
             Assert.That(f.Tick,Is.EqualTo(tick));
         }
 
+        [Test] public void HoldingTimeMeasuresPlayedCardsOnly()
+        {
+            var f=Pair();
+            To(f,42);
+            f.Step(Do(Act.SwapLeft));
+            Assert.That(f.A.Stats.Held,Is.Empty);
+            To(f,61);
+            f.Step(Do(Act.Right));
+            Assert.AreEqual(1,f.A.Stats.Played["guard"]);
+            Assert.AreEqual(62,f.A.Stats.Held["guard"]);
+        }
         [TestCase(-24,114,1)]
         [TestCase(-23,118,1)]
         [TestCase(-12,118,1)]

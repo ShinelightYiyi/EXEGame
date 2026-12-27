@@ -174,12 +174,18 @@ namespace Neon.Pulse
             bool down=Down(k?.sKey)||Down(k?.downArrowKey)||Down(pad?.dpad.down);
             bool right=Down(k?.dKey)||Down(k?.rightArrowKey)||Down(pad?.dpad.right);
             bool left=Down(k?.aKey)||Down(k?.leftArrowKey)||Down(pad?.dpad.left);
-            int step=d.Page==Panel.Library?3:d.Page==Panel.Loadout?4:1;
+            if(d.CatalogOpen&&d.Catalog.Pages>1)
+            {
+                float wheel=mouse?.scroll.ReadValue().y??0;
+                if(Down(k?.pageUpKey)||Down(pad?.leftShoulder)||wheel>0){TurnPage(-1);return;}
+                if(Down(k?.pageDownKey)||Down(pad?.rightShoulder)||wheel<0){TurnPage(1);return;}
+            }
+            int step=d.Page==Panel.Library?3:d.Page==Panel.Loadout?6:1;
             if(left||right||up||down)
             {
                 d.Mouse=false;
                 int dir=left?-1:right?1:up?-step:step;
-                d.Cursor=(d.Cursor+count+dir)%count;
+                d.Cursor=((d.Cursor+dir)%count+count)%count;
             }
             if(confirm||Down(k?.spaceKey)||Down(pad?.buttonSouth))
             {

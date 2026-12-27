@@ -16,6 +16,9 @@ namespace Neon.Pulse
         public Panel Page;
         public Mode Mode;
         public Shelf Shelf;
+        public int CardPage;
+        public bool CatalogOpen=>Page==Panel.Loadout||Page==Panel.Library&&Mode==Mode.Training;
+        public CatalogPage Catalog=>new(Book.skills.Count,CardPage);
         public Journey Trip;
         public Fight Fight;
         public int Side, Cursor, Selection=-1, Replacing=-1, Row, ScoreA, ScoreB, Round=1, Seconds, Rtt=-1;

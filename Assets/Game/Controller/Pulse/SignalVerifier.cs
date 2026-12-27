@@ -66,8 +66,21 @@ namespace Neon.Pulse
             if(d.Page==Panel.Field)
             {
                 var f=d.Fight;
-                if(d.Age>.10f&&d.Age<.3f)Snap("Entry");
-                if(f.Ended&&d.Age>.9f){Snap("FinalHit");if(saved.Contains("FinalHit")&&pending==null)Snap("Resolve");}
+                if(d.Age>.12f&&d.Age<.3f)Snap("Entry");
+                if(d.Age>.30f&&d.Age<.46f)Snap("Opening");
+                if(f.Tick>60&&!practice)Snap("Area"+d.Sector);
+                if(f.Tick>186&&d.PlayingDuel&&!local&&d.Mode!=Mode.Playback)
+                {
+                    d.Inspect=!saved.Contains("Public");
+                    if(d.Inspect)Snap("Public");
+                }
+                if(f.Ended&&d.Age>.9f)
+                {
+                    Snap("FinalHit");
+                    var result=game.Animations.Sample(game.BoardView.Result);
+                    if(result.Progress>.32f)Snap("Gather");
+                    if(result.Done)Snap("Resolve");
+                }
                 if(f.Tick>5)Snap("Field");
                 if(f.Tick>120)Snap("Action");
                 if(d.Sector==3&&f.Tick>120)Snap("Boss");
@@ -86,7 +99,8 @@ namespace Neon.Pulse
             if(practice){Practice();return;}
             if(network||cpu||local){Duel();return;}
             if(d.Page==Panel.Field)return;
-            if(d.Age>.32f)Snap(d.Page.ToString());
+            if(d.Page==Panel.Loot&&d.Age>.17f)Snap("Deal");
+            if(d.Age>.49f)Snap(d.Page.ToString());
             if(d.Age<.56f)return;
             switch(d.Page)
             {
@@ -171,7 +185,7 @@ namespace Neon.Pulse
                 if(local&&f.Tick%113<16)game.SimulatedB=new Order(Act.Shot);
                 return;
             }
-            if(d.Age>.26f)Snap(d.Page.ToString());
+            if(d.Age>(d.Page==Panel.Result?.58f:.32f))Snap(d.Page.ToString());
             if(d.Age<.42f)return;
             switch(d.Page)
             {

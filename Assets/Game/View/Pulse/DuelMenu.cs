@@ -309,22 +309,24 @@ namespace Neon.Pulse
             var current=DuelSlot(d.Replacing);
             string note="替换 "+SlotName(d.Replacing)+(current==null?"":"  ·  "+current.title);
             Header("标准牌池","LOADOUT   /   "+d.Book.skills.Count+" 张",note);
-            int n=d.Book.skills.Count;
-            int columns=Max(6,CeilToInt(n/2f));
+            var page=d.Catalog;
+            int n=page.Visible;
+            const int columns=6;
             float w=(1460-(columns-1)*14)/columns;
             for(int i=0;i<n;i++)
-                DuelCard(i,d.Book.skills[i],70+i%columns*(w+14),190+i/columns*235,w,216,true);
+                DuelCard(i,d.Book.skills[page.Start+i],70+i%columns*(w+14),190+i/columns*235,w,216,true);
             int focus=Selected>=0 && Selected<n?Selected:-1;
-            var item=focus>=0?d.Book.skills[focus]:null;
+            var item=focus>=0?d.Book.skills[page.Start+focus]:null;
             RuleLine(70,666,1460);
             if (item!=null)
             {
-                Label(item.title+"    /    "+item.cost+" 点",70,701,23,Snow,L,true);
+                Label(DuelTrim(item.title,36)+"    /    "+item.cost+" 点",70,701,23,Snow,L,true);
                 Label(DuelTrim(item.description,103),70,742,20,Fog);
             }
             else Label("选择要放入「"+SlotName(d.Replacing)+"」的技能。",70,718,22,Snow,L,true);
             Button("返回配牌",1304,690,226,63,"ESC");
-            Footer("卡面左上角提示已有牌位     ENTER 选择     ESC 返回配牌");
+            CatalogNav();
+            Footer(page.Pages>1?"滚轮或 PGUP / PGDN 翻页     ENTER 选择     ESC 返回配牌":"卡面左上角提示已有牌位     ENTER 选择     ESC 返回配牌");
         }
     }
 }

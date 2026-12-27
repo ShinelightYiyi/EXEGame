@@ -11,7 +11,8 @@ namespace Neon.Pulse
         {
             var j=d.Trip;
             bool lab=d.Mode==Mode.Training;
-            int n=lab?d.Book.skills.Count:j.Deck.Count;
+            var page=d.Catalog;
+            int n=lab?page.Visible:j.Deck.Count;
             string title=lab?"选择测试技能":d.Shelf switch
             {
                 Shelf.Remove=>"精简一张",Shelf.Upgrade=>"选择强化目标",Shelf.Replace=>"选择被替换牌",_=>"当前牌组"
@@ -21,22 +22,24 @@ namespace Neon.Pulse
             for(int index=0;index<n;index++)
             {
                 float x=75+491*(index%3),y=180+130*(index/3);
-                var card=lab?d.Book.skills[index]:d.Book.Find(j.Deck[index]);
+                var card=lab?d.Book.skills[page.Start+index]:d.Book.Find(j.Deck[index]);
                 bool active=Hit(x,y,466,115,out _);
                 Color c=Of(card.Category);
                 PanelCut(x,y,466,115,active?Deck:Deep);
                 p.Rect(x,y,4,115,active?Snow:c);
                 Emblem(card,x+61,y+58,85);
-                Label(card.title+(j!=null&&j.Enhanced.Contains(card.id)?"  +":""),x+121,y+38,24,Snow,L,true);
+                Label(DuelTrim(card.title,21)+(j!=null&&j.Enhanced.Contains(card.id)?"  +":""),x+121,y+38,24,Snow,L,true);
                 Label(card.cost+" 点     /     "+Type(card.Category),x+121,y+78,17,c);
                 if(active)p.Diamond(new(x+429,y+56),8,Ice);
             }
             if(Selected>=0&&Selected<n)
             {
-                var s=lab?d.Book.skills[Selected]:d.Book.Find(j.Deck[Selected]);
+                var s=lab?d.Book.skills[page.Start+Selected]:d.Book.Find(j.Deck[Selected]);
                 Copy(s.description,79,742,48,19);
             }
-            Button("返回",1233,738,285,62,"ESC");Footer();
+            Button("返回",1233,738,285,62,"ESC");
+            if(lab&&page.Pages>1){CatalogNav();Footer("滚轮或 PGUP / PGDN 翻页     ENTER 试放     ESC 返回");}
+            else Footer();
         }
 
         void Summary()

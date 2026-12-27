@@ -38,8 +38,9 @@ namespace Neon.Pulse
         void Copy(string value,float x,float y,int count,int size=18)
         {
             if(string.IsNullOrWhiteSpace(value))return;
-            for(int i=0;i<value.Length;i+=count)
-                Label(value.Substring(i,Min(count,value.Length-i)),x,y+(i/count)*(size+8),size,Fog);
+            int start=0;
+            for(int i=0;i<3&&start<value.Length;i++)
+                Label(CardText.Line(value,ref start,count,i==2),x,y+i*(size+8),size,Fog);
         }
         void Presets()
         {
@@ -139,7 +140,7 @@ namespace Neon.Pulse
                 p.Disc(new(x+226,374),109,Alpha(c,.045f));
                 p.Ring(new(x+226,374),112,1,Alpha(c,.36f));
                 Emblem(s,x+226,374,167);
-                Label(s.title,x+36,519,32,Snow,L,true);
+                Label(DuelTrim(s.title,19),x+36,519,32,Snow,L,true);
                 p.Diamond(new(x+388,519),24,Blue);Label(s.cost.ToString(),x+388,519,22,Snow,C,true);
                 Copy(s.description,x+36,571,19);
                 Label(active?"加入牌组     →":"生效     "+s.beats[0].tick+" 刻",x+36,667,17,active?Ice:Dust,L,true);

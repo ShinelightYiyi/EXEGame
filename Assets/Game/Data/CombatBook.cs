@@ -29,7 +29,7 @@ namespace Neon
     {
         public string id = "pulse", title = "脉冲", description = "贯穿当前横排";
         public int cost = 2;
-        public int commit, after = 18;
+        public int commit, after = 18, releaseTick;
         public ChargeRule charge;
         // A deploy action releases the caster before its autonomous shots execute.
         // Deployment cards retain their blue class even when the deployed unit fires blockable shots.
@@ -44,7 +44,47 @@ namespace Neon
                 return beats[0].kind;
             }
         }
-        public int EndTick
+        // Zero preserves the previous timing, including the first-deployment special case.
+        // A release override only ends the action lock. It never moves any queued beat.
+        public int EndTick => releaseTick>0 && ValidRelease ? releaseTick : AutomaticEndTick;
+        public bool ValidRelease => releaseTick==0 || (CanReleaseEarly &&
+            releaseTick>=MinimumReleaseTick && releaseTick<=AutomaticEndTick);
+        public int MinimumReleaseTick
+        {
+            get
+            {
+                int first=Math.Max(1,commit);
+                if(beats!=null && beats.Count>0 && beats[0]?.effect==Effect.Summon)
+                    first=Math.Max(first,beats[0].tick);
+                return first;
+            }
+        }
+        public bool CanReleaseEarly
+        {
+            get
+            {
+                if(beats==null || beats.Count==0 || beats[0]==null)return false;
+                var first=beats[0];
+                if(first.effect==Effect.Summon)
+                {
+                    if(first.kind!=AttackKind.Blue || first.aim!=Aim.Self)return false;
+                    for(int i=1;i<beats.Count;i++)
+                    {
+                        var shot=beats[i];
+                        if(shot==null || shot.effect!=Effect.Damage || shot.aim==Aim.Self ||
+                            !(shot.Blockable || shot.kind==AttackKind.White) || shot.warn<first.tick ||
+                            shot.lockAt<shot.warn || shot.tick<shot.lockAt ||
+                            (shot.kind==AttackKind.White && shot.tick-shot.lockAt<36))return false;
+                    }
+                    return true;
+                }
+                foreach(var b in beats)
+                    if(b==null || b.effect!=Effect.Fracture || b.kind!=AttackKind.Grey ||
+                        (b.aim!=Aim.EmptyPair && b.aim!=Aim.Mask))return false;
+                return true;
+            }
+        }
+        public int AutomaticEndTick
         {
             get
             {

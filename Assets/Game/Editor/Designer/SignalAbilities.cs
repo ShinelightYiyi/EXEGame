@@ -87,6 +87,17 @@ namespace Neon.Editor
             s.commit=Integer("承诺刻",s.commit,"从启动计算，承诺后不可提前撤销");
             s.after=Integer("末段后摇",s.after,"最后主动段后恢复，部署类以部署事件为准");
             GUILayout.EndHorizontal();
+            using(new EditorGUI.DisabledScope(!s.CanReleaseEarly && s.releaseTick==0))
+                s.releaseTick=Integer("独立收招刻",s.releaseTick,"0 自动。仅纯封格、先部署后自动射击可提前恢复。已排队的事件保持原刻。");
+            if(!s.CanReleaseEarly)
+                Hint(s.releaseTick==0 ? "主动招式按末段与后摇恢复。独立收招仅适用于纯灰色封格或蓝色部署。"
+                    : "这组事件不再支持独立收招，请将数值改回 0。",s.releaseTick!=0);
+            else
+            {
+                var timing=s.releaseTick==0 ? $"自动收招 {s.AutomaticEndTick} 刻" : s.ValidRelease
+                    ? $"手动收招 {s.EndTick} 刻，自动值 {s.AutomaticEndTick} 刻" : "超出范围，已回退自动收招";
+                Hint($"{timing}。可填 0 或 {s.MinimumReleaseTick}–{s.AutomaticEndTick}。命中与落地时间独立。",!s.ValidRelease);
+            }
             Heading("事件时间轴", "全部相对起手刻   /   120 刻 = 1 秒");
             beatIndex=Mathf.Clamp(beatIndex,0,Mathf.Max(0,s.beats.Count-1));
             if(s.beats.Any(x=>x==null)){ Hint("存在空事件，请在 Inspector 修复。",true);return; }
@@ -154,6 +165,7 @@ namespace Neon.Editor
                 EditorUtility.DisplayDialog("卸下招式","清空该能力栏的所有事件？","卸下","取消"))
                 Apply("卸下招式",()=>{
                     s.beats.Clear();
+                    s.releaseTick=0;
                     if(abilityIndex==3)book.enemies[sourceIndex-2].ultEvery=0;
                 },0);
         }
@@ -206,7 +218,9 @@ namespace Neon.Editor
             }
             Fill(new Rect(X(s.commit),r.y+22,1,r.height-24),Gold);
             Fill(new Rect(X(s.EndTick),r.y+22,2,r.height-24),Teal);
-            Hint("浅带为预告，实线为已锁定，方块为命中。金线承诺，青线恢复行动。拖动轨道调整命中刻。");
+            Hint("浅带为预告，实线为已锁定，方块为命中。金线承诺，青线收招。拖动轨道调整命中刻。");
+            if(end>s.EndTick && s.ValidRelease && s.CanReleaseEarly)
+                Hint($"第 {s.EndTick} 刻可以行动。已安排的末段在第 {end} 刻生效，晚 {end-s.EndTick} 刻。");
         }
         int dragLength;
         int response;

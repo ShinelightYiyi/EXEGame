@@ -52,6 +52,31 @@ namespace Neon.Editor
                 Expect(b.skills.Count == 12 && b.ultimate.EndTick == 126,"初始技能或终结时序错误。");
                 Expect(b.Find("drone").EndTick == 36 && b.Find("drone").Category == AttackKind.Blue &&
                     b.Find("lance").Category == AttackKind.Red,"部署动作锁定或牌型错误。");
+                var rift=b.Find("rift");
+                Expect(rift.CanReleaseEarly && rift.releaseTick==36 && rift.EndTick==36 &&
+                    rift.beats[0].tick==48 && rift.AutomaticEndTick==66,"裂界收招与落墙时刻错误。");
+                rift.releaseTick=0;
+                Expect(rift.EndTick==66,"旧资源的自动收招不兼容。");
+                foreach(int invalid in new[]{-1,67})
+                {
+                    rift.releaseTick=invalid;
+                    Expect(!rift.ValidRelease && rift.EndTick==66 && DesignerChecks.Validate(b).Count>0,"漏检收招刻越界。");
+                }
+                rift.releaseTick=36; rift.commit=37;
+                Expect(DesignerChecks.Validate(b).Count>0,"漏检收招早于承诺。");
+                rift.commit=0;
+                var drone=b.Find("drone");
+                drone.releaseTick=17;
+                Expect(DesignerChecks.Validate(b).Count>0,"漏检部署前收招。");
+                drone.releaseTick=18;
+                AssertValid(b);
+                drone.releaseTick=0;
+                var active=b.Find("arc");
+                active.releaseTick=1;
+                Expect(!active.CanReleaseEarly && active.EndTick==73 && DesignerChecks.Validate(b).Count>0,
+                    "主动攻击不应通过独立收招取消动作锁。");
+                active.releaseTick=0;
+                AssertValid(b);
                 Expect(b.Find("arc").beats.TrueForAll(x => x.group == 1 && x.Blockable),"双段红斩分组错误。");
                 Expect(!b.Find("volta").beats[0].Blockable,"白色技能不可挡。");
                 Expect(SignalDeck.Check(b,b.deck,b.reserve).Count == 0,"预组未通过标准赛校验。");

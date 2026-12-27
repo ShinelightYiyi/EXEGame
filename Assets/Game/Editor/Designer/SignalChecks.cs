@@ -72,6 +72,10 @@ namespace Neon.Editor
             if (s.beats==null || s.beats.Count==0) { errors.Add(name+" · 至少需要一个事件。"); return; }
             if (s.commit<0 || s.after<0) errors.Add(name+" · 承诺与后摇不能为负。");
             if (s.beats.Any(b=>b==null)) { errors.Add(name+" · 存在空事件。"); return; }
+            if (!s.ValidRelease)
+                errors.Add(name+" · 独立收招刻应填 0 自动，或"+(s.CanReleaseEarly
+                    ? $"填写 {s.MinimumReleaseTick}–{s.AutomaticEndTick}，不能早于承诺和部署、晚于自动收招。"
+                    : "将招式改为纯灰色封格或先蓝色部署后自动射击。"));
             if (card)
             {
                 bool Has(Effect effect)=>s.beats.Exists(b=>b.effect==effect);

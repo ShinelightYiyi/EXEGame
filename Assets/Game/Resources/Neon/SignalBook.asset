@@ -524,6 +524,7 @@ MonoBehaviour:
     cost: 2
     commit: 0
     after: 18
+    releaseTick: 36
     charge: 4
     recovery: 0.32
     cancelAt: 0.18

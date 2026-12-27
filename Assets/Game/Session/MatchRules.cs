@@ -8,6 +8,8 @@ namespace Neon.Pulse
 {
     internal static class MatchRules
     {
+        internal static int SpawnCell(int round) => round % 2 == 1 ? 5 : 9;
+
         // Exclude Unity object IDs, localization, audio clips and other presentation data.
         internal static string Digest(CombatBook book)
         {
@@ -17,6 +19,7 @@ namespace Neon.Pulse
                 w.Write("Neon.Pulse.Duel/2");
                 w.Write(book.version); w.Write(book.feel.health);
                 w.Write(Fight.Hz); w.Write(Fight.RoundTicks);
+                w.Write(SpawnCell(1)); w.Write(SpawnCell(2));
                 var r = book.rules;
                 foreach (int n in new[] {
                     r.maxPoints, r.startPoints, r.hitsPerPoint, r.ultMax, r.chargeCap,
@@ -41,7 +44,7 @@ namespace Neon.Pulse
 
         static void WriteSkill(BinaryWriter w, Skill s)
         {
-            w.Write(s.id); w.Write(s.cost); w.Write(s.commit); w.Write(s.after); w.Write((int)s.charge);
+            w.Write(s.id); w.Write(s.cost); w.Write(s.commit); w.Write(s.after); w.Write(s.releaseTick); w.Write((int)s.charge);
             w.Write(s.beats.Count);
             foreach (var b in s.beats)
             {

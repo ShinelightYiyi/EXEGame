@@ -153,8 +153,10 @@ namespace Neon.Pulse
         Fight CreateFight()
         {
             var f = new Fight(book, seed, true);
-            f.AddHero(0, 5, active[0].Main);
-            f.AddHero(1, 5, active[1].Main);
+            // The same path constructs new rounds and replays an authoritative snapshot.
+            int start = MatchRules.SpawnCell(Round);
+            f.AddHero(0, start, active[0].Main);
+            f.AddHero(1, start, active[1].Main);
             return f;
         }
 

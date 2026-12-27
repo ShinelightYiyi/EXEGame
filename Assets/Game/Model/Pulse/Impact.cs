@@ -10,7 +10,7 @@ namespace Neon.Pulse
             for(int i=0;i<Pending.Count;i++)
             {
                 var h=Pending[i];
-                if(h.Locked>=Tick)
+                if(h.Locked>=Tick && h.Cast.Start!=Tick)
                     h.Mask=Area(h.Owner,h.Cast.Origin,h.Beat,out h.AimedAt);
                 if(h.Warn==Tick&&h.Cast.Start!=Tick&&h.Attack)
                     Emit(PulseEvent.Warn,h.Owner,h.At-Tick,null,h,h.Mask);

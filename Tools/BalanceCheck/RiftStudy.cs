@@ -11,8 +11,8 @@ static class RiftStudy
 {
     enum Arm { Control, Sham, Blind, HalfPrice, LongWall, Detour, SwapRift, SwapTwin, Drone, Arc, Front, LightCast, HoldTwin, FollowShot }
     static readonly string[] Names={
-        "原始规则","只取消墙","对手忽略墙","裂界 1 费","墙延长至 3 秒","邻墙移格奖 1 蓄能",
-        "择机换掉裂界","择机换掉离弦","裂界换纸鸢","离弦换光轨斩","双方前移一格","仅缩短裂界动作锁","移动中暂缓离弦","裂界后强化下一枪"
+        "历史基线 · 自动 66 刻","只取消墙","对手忽略墙","裂界 1 费","墙延长至 3 秒","邻墙移格奖 1 蓄能",
+        "择机换掉裂界","择机换掉离弦","裂界换纸鸢","离弦换光轨斩","双方前移一格","当前默认 · 独立 36 刻","移动中暂缓离弦","裂界后强化下一枪"
     };
     static readonly string[] Cards={"volta","rift","twin","ember","guard","tag","wisp","lance","arc","jolt","drone"};
     const int Hz=Fight.Hz;
@@ -247,7 +247,7 @@ static class RiftStudy
         matches.WriteLine("arm,seed,lock_side,lock_result,ticks,forced_swaps,wall_casts,wall_tiles,adjacent_tiles,move_contacts,skill_contacts,other_contacts,rejected_combo,rift_fuel_min,rift_fuel_max,experimental_fuel,lock_earned,lock_paid,lock_guard,lock_claim,lock_fuel,lock_first_full,lock_ult,lock_hp,combo_earned,combo_paid,combo_guard,combo_claim,combo_fuel,combo_first_full,combo_ult,combo_hp,twin_moving,twin_resolved,twin_miss,twin_guard,held_orders");
         byCard.WriteLine("arm,side,skill,plays,paid,charge_triggers,held_ticks,direct_hp");
         table.AppendLine("# 换手与封路的配对实验").AppendLine()
-            .AppendLine($"种子 {begin}–{begin+count-1}，每项 {count*2} 局，两方为普通机器人。每行只改变标题所述条件，胜负均从封路方看。首行是共同基准。")
+            .AppendLine($"种子 {begin}–{begin+count-1}，每项 {count*2} 局，两方为普通机器人。每行只改变标题所述条件，胜负均从封路方看。首行是历史自动收招 66 刻的共同基准。仅「当前默认」使用独立收招 36 刻，两者均在第 48 刻落墙。仅覆盖裂界收招参数，战斗逻辑使用当前源码。")
             .AppendLine().AppendLine("| 条件 | 胜 / 负 / 平 | 胜率 | 左 / 右胜 | 新增胜 / 丢胜 | 场均净剩血 |")
             .AppendLine("|---|---:|---:|---:|---:|---:|");
         walls.AppendLine("## 裂界的实际触发").AppendLine()
@@ -257,7 +257,7 @@ static class RiftStudy
             .AppendLine("每行先列封路，再列换手。技能点只计新增，终式蓄能按结算事件实收并单独累加临时奖励。").AppendLine()
             .AppendLine("| 条件 | 场均新增 SP | 其中完美挡 | 场均实收蓄能 | 至少满槽一次的局数 | 终式次数 |")
             .AppendLine("|---|---:|---:|---:|---:|---:|");
-        cards.AppendLine("## 原始规则下的每张牌").AppendLine()
+        cards.AppendLine("## 历史基线下的每张牌").AppendLine()
             .AppendLine("| 阵营 | 牌名 | 打出 | 总消耗 SP | 满足蓄能条件 | 场均手持秒 | 直接扣血 |")
             .AppendLine("|---|---|---:|---:|---:|---:|---:|");
 
@@ -267,9 +267,11 @@ static class RiftStudy
             SignalDefaults.Populate(book);
             var deck=(string[])lockDeck.Clone();
             if(arm==Arm.HalfPrice)book.Find("rift").cost=1;
-            // Deployment ends at 18+18 ticks; Fracture still lands on tick 48.
-            if(arm==Arm.LightCast)book.Find("rift").beats.Insert(0,new Beat
-                {effect=Effect.Summon,kind=AttackKind.Grey,tick=18,aim=Aim.Self,power=0});
+            // All sensitivity arms keep the original 66-tick lock except the dedicated live-default arm.
+            var rift=book.Find("rift");
+            if(rift.releaseTick!=36 || rift.EndTick!=36 || rift.AutomaticEndTick!=66 || rift.beats[0].tick!=48)
+                throw new InvalidOperationException("Rift timings changed. Review historical and current arm definitions.");
+            if(arm!=Arm.LightCast)rift.releaseTick=0;
             if(arm==Arm.LongWall)book.Find("rift").beats[0].durationTicks=3*Hz;
             if(arm==Arm.Drone)deck[Array.IndexOf(deck,"rift")]="drone";
             if(arm==Arm.Arc)deck[Array.IndexOf(deck,"twin")]="arc";

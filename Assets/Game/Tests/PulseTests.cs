@@ -43,6 +43,16 @@ namespace Neon.Tests
             Assert.AreEqual(points,f.B.Sp);
             Assert.AreEqual(offset<-23||offset>0?1:0,f.A.Meter);
         }
+        [TestCase(4,120)]
+        [TestCase(5,120)]
+        [TestCase(6,111)]
+        [TestCase(7,111)]
+        public void BackLineBladeKeepsItsAdvertisedRange(int target,int hp)
+        {
+            var f=Pair(cell:target);f.A.Cell=5;f.Step(Do(Act.Blade));
+            Assert.AreEqual(0xc0,f.Pending[0].Mask);
+            To(f,31);Assert.AreEqual(hp,f.B.Hp);
+        }
         [Test] public void WhitePiercesGuardAndCannotRefund()
         {
             var f=Pair();

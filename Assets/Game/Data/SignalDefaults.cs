@@ -112,6 +112,7 @@ namespace Neon
                 Card("wave","环城脉冲",3,"预告两行各受 30 伤。可挡或换行。",ChargeRule.Hit,
                     B(66,AttackKind.Red,Aim.PairRows,30,Cue.Thunder))
             };
+            book.Find("rift").releaseTick = 36;
             book.Find("lance").tint = ColorFor(AttackKind.Red);
             book.Find("wave").after = 30;
         }

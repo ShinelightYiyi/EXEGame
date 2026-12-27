@@ -2,12 +2,15 @@ param(
     [ValidateRange(1,2048)][int]$Count = 64,
     [ValidateRange(1,2000000000)][int]$StartSeed = 1,
     [switch]$RiftOnly,
+    [switch]$Historical,
     [ValidateRange(1,2000000000)][int]$ValidationSeed = 1001,
     [string]$EditorData = 'E:\Unity data\6000.0.28.6\Editor\Data'
 )
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $out = Join-Path $root 'Logs\BalanceCheck'
+if ($Historical -and $RiftOnly) { throw '-RiftOnly already includes both release timings. Run -Historical separately.' }
+if ($Historical) { $out = Join-Path $out 'Historical' }
 $game = Join-Path $root 'Assets\Game'
 $dotnet = Join-Path $EditorData 'NetCoreRuntime\dotnet.exe'
 $csc = Join-Path $EditorData 'DotNetSdkRoslyn\csc.dll'
@@ -43,6 +46,8 @@ $config = '{"runtimeOptions":{"framework":{"name":"Microsoft.NETCore.App","versi
 [IO.File]::WriteAllText((Join-Path $out 'BalanceCheck.runtimeconfig.json'), $config, [Text.Encoding]::ASCII)
 if ($RiftOnly) {
     & $dotnet $program $out $StartSeed $Count $ValidationSeed
+} elseif ($Historical) {
+    & $dotnet $program $out $StartSeed $Count 'historical'
 } else {
     & $dotnet $program $out $StartSeed $Count
 }

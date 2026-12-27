@@ -257,6 +257,11 @@ static class Bench
         string dir=args[0];
         int begin=int.Parse(args[1]), count=int.Parse(args[2]);
         SignalDefaults.Populate(Book);
+        bool historical=args.Length>3 && args[3]=="historical";
+        var rift=Book.Find("rift");
+        if(historical)rift.releaseTick=0;
+        string timing=$"裂界{(historical?"历史自动基线":"当前源码默认值")}，releaseTick={rift.releaseTick}，第 {rift.EndTick} 刻收招，第 {rift.beats[0].tick} 刻落墙";
+        Console.WriteLine(timing);
         for(int d=0;d<3;d++)
         {
             Decks[d]=new Journey(Book,begin,d).Deck.ToArray();
@@ -270,7 +275,7 @@ static class Bench
             if(errors.Count>0)throw new InvalidOperationException(string.Join(" / ",errors));
         }
 
-        if(args.Length>3)
+        if(args.Length>3 && !historical)
         {
             int check=int.Parse(args[3]);
             if(Math.Max(begin,check)<Math.Min(begin+count,check+count*2))
@@ -293,6 +298,7 @@ static class Bench
 
         var md=new StringBuilder();
         md.AppendLine("# 离线平衡抽样").AppendLine()
+            .AppendLine(timing+"。"+(historical?"只还原收招参数，其余战斗逻辑沿用当前源码。":"")).AppendLine()
             .AppendLine($"种子 {begin}–{begin+count-1}，每个条件 {count} 个种子。固定牌序对战 {18*count} 局，单人路线 {Runs.Count} 条。").AppendLine()
             .AppendLine("机器人模拟，使用 SignalDefaults 的源码默认值。单人按原始预组，竞技换手组将离弦替换为断路。预组对战双方均为普通，等级对战双方均为基础组。异组交换两方，镜像统计左方。").AppendLine()
             .AppendLine("单人均跳过奖励，商店尝试一次修复并升级第一张。仅计算逻辑时间。无出牌或结束前未恢复的样本单列。场均按每位参战英雄每场计算。两组实验重复使用同一个基础普通镜像对照组，不能合并为独立样本。详细口径见 Docs/Playtest.md。").AppendLine();

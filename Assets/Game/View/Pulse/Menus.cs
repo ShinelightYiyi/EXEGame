@@ -45,17 +45,19 @@ namespace Neon.Pulse
         void Practice()
         {
             Header("训练场","P R A C T I C E","免伤练习    /    可重复挑战");
-            string[] lesson={"白圈  ·  完美格挡","白刃  ·  换格躲避","红弧  ·  格挡反击","自由训练"};
-            string[] key={"看白圈合拢，在最后 100 毫秒按 "+d.Keys.Guard+"。","白色实心刃会穿过格挡，用方向键离开。","挡住红色重炮赚到技能点，按 "+d.Keys.Skill(0)+" 反击。","试放任意卡牌、大招，随时叫出预警。"};
-            for(int i=0;i<4;i++)
+            string[] lesson={"白圈  ·  完美格挡","白刃  ·  换格躲避","红弧  ·  格挡反击","自由训练","混合判读    /    20 招"};
+            string[] key={"看白圈合拢，在最后 "+RoundToInt(d.Book.rules.perfectTicks*1000f/Fight.Hz)+" 毫秒按 "+d.Keys.Guard+"。","白色实心刃会穿过格挡，用方向键离开。","挡住红色重炮赚到技能点，按 "+d.Keys.Skill(0)+" 反击。","试放任意卡牌、大招，随时叫出预警。","随机出招，白圈和红弧用格挡，白刃要移位。"};
+            for(int i=0;i<5;i++)
             {
-                float y=198+i*129;
-                bool active=Hit(101,y,1398,112,out _);
-                PanelCut(101,y,1398,112,active?Deck:Deep);
+                float y=178+i*110;
+                bool active=Hit(101,y,1398,96,out float f);
+                PanelCut(101,y,1398,96,active?Deck:Deep);
+                p.Rect(101,y,4,96,active?Ice:Rule);
                 var kind=i switch{0=>AttackKind.Basic,1=>AttackKind.White,2=>AttackKind.Red,_=>AttackKind.Blue};
-                Playfield.Stamp(p,new(163,y+56),kind,22,Of(kind));
-                Label(lesson[i],229,y+56,25,Snow,L,true); Label(key[i],639,y+56,20,Fog);
-                if(active)Label("进入     →",1446,y+56,18,Ice,R,true);
+                if(i==4)Mark(new(163,y+48),22,Snow);
+                else Playfield.Stamp(p,new(163,y+48),kind,22,Of(kind));
+                Label(lesson[i],229+f*6,y+48,25,active?Ice:Snow,L,true); Label(key[i],639,y+48,20,Fog);
+                if(active)Label("进入     →",1446,y+48,18,Ice,R,true);
             }
             Button("返回",101,747,233);Footer();
         }

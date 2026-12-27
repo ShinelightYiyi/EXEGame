@@ -132,6 +132,7 @@ namespace Neon.Pulse
                     case Panel.Connect:case Panel.Room:Room();break;
                     case Panel.Pairing:case Panel.Interval:case Panel.Loadout:Loadout();break;
                     case Panel.Practice:Practice();break;
+                    case Panel.ReadingResult:ReadingResult();break;
                     case Panel.Guide:Guide();break;
                     case Panel.Bindings:Bindings();break;
                     case Panel.Mixer:Mixer();break;

@@ -20,7 +20,7 @@ namespace Neon.Pulse
         bool network,host,local,cpu,practice,done,keyboardMode,loss,risk,watched;
         Fight baseline;
         int challenge,resumes;
-        bool setup,compared,jobs,examined;
+        bool setup,compared,jobs,examined,reading;
         bool jumped,checkedMoments;int markerCount;
         float advanceAt;
         readonly MemoryRunSlot slot=new();
@@ -34,13 +34,14 @@ namespace Neon.Pulse
             local=Array.IndexOf(args,"-signalLocal")>=0;
             cpu=Array.IndexOf(args,"-signalCpu")>=0;
             practice=Array.IndexOf(args,"-signalLab")>=0;
+            reading=Array.IndexOf(args,"-signalReading")>=0;
             setup=Array.IndexOf(args,"-signalSetup")>=0;
             keyboardMode=setup||Array.IndexOf(args,"-signalKeys")>=0;
             loss=Array.IndexOf(args,"-signalLoss")>=0;
             risk=Array.IndexOf(args,"-signalRisk")>=0;
             jobs=Array.IndexOf(args,"-signalJobs")>=0;
             challenge=jobs?6:loss?36:risk?24:7;
-            identity=jobs?"Jobs":setup?"Setup":loss?"Loss":risk?"Risk":network?(host?"Host":"Guest"):local?"Local":cpu?"Cpu":practice?"Lab":keyboardMode?"Keys":"Solo";
+            identity=reading?"Reading":jobs?"Jobs":setup?"Setup":loss?"Loss":risk?"Risk":network?(host?"Host":"Guest"):local?"Local":cpu?"Cpu":practice?"Lab":keyboardMode?"Keys":"Solo";
             directory=Path.Combine(Application.dataPath,"..","Verification",identity);
             Directory.CreateDirectory(directory);
             Application.runInBackground=true;
@@ -75,6 +76,7 @@ namespace Neon.Pulse
             {
                 End(false,"timeout "+d.Page+" "+app.Link.Phase+" "+d.Status+" "+app.Link.LastError);return;
             }
+            if(reading){ReadDefence();return;}
             if(setup){Setup();return;}
             if(keyboardMode){Keys();return;}
             if(d.Reviewing)
@@ -287,6 +289,52 @@ namespace Neon.Pulse
         {
             InputSystem.QueueStateEvent(keyboard,new KeyboardState(key));
             InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+        }
+        void ReadDefence()
+        {
+            if(game.Busy)return;
+            if(d.Page==Panel.Home&&d.Age>.4f){game.Activate(2);return;}
+            if(d.Page==Panel.Practice&&d.Age>.6f)
+            {
+                Snap("Lessons");
+                game.TestPilot=ReadInput;game.Activate(4);return;
+            }
+            var q=d.Reading;
+            if(q==null)return;
+            if(d.Page==Panel.ReadingResult&&d.Age>.65f)
+            {
+                if(stage==0){Snap("Report");stage=1;return;}
+                if(d.Age>.82f)
+                {
+                    if(q.Correct!=18||q.Perfect!=12||q.Total(ReadingMark.Early)!=1||
+                        q.Total(ReadingMark.Late)!=1||q.Total(ReadingMark.Moved)!=6)
+                    {End(false,"score "+q.Correct+" perfect="+q.Perfect+" late="+q.Total(ReadingMark.Late));return;}
+                    challenge=q.Seed;game.Activate(0);stage=2;
+                }
+            }
+            if(d.Page!=Panel.Field)return;
+            if(stage==2&&d.Age>.4f)
+            {
+                End(q.Seed==challenge&&q.Done==0&&string.IsNullOrEmpty(slot.Data),
+                    "18/20 perfect=12 early=1 late=1 repeat="+q.Seed);
+                return;
+            }
+            if(q.Active!=null&&q.Active.At-q.Fight.Tick<26&&q.Done>=8)
+                Snap(q.Active.Kind.ToString());
+        }
+        Order ReadInput(Fight fight)
+        {
+            var q=d.Reading;
+            var hit=q.Active;
+            if(hit==null)return default;
+            int left=hit.At-fight.Tick;
+            if(hit.Blockable)
+            {
+                int guard=q.Total(ReadingMark.Early)==0?fight.Rules.guardTicks+9:7;
+                return left==guard?new Order(Act.Guard):default;
+            }
+            int lead=q.Total(ReadingMark.Late)==0?fight.Rules.moveTicks-3:fight.Rules.moveTicks+16;
+            return left==lead?new Order(Act.Step,0,Board.Y(fight.A.Cell)==1?1:-1):default;
         }
         void Practice()
         {

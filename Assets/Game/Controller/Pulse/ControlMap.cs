@@ -256,7 +256,7 @@ namespace Neon.Pulse
             if(d.Page==Panel.Field)
             {
                 d.Inspect=d.PlayingDuel&&(Held(k?.tabKey)||Held(pad?.selectButton));
-                if(d.Mode==Mode.Training||d.Mode==Mode.Drill)
+                if(d.Mode is Mode.Training or Mode.Drill or Mode.Reading)
                 {
                     if(Down(k?.tKey)){Restart();return;}
                     if(d.Mode==Mode.Training)
@@ -268,7 +268,7 @@ namespace Neon.Pulse
                 }
                 if(d.Countdown>0||motion.IsPlaying(field.Ready))return;
                 hover=d.Mouse?field.Pick(ink.Pointer,out other):-1;
-                d.HeldCard=!d.Inspect&&d.Mode!=Mode.Local&&d.Mouse&&ink.Pointer.y>=705&&ink.Pointer.y<=824?
+                d.HeldCard=d.Mode!=Mode.Reading&&!d.Inspect&&d.Mode!=Mode.Local&&d.Mouse&&ink.Pointer.y>=705&&ink.Pointer.y<=824?
                     ink.Pointer.x>=362&&ink.Pointer.x<=667?0:ink.Pointer.x>=682&&ink.Pointer.x<=987?1:-1:-1;
                 Gamepad p1=pad,p2=null;
                 if(d.Mode==Mode.Local)

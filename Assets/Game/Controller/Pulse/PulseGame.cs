@@ -103,7 +103,7 @@ namespace Neon.Pulse
             net.Close();Application.runInBackground=background;
             ClearReview();UseSource();
             d.CanRematch=d.Voted=d.PeerVoted=d.VoteLocked=false;d.MatchNo=1;d.SeedInput="";
-            d.Fight=null;d.Trip=null;d.Mode=Mode.Journey;d.Side=0;d.Slow=false;
+            d.Fight=null;d.Trip=null;d.Reading=null;d.Mode=Mode.Journey;d.Side=0;d.Slow=false;
             d.InputDelay=1;
             d.Tip=d.Status=d.Detail="";d.Paused=d.Swap=d.Ready=d.PeerReady=d.Rejoin=false;
             d.Countdown=d.ScoreA=d.ScoreB=d.ScoreDraws=0;d.Round=1;d.Winner=-1;
@@ -269,9 +269,15 @@ namespace Neon.Pulse
                     }
                     break;
                 case Panel.Practice:
-                    if(index==4)Go(Panel.Home);
+                    if(index==5)Transition(Home);
+                    else if(index==4)BeginReading(Environment.TickCount&int.MaxValue);
                     else if(index==3)Transition(()=>Preview(null));
-                    else Transition(()=>Lesson(index));
+                    else if(index<3)Transition(()=>Lesson(index));
+                    break;
+                case Panel.ReadingResult:
+                    if(index==0)BeginReading(d.Reading.Seed);
+                    else if(index==1)BeginReading(Environment.TickCount&int.MaxValue);
+                    else if(index==2)Go(Panel.Practice);
                     break;
                 case Panel.Guide:Go(parent);break;
                 case Panel.Pause:
@@ -301,7 +307,7 @@ namespace Neon.Pulse
                     if(index==1)Transition(Home);
                     break;
                 case Panel.Field:
-                    if(d.Reviewing||d.Countdown>0||motion.IsPlaying(field.Ready))return;
+                    if(d.Reviewing||d.Countdown>0||motion.IsPlaying(field.Ready)||d.Mode==Mode.Reading)return;
                     if(index<2){first=new Order(d.Swap?(index==0?Act.SwapLeft:Act.SwapRight):(index==0?Act.Left:Act.Right));d.Swap=false;}
                     if(index==2)d.Swap=!d.Swap;
                     if(index==3)first=new Order(Act.Finish);
@@ -376,6 +382,7 @@ namespace Neon.Pulse
                     break;
                 case Panel.Library:Switch(shelfParent);break;
                 case Panel.Recap:Go(Panel.Loot);break;
+                case Panel.ReadingResult:Go(Panel.Practice);break;
                 case Panel.Briefing:case Panel.Loot:case Panel.Route:case Panel.Workshop:
                     beforePause=d.Page;Switch(Panel.Leave);break;
                 case Panel.Connect:

@@ -14,6 +14,7 @@ namespace Neon.Pulse
         }
         string UnitName(Unit u)
         {
+            if(d.Mode==Mode.Reading&&u.Enemy!=null)return "训练投影";
             if(u.Enemy!=null)return u.Enemy.title+(d.Fight.SecondPhase(u)?"   /   二阶段":u.Elite?"   /   强化":"");
             if(d.Mode==Mode.Local)return u.Side==0?"P1    破晓":"P2    逆光";
             return u.Side==d.Side?"破晓":d.Mode==Mode.Cpu?"训练机":"逆光";
@@ -34,7 +35,9 @@ namespace Neon.Pulse
             }
             if(!right)
             {
-                if(d.PlayingDuel)
+                if(d.Mode==Mode.Reading)
+                    Label("当前连对    "+d.Reading.Chain+"      最高    "+d.Reading.BestChain,x,127,17,Ice,L,true);
+                else if(d.PlayingDuel)
                     Label("胜场   "+d.ScoreA+"    /    2",x,127,17,Fog,L,true);
                 else if(d.Mode==Mode.Training)
                     Label("累计伤害   "+u.Stats.Damage+"      完美挡   "+u.Stats.Perfect,x,127,17,Fog,L,true);
@@ -44,7 +47,9 @@ namespace Neon.Pulse
             }
             else if(u.Enemy!=null)
             {
-                if(d.Fight.Units.Count>2)
+                if(d.Mode==Mode.Reading)
+                    Label("阶段     "+(d.Reading.Done<6?"观察":d.Reading.Done<14?"加速":"实战"),x,127,17,Fog,L,true);
+                else if(d.Fight.Units.Count>2)
                 {
                     var v=d.Fight.Units[2];
                     Label(v.Enemy.title,x,128,18,Fog,L,true);
@@ -73,11 +78,12 @@ namespace Neon.Pulse
             string header=d.Mode switch
             {
                 Mode.Journey=>d.Trip.Zone, Mode.Training=>"自由训练", Mode.Drill=>"防守训练",
-                Mode.Playback=>"战斗回放",_=>"第 "+d.Round+" 局"
+                Mode.Reading=>"混合判读", Mode.Playback=>"战斗回放",_=>"第 "+d.Round+" 局"
             };
             string sub=d.Mode==Mode.Network?"联机     "+(d.Rtt<0?"--":d.Rtt.ToString())+" ms":d.Mode==Mode.Local?"同机对战":
                 d.Mode==Mode.Cpu?"人机对战":d.Mode==Mode.Journey?"0"+(1+d.Sector)+"    /    04":"P R A C T I C E";
             if(d.Mode==Mode.Network&&d.InputDelay>8)sub+="   /   缓冲 "+CeilToInt(d.InputDelay*1000f/Fight.Hz)+" ms";
+            if(d.Mode==Mode.Reading)sub="第    "+Max(1,d.Reading.Number).ToString("00")+"    /    20    招";
             if(d.Reviewing)sub="回看中    /    "+(d.FreezeReplay?"暂停":d.ReplayRate.ToString("0.0")+" 倍速");
             Label(sub,800,39,16,d.Mode==Mode.Network&&(d.Rtt>=60||d.InputDelay>=14)?Rose:Ice,C,true);
             if(d.PlayingDuel)
@@ -114,6 +120,12 @@ namespace Neon.Pulse
 
             p.Rect(-300,685,2200,400,Void);
             p.Rect(70,683,1460,1,Rule);
+            if(d.Mode==Mode.Reading)
+            {
+                ReadingHud();
+                if(motion.IsPlaying(field.Ready))Opening();
+                return;
+            }
             if(d.Inspect)
             {
                 PublicPanel();

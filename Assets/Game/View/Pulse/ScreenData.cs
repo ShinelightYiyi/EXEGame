@@ -5,9 +5,9 @@ namespace Neon.Pulse
     public enum Panel
     {
         Home, Presets, Briefing, Field, Loot, Route, Workshop, Library, Recap, Result,
-        Versus, Connect, Room, Pairing, Loadout, Interval, Practice, Guide, Settings, Pause, Leave, Exit, Resume, ReplaceRun, DeckShelf, Bindings, Mixer
+        Versus, Connect, Room, Pairing, Loadout, Interval, Practice, Guide, Settings, Pause, Leave, Exit, Resume, ReplaceRun, DeckShelf, Bindings, Mixer, ReadingResult
     }
-    public enum Mode { Journey, Training, Drill, Cpu, Local, Network, Playback }
+    public enum Mode { Journey, Training, Drill, Cpu, Local, Network, Playback, Reading }
     public enum Shelf { Browse, Upgrade, Remove, Replace }
     // Read model for the UI. The presenter never writes battle state or opens a socket.
     public sealed class ScreenData
@@ -26,6 +26,7 @@ namespace Neon.Pulse
         public bool CatalogOpen=>Page==Panel.Loadout||Page==Panel.Library&&Mode==Mode.Training;
         public CatalogPage Catalog=>new(Book.skills.Count,CardPage);
         public Journey Trip;
+        public ReadingTrial Reading;
         public JourneySave Saved;
         public string SlotIssue="";
         public bool HasSlot=>Saved!=null||!string.IsNullOrEmpty(SlotIssue);

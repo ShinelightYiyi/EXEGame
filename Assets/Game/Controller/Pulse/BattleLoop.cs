@@ -132,9 +132,22 @@ namespace Neon.Pulse
             if(guardSuccess>0&&f.Tick-guardSuccess>430){Lesson(2);return;}
             if(passed>0)d.Status=d.Lesson==2?"反击成功    /    练习完成":"成功    /    进入下一项";
         }
+        void BeginReading(int seed)
+        {
+            ReadingTrial trial;
+            try{trial=new ReadingTrial(d.Book,seed);}
+            catch(ArgumentException ex){Message(ex.Message,3);return;}
+            Transition(()=>
+            {
+                ClearReview();
+                d.Mode=Mode.Reading;d.Side=0;d.Trip=null;d.Reading=trial;
+                StartField(trial.Fight);
+            });
+        }
         void Restart()
         {
-            if(d.Mode==Mode.Drill)Lesson(d.Lesson);
+            if(d.Mode==Mode.Reading)BeginReading(d.Reading.Seed);
+            else if(d.Mode==Mode.Drill)Lesson(d.Lesson);
             else if(d.Mode==Mode.Training)Preview(null);
             else if(d.Trip!=null)StartField(d.Trip.Retry());
         }
@@ -169,7 +182,8 @@ namespace Neon.Pulse
                 }
                 if(Automated&&TestPilot!=null)first=TestPilot(f);
                 if(d.Mode==Mode.Cpu)second=auto[1].Think(f,f.B);
-                if(d.Mode==Mode.Journey)d.Trip.Play(first);
+                if(d.Mode==Mode.Reading)d.Reading.Step(first,d.Slow);
+                else if(d.Mode==Mode.Journey)d.Trip.Play(first);
                 else
                 {
                     if(d.Mode is Mode.Cpu or Mode.Local){roundInputs.Add(first.Code);roundInputs.Add(second.Code);}
@@ -179,6 +193,12 @@ namespace Neon.Pulse
                 first=second=default;
                 Present(f);
                 if(d.Mode==Mode.Drill)CheckLesson(f);
+                if(d.Mode==Mode.Reading&&d.Reading.Complete)
+                {
+                    audio.Play(d.Reading.Correct>=ReadingTrial.Target?SoundCue.Victory:SoundCue.Clear);
+                    Go(Panel.ReadingResult);
+                    break;
+                }
                 if(f.Ended)
                 {
                     if(d.PlayingDuel)ScoreOffline();

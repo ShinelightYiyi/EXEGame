@@ -28,6 +28,7 @@ namespace Neon.Pulse
             d.Countdown=0;d.HeldCard=-1;d.Tip="";d.LastTiming=999;
             hitStop=post=settle=accumulator=0;settling=false;
             hover=-1;stopAt=-1;
+            ui.ClearHandCues();
             field.Begin(fight,d.Side,fast);
             Switch(Panel.Field);
             if(!d.Reviewing)audio.Play(new Feedback(Signal.Ready,0));
@@ -251,6 +252,9 @@ namespace Neon.Pulse
                 if(e.Source==d.Side)
                 {
                     if(e.Kind==PulseEvent.Draw)ui.DrawCard(e.Value);
+                    if(e.Kind==PulseEvent.Cast&&e.Hit?.Cast?.Slot>=0&&d.Mode!=Mode.Local)
+                        ui.ReleaseCard(e.Hit.Cast.Slot,e.Hit.Cast.Skill);
+                    if(e.Kind==PulseEvent.Invalid&&e.Value>=0)ui.DenyCard(e.Value);
                     if(e.Kind==PulseEvent.Invalid)Message(e.Value switch
                     {
                         -3=>"后方没有空格",-2=>"换牌冷却中",-1=>"终式尚未蓄满",_=>"技能点不足"

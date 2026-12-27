@@ -57,7 +57,7 @@ namespace Neon.Pulse
         {
             if(index<4)
             {
-                float next=d.Mouse?(ink.Pointer.x-369)/615f:d.Mix[index]>=.999f?0:d.Mix[index]+.05f;
+                float next=d.Mouse?(ui.MenuPointer.x-369)/615f:d.Mix[index]>=.999f?0:d.Mix[index]+.05f;
                 SetLevel(index,next);return;
             }
             switch(index)

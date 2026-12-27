@@ -221,7 +221,7 @@ namespace Neon.Pulse
             float r=Min(w*.56f,h*.45f);
             float art=y+h*.438f;
             p.Disc(new(cx,art),r*.56f,Alpha(tint,.042f+.065f*heat));
-            Emblem(skill,cx,art,r);
+            if(pool||!Crossing(i))Emblem(skill,cx,art,r);
             Label(DuelTrim(skill.title,13),cx,y+h*.762f,22,Snow,C,true);
             string type=skill.Category switch
             {
@@ -252,7 +252,7 @@ namespace Neon.Pulse
             bool red=false,white=false,open=false;
             for (int i=0;i<8;i++)
             {
-                float x=i<6?70+i*180:1184+(i-6)*180;
+                float x=LoadoutX(i);
                 Skill card=DuelSlot(i);
                 DuelCard(i,card,x,236,166,214,false);
                 if (i>=6 || card==null) continue;
@@ -262,6 +262,7 @@ namespace Neon.Pulse
                 white|=card.Category==AttackKind.White;
                 if (card.Category==AttackKind.Blue || card.Category==AttackKind.Grey) utility++;
             }
+            TradeArt();
             PanelCut(70,476,893,166,Alpha(Deep,.94f));
             PanelCut(982,476,548,166,Alpha(Deck,.94f));
             int focus=Selected>=0 && Selected<8?Selected:d.Selection;

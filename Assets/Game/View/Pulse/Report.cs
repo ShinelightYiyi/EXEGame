@@ -36,9 +36,10 @@ namespace Neon.Pulse
             for(int i=0;i<fields.Length;i++)
             {
                 float y=300+54*i;
-                float enter=Reduced?1:1-Pow(1-Clamp01((d.Age-i*.018f)/.36f),3);
+                var count=motion.IsPlaying(tally)?motion.Sample(tally,i):Neon.MotionLab.MotionFrame.Rest;
+                float enter=Reduced?1:count.Progress;
                 RuleLine(113,y+27,580);
-                Label(fields[i],113,y,20,Fog);
+                Label(fields[i],113,y,20,Color.Lerp(Fog,Ice,count.Glow));
                 int n=Value(stats,i);
                 Label(RoundToInt(n*enter).ToString(),duel?534:694,y,22,i==2?Ice:Snow,R,true);
                 if(duel)

@@ -67,3 +67,20 @@ sealed class Wipe
 ## 初始化和检查
 
 Unity 批处理入口为 `-executeMethod Neon.MotionLab.Editor.MotionLibraryTools.EnsureDefaults`。只创建缺失资产，若路径被其他文件占用会安全终止。运行时无编辑器程序集依赖。Unity Test Runner 的 EditMode 中选择 `Neon.Motion.Tests`，覆盖并发错时、标记、跳过、减弱、曲线、验证和槽位复用。
+
+## 界面与手牌
+
+「动效时间轴」默认库里还有 6 条跨场景公用时间轴。旧库从「霓虹断层 → 补齐界面动效」补入未同名的条目。也可在时间轴点「补齐缺少的默认 ID」。二者都保留原有条目。场景已有的 11 种语义绑定继续独立工作。
+
+| 调用 ID | 播放位置 | 实际读取的通道 |
+| --- | --- | --- |
+| `menu.enter` | 打开菜单、配牌、训练与结算，默认 216 毫秒 | X、Y、缩放、透明度、分隔线行程与高亮 |
+| `menu.focus` | 选择项左侧菱形与短尾迹，默认 124 毫秒 | 行程、缩放、高亮 |
+| `deck.trade` | 交换两张主备牌的图案，默认 245 毫秒 | 行程、Y、缩放、高亮 |
+| `card.spend` | 已成功启动的手牌从原槽向上离场，默认 133 毫秒 | X、Y、缩放、透明度与拖尾 |
+| `card.denied` | 点数不足时只提示被按下的费用标，默认 172 毫秒 | X、高亮 |
+| `report.tally` | 结算项目计数，默认每项 360 毫秒，错开 18 毫秒 | 行程、高亮、分件数与间隔 |
+
+[InterfaceCues](../Assets/Game/View/Pulse/InterfaceCues.cs) 由界面持有。新界面打开后，父级位移和缩放会换算回鼠标坐标。键盘导航始终使用稳定的布局矩形，子卡牌上浮或交换不会改变按键顺序。上层位移限定为横向 80、纵向 64 设计像素，缩放为 0.91 至 1.06，最低不透明度为 8%。手牌上提只影响图案。补牌、格挡和命中继续读战斗刻。减弱动态时取消图案跨槽飞行、出牌上提、指示点滑动和数字滚动。
+
+`MotionDefaults.Catalog()` 返回完整的 17 个默认条目，`MotionDefaults.Create()` 仅返回原有 11 个场景语义，`MotionDefaults.Interface()` 返回 6 个界面条目。独立菜单可以用 `var h = player.Play(MotionIds.Panel)` 建立播放头，每次调用 `player.Tick(dt)` 后读取 `player.Sample(h)`。这些 API 不会替调用方确认选项或切换场景。

@@ -39,7 +39,7 @@ namespace Neon.Pulse
         }
         public void Enter()
         {
-            last=-1; chosen=-1;confirm=0;
+            StartMenu();last=-1; chosen=-1;confirm=0;
             System.Array.Clear(heat,0,heat.Length); System.Array.Clear(hover,0,hover.Length);
             if(d.Page is Panel.Loot or Panel.Presets or Panel.Route or Panel.Versus or Panel.Result or Panel.Recap)
                 deal=field.PlayCue(MotionIds.Deal);
@@ -59,10 +59,11 @@ namespace Neon.Pulse
             int id=Count++;
             var bounds=new Rect(x,y,w,h);
             Navigation.Add(bounds);
-            if(d.Mouse&&bounds.Contains(p.Pointer))Over=id;
+            if(d.Mouse&&bounds.Contains(p.LayerPointer))Over=id;
             // Combat hotkeys dispatch directly. A menu cursor left at zero
             // does not mean that the first hand slot is under the pointer.
             bool active=Selected==id&&(d.Page!=Panel.Field||d.Mouse);
+            if(active)GuideFocus(bounds);
             int index=id%heat.Length;
             heat[index]=MoveTowards(heat[index],active?1:0,Reduced?1:dt*11);
             f=heat[index];
@@ -91,7 +92,9 @@ namespace Neon.Pulse
             Label(title,155,88,40,Snow,L,true);
             Label(eyebrow,1530,75,18,Ice,R,true);
             Label(note,1530,109,18,Fog,R);
-            RuleLine(70,148,1460);
+            float edge=70+1460*(Reduced?1:entry.Progress);
+            RuleLine(70,148,edge-70);
+            if(entry.Glow>0)p.Diamond(new(edge,148),4,Alpha(Ice,Clamp01(entry.Glow)));
         }
         void Footer(string note="方向键选择     ENTER 确认     ESC 返回")
         {
@@ -107,13 +110,14 @@ namespace Neon.Pulse
         }
         public void Draw(float delta)
         {
-            dt=delta;Over=-1;Count=0;Navigation.Clear();
+            dt=delta;Over=-1;Count=0;sawFocus=false;Navigation.Clear();
             if(d.Page==Panel.Field)BattleHud();
-            else if(d.Page==Panel.Home)Title();
+            else if(d.Page==Panel.Home){Title();FocusArt();}
             else
             {
                 night.Draw(Time,d.Sector,Vector2.zero,true);
                 p.Rect(-500,-500,2600,1900,Alpha(Void,.76f));
+                OpenMenuLayer();
                 switch(d.Page)
                 {
                     case Panel.Resume:case Panel.ReplaceRun:ContinueRun();break;
@@ -138,6 +142,7 @@ namespace Neon.Pulse
                     case Panel.Mixer:Mixer();break;
                     default:Options();break;
                 }
+                FocusArt();p.EndLayer();
             }
             if(d.NoticeTime>0)
             {

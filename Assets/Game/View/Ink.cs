@@ -28,13 +28,31 @@ namespace Neon
         float lift,unitScale;
         bool upright;
         float opacity=1, localScale=1;
-        Vector2 offset;
+        Vector2 offset,layerOffset;
+        float layerScale=1,layerAlpha=1;
+        // A parent panel can move under the mouse while children deal or flip.
+        // Only the panel affects hitboxes. Hover and focus remain purely visual.
+        public Vector2 LayerPointer=>(Pointer-layerOffset)/layerScale;
+        public void Layer(Vector2 pivot,Vector2 move,float scale=1,float alpha=1)
+        {
+            layerScale=Mathf.Max(.01f,scale);
+            layerOffset=move+pivot*(1-layerScale);
+            layerAlpha=Mathf.Clamp01(alpha);
+            EndGroup();
+        }
+        public void EndLayer()
+        {
+            layerScale=layerAlpha=1;
+            layerOffset=default;
+            EndGroup();
+        }
         // One transient 2D transform per composed element, including its labels.
         public void Group(Vector2 pivot,Vector2 move,float scale=1,float alpha=1)
         {
-            localScale=scale;offset=move+pivot*(1-scale);opacity=Mathf.Clamp01(alpha);
+            localScale=scale*layerScale;offset=(move+pivot*(1-scale))*layerScale+layerOffset;
+            opacity=layerAlpha*Mathf.Clamp01(alpha);
         }
-        public void EndGroup(){offset=default;opacity=localScale=1;}
+        public void EndGroup(){offset=layerOffset;opacity=layerAlpha;localScale=layerScale;}
         public void FadeLabels(float factor)
         {
             for(int i=0;i<labels.Count;i++)
@@ -97,7 +115,7 @@ namespace Neon
             camera.orthographicSize=Screen.height*.5f/Scale;
             Margin=new Vector2((Screen.width-1600*Scale)*.5f,(Screen.height-900*Scale)*.5f);
             Pointer=(new Vector2(mouse.x,Screen.height-mouse.y)-Margin)/Scale;
-            lens=null;EndGroup();
+            lens=null;EndLayer();
             verts.Clear();triangles.Clear();colors.Clear();labels.Clear();ClearStamps();
         }
         public void End()

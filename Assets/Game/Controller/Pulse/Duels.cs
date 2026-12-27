@@ -100,6 +100,7 @@ namespace Neon.Pulse
                 }
                 string card=GetSlot(i);
                 SetSlot(i,GetSlot(d.Selection));SetSlot(d.Selection,card);
+                ui.Exchange(d.Selection,i);
                 changed=true;d.Selection=-1;CheckDeck();return;
             }
             if(i==11&&!between)

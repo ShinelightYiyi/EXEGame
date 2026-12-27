@@ -264,8 +264,10 @@ namespace Neon.Pulse
                 Emblem(card,x+78,766,79);
                 Label(card.title+(u.Upgrades.Contains(card.id)?" +":""),x+134,747,23,lit?Snow:Dust,L,true);
                 Label(Type(card.Category),x+134,786,16,tone);
-                p.Diamond(new(x+274,739),19,afford?Blue:Rule);
-                Label(card.cost.ToString(),x+274,739,19,Snow,C,true);
+                var reject=motion.IsPlaying(denied[slot])?motion.Sample(denied[slot]):Neon.MotionLab.MotionFrame.Rest;
+                float price=x+274+Clamp(reject.X,-10,10);
+                p.Diamond(new(price,739),19,Color.Lerp(afford?Blue:Rule,Crimson,reject.Glow));
+                Label(card.cost.ToString(),price,739,19,Snow,C,true);
                 if(target)Label("换牌",x+270,786,16,Ice,C,true);
                 else if(!afford)Label("差"+(card.cost-u.Sp)+"点",x+270,786,15,Fog,C);
             }
@@ -278,6 +280,7 @@ namespace Neon.Pulse
                 Gauge(x+77,779,150,4,1-(float)remaining/Max(1,duration),Ice);
             }
             p.EndGroup();
+            ReleasedArt(slot,x);
         }
 
     }

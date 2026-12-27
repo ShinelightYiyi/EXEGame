@@ -41,6 +41,7 @@ namespace Neon.Pulse
             ink=pen;audio=sound;d.Book=book;
             if(!d.Book){d.Book=ScriptableObject.CreateInstance<CombatBook>();SignalDefaults.Populate(d.Book);}
             d.ResetDeck();
+            LoadBindings();
             background=Application.runInBackground;
             field=new Playfield(ink,motion);
             ui=new PulseUI(ink,motion,field,d);
@@ -51,13 +52,13 @@ namespace Neon.Pulse
             d.Level=Mathf.Clamp(PlayerPrefs.GetInt("relay.cpu",1),0,2);
             motion.ReducedMotion=d.Reduced;motion.Strength=d.Power;
             SetRunSlot(Application.isBatchMode?new MemoryRunSlot():new LocalRunSlot());
-            InputSystem.onEvent+=GuardEdge;
+            InputSystem.onEvent+=CaptureEdge;
             Switch(Panel.Home);
         }
         public void Dispose()
         {
             net.Dispose(); Application.runInBackground=background;
-            InputSystem.onEvent-=GuardEdge;
+            InputSystem.onEvent-=CaptureEdge;
             if(tracked!=null)tracked.onTextInput-=Type;
         }
         void Switch(Panel page)
@@ -65,6 +66,7 @@ namespace Neon.Pulse
             d.Page=page;d.Age=0;d.Cursor=d.CardPage=0;d.Mouse=false;d.NoticeTime=0;d.Edit=-1;
             d.Selection=-1;entered=true;first=second=default;
             primary.Reset();secondary.Reset();
+            d.Swap=d.Swap2=false;
             if(page is Panel.Versus or Panel.Connect or Panel.Pairing or Panel.Room)field.UseStage(StageScene.Duel);
             else if(page is Panel.Practice)field.UseStage(StageScene.Practice);
             else if(page is Panel.Home or Panel.Presets)field.UseStage(StageScene.Skyline);
@@ -129,7 +131,7 @@ namespace Neon.Pulse
             ink.Begin(d.Mouse?location:new Vector2(-999,-999));
             TrackText();
             if(!Automated&&!Busy&&!entered&&!lostFocus)ProcessInput(delta,mouse);
-            guardA=guardB=false;
+            tapA=tapB=0;captured=Key.None;
             Driver?.Invoke(this);
             if(d.Mode==Mode.Network)Pump(delta);
             if(d.Reviewing)
@@ -206,9 +208,14 @@ namespace Neon.Pulse
                     if(index==2)OpenLibrary(Shelf.Browse);
                     break;
                 case Panel.Loot:
-                    if(index==d.Trip.Offers.Count+1){OpenLibrary(Shelf.Browse);break;}
-                    offer=index<d.Trip.Offers.Count?index:-1;
-                    if(offer>=0&&d.Trip.Deck.Count>=9){OpenLibrary(Shelf.Replace);break;}
+                    int n=d.Trip.Offers.Count;
+                    if(index==n+1){OpenLibrary(Shelf.Browse);break;}
+                    if(index>2*n+1)return;
+                    offer=index<n?index:index==n?-1:index-n-2;
+                    if(offer>=0&&(index>n+1||d.Trip.Deck.Count>=9))
+                    {
+                        OpenLibrary(Shelf.Replace);d.Selection=offer;break;
+                    }
                     if(offer>=0){ui.Confirm(offer);closing=true;}else ApplyOffer();
                     break;
                 case Panel.Route:
@@ -261,7 +268,11 @@ namespace Neon.Pulse
                     if(index==0)Mute();
                     if(index==1){motion.ReducedMotion=d.Reduced=!d.Reduced;PlayerPrefs.SetInt("relay.reduced",d.Reduced?1:0);}
                     if(index==2){d.Power=d.Power>=1.5f?.5f:d.Power+.25f;motion.Strength=d.Power;PlayerPrefs.SetFloat("relay.power",d.Power);}
-                    if(index==3)Go(parent);
+                    if(index==3)OpenBindings();
+                    if(index==4)Go(parent);
+                    break;
+                case Panel.Bindings:
+                    BindingClick(index);
                     break;
                 case Panel.Exit:
                     if(index==0)Switch(Panel.Home);
@@ -314,6 +325,7 @@ namespace Neon.Pulse
             if(d.Shelf==Shelf.Browse)return;
             if(d.Shelf==Shelf.Replace)
             {
+                if((uint)offer>=(uint)d.Trip.Offers.Count||d.Selection!=offer){Switch(shelfParent);return;}
                 if(d.Trip.Take(offer,i)){SaveNode();Go(SavedPage(d.Trip.Node));}
                 return;
             }
@@ -335,6 +347,10 @@ namespace Neon.Pulse
                 case Panel.Home:Switch(Panel.Exit);break;
                 case Panel.ReplaceRun:Switch(Panel.Presets);break;
                 case Panel.Settings:case Panel.Guide:Switch(parent);break;
+                case Panel.Bindings:
+                    if(d.Buttons.Listen>=0)d.Buttons.Listen=-1;
+                    else CloseBindings(false);
+                    break;
                 case Panel.Library:Switch(shelfParent);break;
                 case Panel.Recap:Go(Panel.Loot);break;
                 case Panel.Briefing:case Panel.Loot:case Panel.Route:case Panel.Workshop:
@@ -345,6 +361,7 @@ namespace Neon.Pulse
                     if(d.Mode==Mode.Network){net.Close();Application.runInBackground=background;}
                     d.Mode=Mode.Cpu;d.Side=0;d.InputDelay=1;Go(Panel.Versus);break;
                 case Panel.Loadout:Switch(loadoutParent);break;
+                case Panel.DeckShelf:LeaveDeckShelf();break;
                 default:Transition(Home);break;
             }
         }

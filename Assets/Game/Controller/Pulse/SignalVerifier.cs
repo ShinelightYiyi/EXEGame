@@ -20,6 +20,8 @@ namespace Neon.Pulse
         bool network,host,local,cpu,practice,done,keyboardMode,loss,risk,watched;
         Fight baseline;
         int challenge,resumes;
+        bool setup,compared;
+        float advanceAt;
         readonly MemoryRunSlot slot=new();
         Keyboard keyboard;
         Pilot actor;
@@ -31,23 +33,25 @@ namespace Neon.Pulse
             local=Array.IndexOf(args,"-signalLocal")>=0;
             cpu=Array.IndexOf(args,"-signalCpu")>=0;
             practice=Array.IndexOf(args,"-signalLab")>=0;
-            keyboardMode=Array.IndexOf(args,"-signalKeys")>=0;
+            setup=Array.IndexOf(args,"-signalSetup")>=0;
+            keyboardMode=setup||Array.IndexOf(args,"-signalKeys")>=0;
             loss=Array.IndexOf(args,"-signalLoss")>=0;
             risk=Array.IndexOf(args,"-signalRisk")>=0;
             challenge=loss?36:risk?24:7;
-            identity=loss?"Loss":risk?"Risk":network?(host?"Host":"Guest"):local?"Local":cpu?"Cpu":practice?"Lab":keyboardMode?"Keys":"Solo";
+            identity=setup?"Setup":loss?"Loss":risk?"Risk":network?(host?"Host":"Guest"):local?"Local":cpu?"Cpu":practice?"Lab":keyboardMode?"Keys":"Solo";
             directory=Path.Combine(Application.dataPath,"..","Verification",identity);
             Directory.CreateDirectory(directory);
             Application.runInBackground=true;
             game.LoopbackOnly=true;game.Port=29651;
             game.Automated=!keyboardMode;
             game.SetRunSlot(slot);
+            game.SetBindings(null);
             game.Driver=Drive;
             started=Time.realtimeSinceStartup;
             if(keyboardMode)
             {
                 keyboard=InputSystem.AddDevice<Keyboard>();keyboard.MakeCurrent();
-                game.Focus(true);game.Preview(null);
+                game.Focus(true);if(!setup)game.Preview(null);
             }
             Debug.Log("PULSE_VERIFY_START "+identity);
         }
@@ -69,6 +73,7 @@ namespace Neon.Pulse
             {
                 End(false,"timeout "+d.Page+" "+app.Link.Phase+" "+d.Status+" "+app.Link.LastError);return;
             }
+            if(setup){Setup();return;}
             if(keyboardMode){Keys();return;}
             if(d.Reviewing)
             {
@@ -123,7 +128,7 @@ namespace Neon.Pulse
             if(network||cpu||local){Duel();return;}
             if(d.Page==Panel.Field)return;
             if(d.Page==Panel.Loot&&d.Age>.17f)Snap("Deal");
-            if(d.Age>.49f)Snap(d.Page.ToString());
+            if(d.Age>.49f)Snap(d.Page==Panel.Library&&d.Shelf==Shelf.Replace?"Compare":d.Page.ToString());
             if(d.Age<.56f)return;
             switch(d.Page)
             {
@@ -139,19 +144,26 @@ namespace Neon.Pulse
                 case Panel.Recap:app.Activate(0);break;
                 case Panel.Loot:
                     if(risk&&resumes==0){Reload();break;}
+                    if(risk&&!compared){app.Activate(d.Trip.Offers.Count+2);break;}
                     app.Activate(0);break;
                 case Panel.Workshop:
                     if(risk&&stage==1&&resumes==1){Reload();break;}
                     if(stage==0){app.Activate(1);stage++;}else app.Activate(3);
                     break;
-                case Panel.Library:app.Activate(0);break;
+                case Panel.Library:
+                    if(d.Shelf==Shelf.Replace)
+                    {
+                        if(d.Selection!=0||d.Trip.Deck.Count!=6){End(false,"preview changed deck");break;}
+                        app.Back();compared=true;break;
+                    }
+                    app.Activate(0);break;
                 case Panel.Route:app.Activate(risk?1:0);break;
                 case Panel.Result:
                     if(!loss&&baseline==null)
                     {
                         baseline=d.Fight;game.Activate(2);return;
                     }
-                    End(watched&&(!risk||resumes==2)&&string.IsNullOrEmpty(slot.Data)&&d.Trip.Seed==challenge&&d.Trip.Node==(loss?Node.Lost:Node.Complete)&&d.Trip.Battles==4&&
+                    End(watched&&(!risk||resumes==2&&compared)&&string.IsNullOrEmpty(slot.Data)&&d.Trip.Seed==challenge&&d.Trip.Node==(loss?Node.Lost:Node.Complete)&&d.Trip.Battles==4&&
                         d.Trip.Totals.Damage==(loss?667:risk?859:720)&&d.Trip.Life==(loss?0:risk?77:90),
                         $"result={d.Trip.Node} seed={d.Trip.Seed} hp={d.Trip.Life} cards={d.Trip.Deck.Count} perfects={d.Trip.Totals.Perfect} damage={d.Trip.Totals.Damage}");break;
             }
@@ -162,6 +174,46 @@ namespace Neon.Pulse
             if(d.Saved==null||d.SlotIssue!=""){End(false,"save "+d.SlotIssue);return;}
             Debug.Log("PULSE_RESUME "+d.Page+" life="+d.Saved.life+" credits="+d.Saved.money+" deck="+d.Saved.deck.Length);
             resumes++;game.Back();
+        }
+        void Setup()
+        {
+            if(game.Busy||d.Age<.38f||d.Clock<advanceAt)return;
+            advanceAt=d.Clock+.32f;
+            switch(stage++)
+            {
+                case 0:game.Activate(4);break;
+                case 1:Snap("Settings");break;
+                case 2:game.Activate(3);break;
+                case 3:Snap("Controls");break;
+                case 4:game.Activate(2);game.Activate(3+(int)Command.Guard);break;
+                case 5:Snap("Listen");Tap(Key.G);break;
+                case 6:
+                    if(d.Buttons.Listen>=0||d.Buttons.Draft.Guard!="G"){End(false,"bind "+d.Buttons.Feedback);return;}
+                    Snap("Rebound");break;
+                case 7:game.Activate(1);break;
+                case 8:Snap("Pad");break;
+                case 9:game.Activate(13);break;
+                case 10:game.Back();break;
+                case 11:game.Activate(1);break;
+                case 12:game.Activate(0);break;
+                case 13:Snap("Pairing");break;
+                case 14:game.Activate(0);game.Activate(1);game.Activate(12);game.Activate(1);break;
+                case 15:advanceAt=d.Clock+1.3f;break;
+                case 16:Snap("Saved");break;
+                case 17:game.Back();game.Activate(9);game.Activate(12);game.Activate(1);break;
+                case 18:Snap("Overwrite");break;
+                case 19:game.Back();game.Activate(0);break;
+                case 20:
+                    if(d.Page!=Panel.Pairing||d.Main[0]!="guard"||d.Ready||!d.Keys.Toggle||d.Keys.Guard!="G")
+                    {End(false,"loadout "+d.Page+" "+d.Main[0]);return;}
+                    game.Preview(null);break;
+                case 21:Tap(Key.G);break;
+                case 22:Tap(Key.R);break;
+                case 23:Snap("Armed");break;
+                case 24:
+                    End(d.Swap&&d.Player.LastGuard>0&&string.IsNullOrEmpty(slot.Data),
+                        $"guard={d.Keys.Guard} at={d.Player.LastGuard} toggle={d.Swap} deck={d.Main[0]}");break;
+            }
         }
         void Keys()
         {

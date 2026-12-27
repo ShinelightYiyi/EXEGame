@@ -98,8 +98,8 @@ namespace Neon.Pulse
                 bool hot=field.GuardWindow(threat)&&field.CanGuard(me);
                 bool held=guard&&me.Guarding&&threat.At-me.GuardAt<r.guardTicks;
                 string name=threat.Kind==AttackKind.Basic?"白圈":guard?"红弧":"白刃";
-                string action=!guard?"立即移位":held?"格挡中":late?"已过窗口":hot?"F  现在格挡":
-                    field.GuardWindow(threat)?"动作未结束":"F  合环格挡";
+                string action=!guard?"立即移位":held?"格挡中":late?"已过窗口":hot?d.Keys.Guard+"  现在格挡":
+                    field.GuardWindow(threat)?"动作未结束":d.Keys.Guard+"  合环格挡";
                 string message=name+"    "+action;
                 Color hue=late&&!held?Dust:Of(threat.Kind);
                 p.Rect(663,108,274,39,hot?hue:Deep);
@@ -109,7 +109,7 @@ namespace Neon.Pulse
             else if(f.TargetAt>=0)
                 Label(f.Tick<f.TargetAt?"即将争夺":"灰格驻留 0.8 秒  +1 点",800,129,18,Fog,C,true);
             else if(d.Tip!="")Label(d.Tip,800,129,17,Fog,C);
-            else Label("F   格挡     /     白刃需移位",800,128,17,Dust,C);
+            else Label(d.Keys.Guard+"   格挡     /     白刃需移位",800,128,17,Dust,C);
 
             p.Rect(-300,685,2200,400,Void);
             p.Rect(70,683,1460,1,Rule);
@@ -150,12 +150,12 @@ namespace Neon.Pulse
             else Label(me.ShuffleEnd>0?"重洗中":"待重洗",1020,755,18,Fog);
             bool swap=Hit(1010,790,181,33,out _);
             p.Rect(1010,790,181,33,swap?Rule:Deck);
-            Label(d.Swap?"指定 U 或 I":me.SwapReady>f.Tick?"换牌 "+((me.SwapReady-f.Tick)/120f).ToString("0.0")+"s":"R    换牌",1100,806,17,d.Swap?Ice:Snow,C,true);
+            Label(d.Swap?"选择换牌槽":me.SwapReady>f.Tick?"换牌 "+((me.SwapReady-f.Tick)/120f).ToString("0.0")+"s":d.Keys.Swap+"    换牌",1100,806,17,d.Swap?Ice:Snow,C,true);
             bool can=me.Fuel>=r.ultMax;
             bool focus=Hit(1212,706,316,118,out _);
             PanelCut(1212,706,316,118,can?Blue:focus?Rule:Deep);
             Emblem(d.Book.ultimate,1264,761,80);
-            Label("Q    断层终式",1319,742,22,can?Snow:Fog,L,true);
+            Label(d.Keys.Ult+"    断层终式",1319,742,d.Keys.Ult.Length>1?18:22,can?Snow:Fog,L,true);
             if(can)Label("已满",1511,742,16,Snow,R,true);
             for(int i=0;i<r.ultMax;i++)
             {
@@ -167,14 +167,13 @@ namespace Neon.Pulse
             string help=d.Mode switch
             {
                 Mode.Training=>"T 重置     1 白圈     2 白刃     3 红弧     4 大招     TAB 试牌     ESC 暂停",
-                Mode.Drill=>"F 合环格挡      WASD 移位      U 出牌      T 重试      ENTER 跳过",
+                Mode.Drill=>d.Keys.Guard+" 合环格挡      "+d.Keys.Move+" 移位      "+d.Keys.Skill(0)+" 出牌      T 重试      ENTER 跳过",
                 Mode.Playback=>"致死前的最后 3 秒     /     ENTER 跳过",
-                Mode.Local=>"P1  WASD · J K · F · U I · Q      P2  手柄或方向键 · 小键盘 1 2 · 3 · 4 5 · 6",
-                Mode.Network or Mode.Cpu=>"WASD 移动    空格 冲刺    J / K 刀枪    F 格挡    U / I 出牌    R + U / I 换牌    Q 终式    按住 TAB 查看对方构筑",
-                _=>"WASD 移动      空格 冲刺      J 刀击      K 连射      F 格挡      U / I 出牌      R + U / I 换牌      Q 终式"
+                Mode.Network or Mode.Cpu=>d.Keys.Guide+(d.Keys.Pad?"    按住 SELECT 查看对方构筑":"    按住 TAB 查看对方构筑"),
+                _=>d.Keys.Guide
             };
             if(d.Reviewing){ReviewStrip();return;}
-            Label(help,72,870,17,Fog,L,true);
+            Label(help,72,870,help.Length>115?15:17,Fog,L,true);
             if(d.Mode!=Mode.Training&&d.Mode!=Mode.Local&&d.Mode!=Mode.Drill)
                 Label(d.Mode==Mode.Network?"ESC 离开":"ESC 暂停",1528,870,17,Dust,R,true);
             if(d.Mode==Mode.Drill&&d.NoticeTime<=0)
@@ -209,8 +208,8 @@ namespace Neon.Pulse
             bool lit=target||afford;
             PanelCut(x,705,305,119,focus?Rule:lit?Deck:Deep);
             p.Rect(x,705,292,3,target?Ice:afford?tone:Rule);
-            p.Rect(x+10,717,29,27,target?Ice:afford?Snow:Rule);
-            Label(slot==0?"U":"I",x+25,730,17,lit?Void:Snow,C,true);
+            p.Rect(x+7,717,38,27,target?Ice:afford?Snow:Rule);
+            Label(d.Keys.Skill(slot),x+26,730,d.Keys.Skill(slot).Length>2?13:16,lit?Void:Snow,C,true);
             if(card!=null)
             {
                 Emblem(card,x+78,766,79);

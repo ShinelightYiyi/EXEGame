@@ -46,7 +46,7 @@ namespace Neon.Pulse
         {
             Header("训练场","P R A C T I C E","免伤练习    /    可重复挑战");
             string[] lesson={"白圈  ·  完美格挡","白刃  ·  换格躲避","红弧  ·  格挡反击","自由训练"};
-            string[] key={"看白圈合拢，在最后 100 毫秒按 F。","白色实心刃会穿过格挡，用方向键离开。","挡住红色重炮赚到技能点，按 U 反击。","试放任意卡牌、大招，随时叫出预警。"};
+            string[] key={"看白圈合拢，在最后 100 毫秒按 "+d.Keys.Guard+"。","白色实心刃会穿过格挡，用方向键离开。","挡住红色重炮赚到技能点，按 "+d.Keys.Skill(0)+" 反击。","试放任意卡牌、大招，随时叫出预警。"};
             for(int i=0;i<4;i++)
             {
                 float y=198+i*129;
@@ -63,7 +63,7 @@ namespace Neon.Pulse
         {
             Header("操作指南","120 Hz    /    防守时机","格挡只在按下的瞬间启动");
             string[] name={"白圈    普通攻击","白刃    无法格挡","红弧    可挡技能","蓝色    增益","灰色    中立"};
-            string[] tip={"白圈闭合前 100 毫秒内按 F","锁定后离开高亮格","可格挡，先看清后续段","护盾、蓄能、后撤增幅","地形、争夺与移动方向"};
+            string[] tip={"白圈闭合前 100 毫秒内按 "+d.Keys.Guard,"锁定后离开高亮格","可格挡，先看清后续段","护盾、蓄能、后撤增幅","地形、争夺与移动方向"};
             AttackKind[] kinds={AttackKind.Basic,AttackKind.White,AttackKind.Red,AttackKind.Blue,AttackKind.Grey};
             for(int i=0;i<5;i++)
             {
@@ -72,12 +72,14 @@ namespace Neon.Pulse
                 Playfield.Stamp(p,new(123,y+48),kinds[i],20,Of(kinds[i]),i==0?.83f:1);
                 Label(name[i],175,y+47,22,Of(kinds[i]),L,true);Label(tip[i],414,y+47,18,Fog);
             }
-            string[] keys={"WASD  /  空格","J  /  K","F  /  中键","U  /  I","R + U 或 I","Q","TAB  /  ESC"};
+            var k=d.Keys;
+            string[] keys={k.Move+"  /  "+k[Command.Dash],k[Command.Blade]+"  /  "+k[Command.Shot],
+                k.Guard+"  /  中键",k.Skill(0)+"  /  "+k.Skill(1),k.Swap+(k.Toggle?" 再选槽":" + 槽位"),k.Ult,"TAB  /  ESC"};
             string[] desc={"移动一格  /  冲刺两格","三段刀击  /  按住连射","格挡，长按不重复","消耗技能点打出对应牌","指定弃牌，冷却 3 秒","终式，先红横斩再白纵切","牌组  /  暂停或退出"};
             for(int i=0;i<keys.Length;i++)
             {
                 float y=225+i*71;
-                Label(keys[i],849,y,20,Ice,L,true);Label(desc[i],1075,y,19,Snow);RuleLine(849,y+35,660);
+                Label(keys[i],849,y,keys[i].Length>12?15:20,Ice,L,true);Label(desc[i],1075,y,19,Snow);RuleLine(849,y+35,660);
             }
             Label("每 3 次有效普攻 +1 点，刀枪换手额外 +1 段。技能生效才为终式蓄能。",80,763,20,Snow);
             Button("返回",1250,735,258,61,"ESC");Footer();
@@ -94,8 +96,9 @@ namespace Neon.Pulse
                 Button("声音",x,232,702,70,d.Muted?"静音":"开启");
                 Button("减弱动态效果",x,322,702,70,d.Reduced?"已开启":"关闭");
                 Button("动效强度",x,412,702,70,RoundToInt(d.Power*100)+"%");
-                Button("返回",x,502,702,70,"ESC");
-                Label("减弱模式会停用震屏、镜头推进和大幅位移，保留所有攻击预警。",x,636,19,Dust);
+                Button("战斗按键",x,502,702,70,"P1   /   P2     键盘与手柄");
+                Button("返回",x,592,702,70,"ESC");
+                Label("减弱模式会停用震屏、镜头推进和大幅位移，保留所有攻击预警。",x,718,19,Dust);
             }
             else if(pause)
             {

@@ -130,7 +130,7 @@ namespace Neon.Pulse
             }
             RuleLine(120,567,738);
             Label("起手白圈     /     "+spec.normal.beats[0].power+" 伤     ·     "+(spec.normal.beats[0].tick*1000/120)+" ms",120,601,20,Fog);
-            Label(j.Sector switch{0=>"观察白圈闭合，按下 F 完美格挡获得 1 点。",1=>j.Danger?"浮游哨会在另一行支援。":"两次普攻后接红色重炮。",2=>"白刃纵切锁定列，横移一步离开。",_=>"留意终式蓄势，红色横扫后立刻横移。"},120,652,19,Dust);
+            Label(j.Sector switch{0=>"观察白圈闭合，按下 "+d.Keys.Guard+" 完美格挡获得 1 点。",1=>j.Danger?"浮游哨会在另一行支援。":"两次普攻后接红色重炮。",2=>"白刃纵切锁定列，横移一步离开。",_=>"留意终式蓄势，红色横扫后立刻横移。"},120,652,19,Dust);
             Label("本场起手",952,218,24,Snow,L,true);
             for(int i=0;i<2;i++)
             {
@@ -138,7 +138,7 @@ namespace Neon.Pulse
                 var card=j.Opening(i);
                 PanelCut(951,y,561,128,Deck);
                 Emblem(card,1026,y+65,97);
-                Label((i==0?"U":"I")+"     "+card.title,1109,y+41,24,Snow,L,true);
+                Label(d.Keys.Skill(i)+"     "+card.title,1109,y+41,24,Snow,L,true);
                 Label(card.cost+" 点    /    "+Type(card.Category),1109,y+88,18,Of(card.Category));
             }
             Label("持有模块",953,597,20,Fog,L,true);
@@ -174,26 +174,34 @@ namespace Neon.Pulse
         void Rewards()
         {
             var j=d.Trip;
-            Header("带走一张技能牌","区域肃清     /     +"+j.Revenue+" 信用点",j.Deck.Count+" / 9 张     ·     "+j.Life+" 生命");
-            for(int i=0;i<j.Offers.Count;i++)
+            var mix=j.Composition;
+            var rules=j.Book.rules;
+            bool full=mix.Count>=9;
+            int n=j.Offers.Count;
+            float start=91+(3-n)*241;
+            Header("战后选牌","区域肃清    /    +"+j.Revenue+" 信用点",
+                "生命   "+j.Life+" / "+j.Max+"       终式   "+j.Fuel+" / "+rules.ultMax);
+            Label("牌组   "+mix.Count+" / 9 张      红弧   "+mix.Red+"      白刃   "+mix.White+
+                "      起手能付   "+mix.Affordable+" 张",91,179,18,Fog,L,true);
+            Label("开场有 "+rules.startPoints+" 点     ·     普攻命中和完美格挡可攒点",1506,179,17,Dust,R);
+            if(n==0)Label("已收集全部技能，可跳过领取修复。",800,462,26,Snow,C,true);
+            for(int i=0;i<n;i++)RewardCard(j,i,start+i*482,mix,full);
+            if(chosen>=0 || j.Node!=Node.Spoils)return;
+
+            // Keep the established add, skip and browse indices. The optional
+            // swap row comes last for keyboard and controller navigation.
+            int skip=j.RewardHealing(true),take=j.RewardHealing(false);
+            Button(skip>0?"跳过  ·  恢复 "+skip+" 生命":"跳过选牌",91,741,328,57);
+            Button("查看牌组",1230,741,276,57,"TAB");
+            if(n>0)
             {
-                var s=d.Book.Find(j.Offers[i]);float x=91+i*482;
-                Color c=Of(s.Category);
-                Trio(i,x,211,451,498,out bool active);
-                Label(Type(s.Category),x+414,249,18,c,R,true);
-                p.Disc(new(x+226,374),109,Alpha(c,.045f));
-                p.Ring(new(x+226,374),112,1,Alpha(c,.36f));
-                Emblem(s,x+226,374,167);
-                Label(DuelTrim(s.title,19),x+36,519,32,Snow,L,true);
-                p.Diamond(new(x+388,519),24,Blue);Label(s.cost.ToString(),x+388,519,22,Snow,C,true);
-                Copy(s.description,x+36,571,19);
-                Label(active?"加入牌组     →":"生效     "+s.beats[0].tick+" 刻",x+36,667,17,active?Ice:Dust,L,true);
-                p.EndGroup();
+                Label("拿牌后   "+(j.Life+take)+" 生命       /       跳过后   "+(j.Life+skip)+" 生命",
+                    814,769,20,skip>take?Snow:Ice,C,true);
+                if(full)Label("牌组已满，选择新牌后再指定要换出的旧牌。",800,685,19,Ice,C,true);
+                else for(int i=0;i<n;i++)
+                    Button("替换旧牌",start+i*482,656,451,56,"保持 "+mix.Count+" 张      ["+(n+3+i)+"]");
             }
-            Button("跳过  ·  恢复 "+j.SkipHeal+" 生命",92,742,317);
-            if(j.DraftHeal>0)Label("拿牌或替换    ·    恢复 "+j.DraftHeal+" 生命",800,769,19,Ice,C,true);
-            Button("查看牌组",1230,742,275,55,"TAB");
-            Footer("每组只选一次     /     新牌从下一场开始参与循环");
+            Footer("选牌和替换均只领取一次     /     查看替换方案时可按 ESC 返回");
         }
         void Shop()
         {

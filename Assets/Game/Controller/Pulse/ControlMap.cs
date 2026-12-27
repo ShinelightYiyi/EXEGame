@@ -9,15 +9,33 @@ namespace Neon.Pulse
     public sealed partial class PulseGame
     {
         Keyboard tracked;
-        bool guardA,guardB;
+        int tapA,tapB;
+        Key captured;
         // Preserve a full press/release pair arriving between render frames.
         // Always discard the latch at frame end, even when guarding is illegal.
-        void GuardEdge(InputEventPtr input,InputDevice device)
+        void CaptureEdge(InputEventPtr input,InputDevice device)
         {
-            if(device is not Keyboard k||d.Page!=Panel.Field||lostFocus||
+            if(device is not Keyboard k||lostFocus||
                 !input.IsA<StateEvent>()&&!input.IsA<DeltaStateEvent>())return;
-            if(k.fKey.ReadValueFromEvent(input,out float a)&&a>.5f&&k.fKey.ReadValue()<.5f)guardA=true;
-            if(k.numpad3Key.ReadValueFromEvent(input,out float b)&&b>.5f&&k.numpad3Key.ReadValue()<.5f)guardB=true;
+            if(d.Page==Panel.Bindings&&d.Buttons.Listen>=0&&!d.Buttons.EditingPad&&captured==Key.None)
+            {
+                foreach(var key in k.allKeys)
+                    if(key.ReadValueFromEvent(input,out float value)&&value>.5f&&key.ReadValue()<.5f)
+                    {captured=key.keyCode;break;}
+            }
+            if(d.Page!=Panel.Field)return;
+            int EdgeMask(int seat)
+            {
+                int mask=0;
+                for(int i=0;i<12;i++)
+                {
+                    var key=k[controls.KeyAt(seat,(Command)i)];
+                    if(key.ReadValueFromEvent(input,out float v)&&v>.5f&&key.ReadValue()<.5f)mask|=1<<i;
+                }
+                return mask;
+            }
+            tapA|=EdgeMask(0);
+            if(d.Mode==Mode.Local)tapB|=EdgeMask(1);
         }
         void TrackText()
         {
@@ -50,20 +68,41 @@ namespace Neon.Pulse
             int oldX,oldY;
             public void Reset(){repeat=0;oldX=oldY=0;}
             public Order Poll(float dt,Keyboard k,Gamepad pad,Mouse mouse,ScreenData state,bool two,
-                int cell,bool opponent)
+                int cell,bool opponent,BattleBindings bindings,int pressed)
             {
+                int seat=two?1:0;
+                var hints=state.Buttons;
+                bool padHints=two?hints.Pad2:hints.Pad1;
                 bool shared=state.Mode==Mode.Local;
+                bool Press(Command cmd,bool held=false)
+                {
+                    var key=k?[bindings.KeyAt(seat,cmd)];
+                    var button=pad?[bindings.PadAt(seat,cmd)];
+                    bool tapped=(pressed&(1<<(int)cmd))!=0;
+                    if(tapped)padHints=false;
+                    if(Down(button))padHints=true;
+                    return tapped||Down(button)||held&&(key?.isPressed==true||button?.isPressed==true);
+                }
                 var dpad=pad?.dpad;
                 var stick=pad==null?Vector2.zero:pad.leftStick.ReadValue();
                 bool left=Held(dpad?.left)||stick.x<-.45f;
                 bool right=Held(dpad?.right)||stick.x>.45f;
                 bool up=Held(dpad?.up)||stick.y>.45f;
                 bool down=Held(dpad?.down)||stick.y<-.45f;
+                if(pad==null)padHints=false;
+                else if(left||right||up||down)padHints=true;
                 if(k!=null)
                 {
-                    if(!two){left|=Held(k.aKey);right|=Held(k.dKey);up|=Held(k.wKey);down|=Held(k.sKey);}
-                    if(two||!shared)
-                    {left|=Held(k.leftArrowKey);right|=Held(k.rightArrowKey);up|=Held(k.upArrowKey);down|=Held(k.downArrowKey);}
+                    bool Move(Command cmd,Key alias)
+                    {
+                        var key=k[bindings.KeyAt(seat,cmd)];
+                        bool extra=!shared&&bindings.Free(alias,1)&&Held(k[alias]);
+                        bool tapped=(pressed&(1<<(int)cmd))!=0;
+                        if(tapped||extra)padHints=false;
+                        return key.isPressed||tapped||extra;
+                    }
+                    left|=Move(Command.Left,Key.LeftArrow);right|=Move(Command.Right,Key.RightArrow);
+                    up|=Move(Command.Up,Key.UpArrow);down|=Move(Command.Down,Key.DownArrow);
                 }
                 int x=(right?1:0)-(left?1:0),y=(down?1:0)-(up?1:0);
                 if(x!=0&&y!=0)
@@ -72,14 +111,16 @@ namespace Neon.Pulse
                 }
                 if(two)x=-x;
                 bool middle=Down(mouse?.middleButton);
-                bool block=Down(pad?.leftShoulder)||Down(two?k?.numpad3Key:k?.fKey)||middle;
-                bool dash=Down(pad?.buttonSouth)||(two?Down(k?.numpad0Key):Down(k?.spaceKey)||Down(k?.leftShiftKey));
-                bool ult=Down(pad?.rightTrigger)||Down(two?k?.numpad6Key:k?.qKey);
-                bool swap=Held(pad?.leftTrigger)||Held(two?k?.numpad7Key:k?.rKey)||!two&&state.Swap;
-                bool first=Down(pad?.buttonWest)||Down(two?k?.numpad4Key:k?.uKey);
-                bool second=Down(pad?.buttonNorth)||Down(two?k?.numpad5Key:k?.iKey);
-                bool blade=Down(pad?.buttonEast)||Down(two?k?.numpad1Key:k?.jKey);
-                bool shot=Held(pad?.rightShoulder)||Held(two?k?.numpad2Key:k?.kKey);
+                bool block=Press(Command.Guard)||middle;
+                bool dash=Press(Command.Dash)||!two&&Down(k?.leftShiftKey)&&bindings.Free(Key.LeftShift,shared?2:1);
+                bool ult=Press(Command.Ultimate);
+                ref bool armed=ref(two?ref state.Swap2:ref state.Swap);
+                bool toggle=bindings.Toggle(seat);
+                bool modifier=Press(Command.Swap,!toggle);
+                if(toggle&&modifier)armed=!armed;
+                bool swap=armed||!toggle&&modifier;
+                bool first=Press(Command.First),second=Press(Command.Second);
+                bool blade=Press(Command.Blade),shot=Press(Command.Shot,true);
                 bool clicked=false;
                 if(mouse!=null)
                 {
@@ -97,6 +138,8 @@ namespace Neon.Pulse
                         x=Math.Sign(dx);y=Math.Sign(dy);dash|=alt;clicked=true;
                     }
                 }
+                if(two)hints.Pad2=padHints;
+                else hints.Pad1=padHints&&!middle&&!clicked;
                 repeat-=dt*Fight.Hz;
                 bool step=(x!=0||y!=0)&&(clicked||x!=oldX||y!=oldY||
                     repeat<=0&&!ult&&!first&&!second&&!blade);
@@ -110,7 +153,7 @@ namespace Neon.Pulse
                 if(ult)return new Order(Act.Finish);
                 if(first||second)
                 {
-                    if(!two)state.Swap=false;
+                    armed=false;
                     return new Order(first?swap?Act.SwapLeft:Act.Left:swap?Act.SwapRight:Act.Right);
                 }
                 if(blade)return new Order(Act.Blade);
@@ -121,6 +164,7 @@ namespace Neon.Pulse
         void ProcessInput(float dt,Mouse mouse)
         {
             var k=Keyboard.current;var pad=Gamepad.current;
+            if(d.Page==Panel.Bindings&&d.Buttons.Listen>=0){RecordBinding(k,pad);return;}
             if(Down(k?.mKey))Mute();
             bool escape=Down(k?.escapeKey)||Down(pad?.startButton);
             bool confirm=Down(k?.enterKey)||Down(k?.numpadEnterKey);
@@ -185,8 +229,8 @@ namespace Neon.Pulse
                     p1=all.Count>1?all[0]:null;p2=all.Count>0?all[all.Count-1]:null;
                 }
                 float speed=d.PlayingDuel?1:d.Book.feel.pace*(d.Slow?.75f:1);
-                Queue(ref first,guardA?new Order(Act.Guard):primary.Poll(dt*speed,k,p1,mouse,d,false,hover,other));
-                if(d.Mode==Mode.Local)Queue(ref second,guardB?new Order(Act.Guard):secondary.Poll(dt,k,p2,null,d,true,-1,false));
+                Queue(ref first,primary.Poll(dt*speed,k,p1,mouse,d,false,hover,other,controls,tapA));
+                if(d.Mode==Mode.Local)Queue(ref second,secondary.Poll(dt,k,p2,null,d,true,-1,false,controls,tapB));
                 return;
             }
             if(Down(pad?.buttonEast)){Back();return;}
@@ -202,7 +246,9 @@ namespace Neon.Pulse
                 if(Down(k?.pageUpKey)||Down(pad?.leftShoulder)||wheel>0){TurnPage(-1);return;}
                 if(Down(k?.pageDownKey)||Down(pad?.rightShoulder)||wheel<0){TurnPage(1);return;}
             }
-            int step=d.Page==Panel.Library?3:d.Page==Panel.Loadout?6:1;
+            int step=d.Page==Panel.Library?3:d.Page==Panel.Loadout?6:
+                d.Page==Panel.DeckShelf&&d.DeckShelf.Confirm<0&&d.Cursor<6?2:
+                d.Page==Panel.Bindings&&d.Cursor>=3&&d.Cursor<(d.Buttons.EditingPad?11:15)?2:1;
             if(left||right||up||down)
             {
                 d.Mouse=false;

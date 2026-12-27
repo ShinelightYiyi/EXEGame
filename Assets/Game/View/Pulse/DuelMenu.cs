@@ -288,9 +288,13 @@ namespace Neon.Pulse
             Label(d.PeerReady?"对方已准备":"对方未准备",1250,594,18,d.PeerReady?Ice:Dust,L,true);
             bool problem=!string.IsNullOrEmpty(d.Detail);
             Button(d.Ready?"已准备":"确认准备",70,682,330,63,who,!problem&&!d.Ready,problem||d.Ready);
-            Button(interval?"还原牌组":"重置牌组",415,682,226,63,"",false,d.Ready);
+            Button(interval?"还原牌组":"系统预设",415,682,226,63,"",false,d.Ready);
             Button(interval?"退出对战":"返回",1304,682,226,63,"ESC");
-            if (!interval) Button("打开牌池",656,682,304,63,SlotName(d.Selection),false,d.Ready||d.Selection<0);
+            if (!interval)
+            {
+                Button("打开牌池",656,682,304,63,SlotName(d.Selection),false,d.Ready||d.Selection<0);
+                Button("我的牌组",975,682,314,63,"本机收藏",false,d.Ready);
+            }
             if (problem) Label(DuelTrim(d.Detail,126),70,781,19,Rose,L,true);
             else if (interval) Label("倒计时结束时，未确认的改动不会带入下一局。",70,781,17,Fog);
             else Label("主牌和备牌均不可重复。",70,781,17,Fog);

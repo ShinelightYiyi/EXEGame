@@ -165,17 +165,23 @@ namespace Neon.Pulse
                 int p=Next(other.Count);Offers.Add(other[p].id);other.RemoveAt(p);
             }
         }
+        public bool CanTake(int offer,int replace=-1)
+        {
+            if(Node!=Node.Spoils || offer< -1 || offer>=Offers.Count)return false;
+            if(offer==-1)return replace==-1;
+            return replace==-1?Deck.Count<9:(uint)replace<(uint)Deck.Count;
+        }
+        public int RewardHealing(bool skip)=>Math.Min(Math.Max(0,Max-Life),skip?SkipHeal:DraftHeal);
+
         public bool Take(int offer,int replace=-1)
         {
-            if(Node!=Node.Spoils||offer>=Offers.Count)return false;
-            if(offer<0)Life=Math.Min(Max,Life+SkipHeal);
-            else if(replace>=0&&replace<Deck.Count)
+            if(!CanTake(offer,replace))return false;
+            if(replace>=0)
             {
                 Enhanced.Remove(Deck[replace]);Deck[replace]=Offers[offer];
             }
-            else if(Deck.Count<9)Deck.Add(Offers[offer]);
-            else return false;
-            if(offer>=0)Life=Math.Min(Max,Life+DraftHeal);
+            else if(offer>=0)Deck.Add(Offers[offer]);
+            Life+=RewardHealing(offer<0);
             Node=Sector==1?Node.Shop:Node.Route;return true;
         }
         public bool Repair()

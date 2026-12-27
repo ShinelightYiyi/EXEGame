@@ -19,14 +19,15 @@ namespace Neon.Pulse
             field.DrawPointTrails();
             if(d.Reviewing){ReviewStrip();return;}
             RuleLine(70,850,1460);
-            Label("P1     WASD    空格 冲刺    F 格挡    J / K 刀枪    U / I 出牌    R 换牌    Q 终式",70,876,16,Fog,L,true);
-            Label("P2     方向键    0 冲刺    3 格挡    1 / 2 刀枪    4 / 5 出牌    7 换牌    6 终式",830,876,16,Fog,L,true);
+            Label("P1     "+d.Keys.Compact,70,876,d.Keys.Compact.Length>68?13:15,Fog,L,true);
+            Label("P2     "+d.Buttons.Two.Compact,830,876,d.Buttons.Two.Compact.Length>68?13:15,Fog,L,true);
             if(d.Countdown>0||motion.IsPlaying(field.Ready))Opening();
             if(field.Result>0)Closing();
         }
         void SharedStatus(Unit u,float x,bool right)
         {
             var f=d.Fight;var r=f.Rules;var h=field.Threat(u);
+            var keys=right?d.Buttons.Two:d.Keys;
             Label("P"+(u.Id+1)+"     "+u.Sp+"/"+r.maxPoints,x,711,18,Ice,L,true);
             for(int i=0;i<r.maxPoints;i++)
             {
@@ -44,7 +45,7 @@ namespace Neon.Pulse
                 Color tint=Of(h.Kind);
                 p.Rect(x+406,694,292,34,hot?tint:Deep);
                 Label(!h.Blockable?"白刃    移位":field.InputLeft(h)<0?"已过窗口":hot?
-                    "现在格挡    "+(right?"3":"F"):u.Guarding?"格挡中":h.Kind==AttackKind.Red?"红弧    可挡":"白圈    合环格挡",
+                    "现在格挡    "+keys.Guard:u.Guarding?"格挡中":h.Kind==AttackKind.Red?"红弧    可挡":"白圈    合环格挡",
                     x+552,711,18,hot?Void:tint,C,true);
                 Gauge(x+406,727,292,2,1-(float)(h.At-f.Tick)/Max(1,h.At-h.Warn),tint);
             }
@@ -65,7 +66,7 @@ namespace Neon.Pulse
                 if(s!=null)
                 {
                     Emblem(s,start+39,790,61);
-                    Label(right?(4+i).ToString():i==0?"U":"I",start+83,767,17,ready?Snow:Dust,L,true);
+                    Label(keys.Skill(i),start+83,767,17,ready?Snow:Dust,L,true);
                     Label(s.cost+" 点",start+180,767,16,Ice,R,true);
                     Label(s.title,start+82,804,20,ready?Snow:Dust,L,true);
                 }
@@ -74,12 +75,12 @@ namespace Neon.Pulse
             bool swap=!right&&Hit(x+418,741,102,92,out _)&&d.Mouse;
             bool ult=!right&&Hit(x+527,741,172,92,out _)&&d.Mouse;
             PanelCut(x+418,741,102,92,swap?Rule:Deep);
-            Label(right?"7":"R",x+468,767,18,Fog,C,true);
+            Label(keys.Swap,x+468,767,18,Fog,C,true);
             Label(u.SwapReady>f.Tick?((u.SwapReady-f.Tick)/120f).ToString("0.0")+" s":
-                !right&&d.Swap?"指定槽":"换牌",x+468,804,17,Ice,C,true);
+                (right?d.Swap2:d.Swap)?"指定槽":"换牌",x+468,804,17,Ice,C,true);
             bool full=u.Fuel>=r.ultMax;
             PanelCut(x+527,741,172,92,full?Blue:ult?Rule:Deck);
-            Label((right?"6":"Q")+"    终式   "+u.Fuel+"/"+r.ultMax,x+613,775,18,Snow,C,true);
+            Label(keys.Ult+"    终式   "+u.Fuel+"/"+r.ultMax,x+613,775,18,Snow,C,true);
             Gauge(x+544,802,138,7,(float)u.Fuel/r.ultMax,full?Snow:Ice);
         }
         void PublicPanel()

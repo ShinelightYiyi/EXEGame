@@ -48,6 +48,8 @@ namespace Neon.Pulse
             {
                 if(automated==value)return;
                 automated=value;
+                if(value)SetBindings(null);
+                else LoadBindings();
                 SetRunSlot(value||Application.isBatchMode?new MemoryRunSlot():new LocalRunSlot());
             }
         }

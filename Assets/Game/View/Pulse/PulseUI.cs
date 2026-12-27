@@ -118,7 +118,11 @@ namespace Neon.Pulse
                     case Panel.Briefing:Brief();break;
                     case Panel.Route:Routes();break;
                     case Panel.Loot:Rewards();break;
-                    case Panel.Library:Library();break;
+                    case Panel.Library:
+                        if(d.Mode==Mode.Journey&&d.Shelf==Shelf.Replace)CompareDraft();
+                        else Library();
+                        break;
+                    case Panel.DeckShelf:SavedDecks();break;
                     case Panel.Workshop:Shop();break;
                     case Panel.Recap:case Panel.Result:Summary();break;
                     case Panel.Versus:Versus();break;
@@ -126,6 +130,7 @@ namespace Neon.Pulse
                     case Panel.Pairing:case Panel.Interval:case Panel.Loadout:Loadout();break;
                     case Panel.Practice:Practice();break;
                     case Panel.Guide:Guide();break;
+                    case Panel.Bindings:Bindings();break;
                     default:Options();break;
                 }
             }

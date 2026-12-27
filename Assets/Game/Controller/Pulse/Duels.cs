@@ -60,6 +60,7 @@ namespace Neon.Pulse
                 return;
             }
             if(d.Page==Panel.Room){Back();return;}
+            if(d.Page==Panel.DeckShelf){ShelfClick(i);return;}
             if(d.Page==Panel.Loadout)
             {
                 if(i<d.Book.skills.Count)
@@ -74,6 +75,7 @@ namespace Neon.Pulse
             }
             if(i==10){Back();return;}
             if(d.Ready)return;
+            if(i==12){OpenDeckShelf();return;}
             bool between=d.Page==Panel.Interval;
             if(i>=0&&i<8)
             {
@@ -220,7 +222,11 @@ namespace Neon.Pulse
             }
             if(phase==DuelPhase.Reconnecting)
             {
-                if(change)keepPairing=d.Page==Panel.Pairing||d.Page==Panel.Loadout;
+                if(change)
+                {
+                    keepPairing=d.Page is Panel.Pairing or Panel.Loadout or Panel.DeckShelf;
+                    d.DeckShelf.Confirm=-1;
+                }
                 settling=false;d.Countdown=0;d.Rejoin=d.Paused=true;
                 int seconds=net.ReconnectSecondsLeft;
                 d.Status=seconds>0?"等待重连    "+seconds+" 秒":

@@ -74,15 +74,17 @@ namespace Neon.Pulse
             var f=new Fight(d.Book,6,false,true);
             f.AddHero(0,6,index==2?new[]{"arc","guard","volta","tag"}:d.Book.deck);
             f.AddEnemy(index==2?1:0,6);
-            d.Status=index switch
-            {
-                0=>"白圈闭合时按 F，完美格挡获得 1 点。",
-                1=>"白刃无法格挡。看到实心标记后，离开它所在的格子。",
-                _=>"按 F 完美挡住红色重炮，再按 U 打出光轨斩。"
-            };
-            StartField(f);
             drillAt=57;passed=guardSuccess=0;
+            d.Status=LessonHint();
+            StartField(f);
         }
+        string LessonHint()=>d.Lesson switch
+        {
+            0=>"白圈闭合时按 "+d.Keys.Guard+"，完美格挡获得 1 点。",
+            1=>"白刃无法格挡。看到实心标记后，离开它所在的格子。",
+            _=>guardSuccess>0?"完美格挡 +1 点    /    对准敌人所在行，按 "+d.Keys.Skill(0)+" 反击。":
+                "按 "+d.Keys.Guard+" 完美挡住红色重炮，再按 "+d.Keys.Skill(0)+" 打出光轨斩。"
+        };
         void NextLesson()
         {
             if(d.Lesson<2)Transition(()=>Lesson(d.Lesson+1));
@@ -104,7 +106,7 @@ namespace Neon.Pulse
                 if(e.Kind==PulseEvent.Perfect&&e.Source==0)
                 {
                     if(d.Lesson==0)passed=f.Tick+98;
-                    if(d.Lesson==2){guardSuccess=f.Tick; d.Status="完美格挡 +1 点    /    对准敌人所在行，按 U 反击。";}
+                    if(d.Lesson==2){guardSuccess=f.Tick; d.Status=LessonHint();}
                 }
                 if(e.Kind==PulseEvent.Strike&&e.Source==1&&d.Lesson==1&&!e.Hit.Hits(f.A))
                     passed=f.Tick+98;
@@ -234,7 +236,7 @@ namespace Neon.Pulse
                 {
                     int ticks=f.Tick-d.Player.LastGuard;
                     d.LastTiming=ticks;stopAt=f.Tick;
-                    d.Status=!e.Hit.Blockable?"白刃要换格，不能格挡。":ticks>90?"漏挡，白圈合拢时按 F。":
+                    d.Status=!e.Hit.Blockable?"白刃要换格，不能格挡。":ticks>90?"漏挡，白圈合拢时按 "+d.Keys.Guard+"。":
                         (perfect?"完美格挡":ordinary?"普通格挡":"过早")+
                         "    /    提前 "+Mathf.RoundToInt(ticks*1000/120f)+" ms";
                 }

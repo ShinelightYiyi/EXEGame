@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a236c127a1934f74f9cfd733019c3cbf, type: 3}
+  m_Name: JourneyClear
+  m_EditorClassIdentifier: Neon.Motion::Neon.MotionLab.StageSequenceAsset
+  sequence:
+    id: journey.clear
+    title: "远征胜利 · 信号回流"
+    bpm: 120
+    steps:
+    - key: home
+      motion: ""
+      action: 1
+      at: 0
+      beats: 1.17
+      strength: 0.87
+      follow: 1
+      right: 0
+      cell: 0
+    - key: lift
+      motion: ""
+      action: 3
+      at: 0.19
+      beats: 1.15
+      strength: 0.71
+      follow: 1
+      right: 0
+      cell: 0
+    - key: breath
+      motion: ""
+      action: 2
+      at: 0.29
+      beats: 0.84
+      strength: 0.78
+      follow: 1
+      right: 0
+      cell: 0
+    - key: rails
+      motion: "point.gain"
+      action: 0
+      at: 0.17
+      beats: 1.17
+      strength: 1
+      follow: 1
+      right: 0
+      cell: 0

@@ -25,6 +25,7 @@ namespace Neon.MotionLab.Editor
         readonly List<string> ids=new List<string>();
         MotionPlayer player;
         MotionLibrary motions;
+        StageSequenceAsset bossArrival,journeyClear;
         string[] clipNames,directionNames;
         string issue,motionIssue;
         Vector2 scroll,sceneScroll;
@@ -54,12 +55,15 @@ namespace Neon.MotionLab.Editor
         void UndoChanged(){RefreshMotions();Repaint();}
         void RefreshMotions()
         {
+            const string folder="Assets/Game/Motion/Resources/";
+            bossArrival=AssetDatabase.LoadAssetAtPath<StageSequenceAsset>(folder+StageStyle.BossEntryResource+".asset");
+            journeyClear=AssetDatabase.LoadAssetAtPath<StageSequenceAsset>(folder+StageStyle.VictoryResource+".asset");
             motions=AssetDatabase.LoadAssetAtPath<MotionLibrary>(MotionLibrary.AssetPath);
             motionRevision=motions?EditorUtility.GetDirtyCount(motions):0;
             motionIssue=motions?motions.Error():null;
             clips.Clear();ids.Clear();
             if(motions&&motions.clips!=null)Register(motions.clips);
-            Register(MotionDefaults.Create());
+            Register(MotionDefaults.Catalog());
             player=new MotionPlayer(clips.Values,false);
             clipNames=new string[ids.Count];
             for(int i=0;i<ids.Count;i++)clipNames[i]=clips[ids[i]].name+"    "+ids[i];
@@ -243,7 +247,7 @@ namespace Neon.MotionLab.Editor
                 copyMode=EditorGUILayout.Popup(copyMode,CopyModes);
                 using(new EditorGUI.DisabledScope(targets==0||issue!=null))
                     if(GUILayout.Button("同步到选中场景",GUILayout.Height(26)))Sync();
-                EditorGUILayout.HelpBox("同步会覆盖目标中选定的内容。可撤销，后续编辑互不影响。",MessageType.None);
+                EditorGUILayout.HelpBox("同步会覆盖目标中选定的内容，可撤销。动效同步包含远征编排引用，共用同一资产的场景会一起更新。",MessageType.None);
                 EditorGUILayout.EndScrollView();
             }
         }
@@ -366,7 +370,12 @@ namespace Neon.MotionLab.Editor
             {
                 Record("调整战场自动演出");s.skipAutoDirection=skip;Dirty();
             }
-            EditorGUILayout.HelpBox("自动演出用于远征入场和非对战大招。关闭后仍可用代码调用。减弱动态时全部停用。",MessageType.None);
+            EditorGUILayout.HelpBox("自动演出用于远征入场、胜利结算和非对战大招。关闭后仍可手动调用。减弱动态时停用自动编排。",MessageType.None);
+            if((uint)s.scene<4)
+            {
+                SequenceSlot(s,false,ref s.entrySequence,ref s.skipEntrySequence,bossArrival);
+                SequenceSlot(s,true,ref s.victorySequence,ref s.skipVictorySequence,journeyClear);
+            }
             GUILayout.Label("预览目标",EditorStyles.boldLabel);
             reel.Right=EditorGUILayout.Toggle("站在右侧",reel.Right);
             reel.Cell=EditorGUILayout.IntSlider("队内格号",reel.Cell,0,15);
@@ -376,6 +385,45 @@ namespace Neon.MotionLab.Editor
             Direction("推进镜头",StageCue.Push,s,ref s.pushPercent,3,"放大  %",ref s.pushMotion);
             Direction("逐排升降",StageCue.Wave,s,ref s.wavePixels,8,"波幅  px",ref s.waveMotion);
             EditorGUILayout.HelpBox("数值 0 采用默认值。可以绑定动效的「行程」轨道调整节奏，忽略震动、位移和标记。",MessageType.None);
+        }
+        void SequenceSlot(StageStyle style,bool victory,ref StageSequenceAsset value,ref bool disabled,StageSequenceAsset sample)
+        {
+            GUILayout.Space(6);
+            string title=victory?"远征胜利":"远征入场";
+            float cap=style.SequenceLimit(victory,player);
+            GUILayout.Label($"{title}    /    上限 {cap*1000:0} ms",EditorStyles.boldLabel);
+            var chosen=(StageSequenceAsset)EditorGUILayout.ObjectField("自定义编排",value,typeof(StageSequenceAsset),false);
+            if(chosen!=value)
+            {
+                Record("切换"+title+"编排");value=chosen;disabled=false;Dirty();
+            }
+            var resolved=value?value:sample;
+            string status=disabled?"已停用":value?"使用指定资产":victory?"默认 · 每次远征胜利":"默认 · 仅首领入场，普通战为短波";
+            if(style.skipAutoDirection)status+="  /  自动演出已关闭";
+            GUILayout.Label(status,EditorStyles.miniLabel);
+            if(resolved&&!disabled)
+            {
+                var problem=style.SequenceError(resolved.sequence,victory,player,out var seconds);
+                if(problem!=null)EditorGUILayout.HelpBox(problem+" 运行时会跳过该编排。",MessageType.Warning);
+                else GUILayout.Label($"{resolved.sequence.title}    {seconds*1000:0} ms",EditorStyles.miniLabel);
+            }
+            else if(!disabled)EditorGUILayout.HelpBox("示例资产缺失，请指定自定义编排。",MessageType.Warning);
+            using(new EditorGUILayout.HorizontalScope())
+            {
+                using(new EditorGUI.DisabledScope(!resolved))
+                    if(GUILayout.Button("编辑与预览"))StageSequenceWindow.Edit(resolved);
+                using(new EditorGUI.DisabledScope(disabled))
+                    if(GUILayout.Button("清除并停用"))
+                    {
+                        Record("清除"+title+"编排");value=null;disabled=true;Dirty();
+                    }
+                using(new EditorGUI.DisabledScope(!disabled&&!value))
+                    if(GUILayout.Button("恢复默认"))
+                    {
+                        Record("恢复"+title+"编排");value=null;disabled=false;Dirty();
+                    }
+            }
+            GUILayout.Space(4);
         }
         void Direction(string name,StageCue cue,StageStyle style,ref float value,float max,string label,ref string id)
         {

@@ -35,6 +35,12 @@ namespace Neon.MotionLab
         // Optional stage directions. Zero and null keep old six-scene assets valid.
         public float focusPixels,pushPercent,wavePixels;
         public bool skipAutoDirection;
+        // Missing fields in existing profiles inherit the bundled examples.
+        // A disabled slot is distinct from an unassigned (inherited) one.
+        public StageSequenceAsset entrySequence,victorySequence;
+        public bool skipEntrySequence,skipVictorySequence;
+        public const string BossEntryResource="Neon/BossArrival", VictoryResource="Neon/JourneyClear";
+        public const float EntryLimit=.42f,VictoryLimit=.72f;
         public string focusMotion="",pushMotion="",waveMotion="";
         public List<StageBinding> bindings=DefaultBindings();
         [NonSerialized] internal MotionPlayer player;
@@ -71,6 +77,11 @@ namespace Neon.MotionLab
                 skipAutoDirection=other.skipAutoDirection;
             }
             if(!motions)return;
+            if((uint)scene<4 && (uint)other.scene<4)
+            {
+                entrySequence=other.entrySequence;victorySequence=other.victorySequence;
+                skipEntrySequence=other.skipEntrySequence;skipVictorySequence=other.skipVictorySequence;
+            }
             focusMotion=other.focusMotion;pushMotion=other.pushMotion;waveMotion=other.waveMotion;
             bindings=new List<StageBinding>(Semantics.Count);
             if(other.bindings==null)return;
@@ -110,6 +121,28 @@ namespace Neon.MotionLab
             StageCue.Wave=>MotionRules.In(wavePixels,.001f,8)?wavePixels:6,
             _=>0
         };
+        public bool AllowsSequence(bool victory)=>(uint)scene<4 && !skipAutoDirection &&
+            !(victory?skipVictorySequence:skipEntrySequence);
+
+        public float SequenceLimit(bool victory,MotionPlayer available)
+        {
+            if(victory)return VictoryLimit;
+            if(available==null)return 0;
+            return Mathf.Min(EntryLimit,available.Resolve(Id(MotionIds.Opening))?.Length??0);
+        }
+
+        public string SequenceError(StageSequence take,bool victory,MotionPlayer available,out float length)
+        {
+            length=0;
+            if(take==null)return "编排内容为空。";
+            var error=take.Error(this,available);
+            if(error!=null)return error;
+            foreach(var item in take.steps)
+                length=Mathf.Max(length,item.at*60/take.bpm+item.Seconds(take.bpm,this,available));
+            float cap=SequenceLimit(victory,available);
+            return length>cap+.000001f?$"总时长 {length*1000:0.#} 毫秒，超过本槽上限 {cap*1000:0.#} 毫秒。":null;
+        }
+
         public float Lift(float seconds,int row,int side,MotionFrame board,bool reduced)
         {
             if(reduced)return 0;
@@ -172,7 +205,21 @@ namespace Neon.MotionLab
                 if(!MotionRules.ValidId(b.id))return "「"+b.semantic+"」的动效 ID 格式错误。";
                 if(available!=null&&!available.Has(b.id))return "无法找到动效「"+b.id+"」。";
             }
-            return bindings.Count==Semantics.Count?null:"有动效语义尚未绑定。";
+            if(bindings.Count!=Semantics.Count)return "有动效语义尚未绑定。";
+            if(available!=null)
+            {
+                if(AllowsSequence(false)&&entrySequence)
+                {
+                    var issue=SequenceError(entrySequence.sequence,false,available,out _);
+                    if(issue!=null)return "入场编排无效。"+issue;
+                }
+                if(AllowsSequence(true)&&victorySequence)
+                {
+                    var issue=SequenceError(victorySequence.sequence,true,available,out _);
+                    if(issue!=null)return "胜利编排无效。"+issue;
+                }
+            }
+            return null;
         }
     }
 

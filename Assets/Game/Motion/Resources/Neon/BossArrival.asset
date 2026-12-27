@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a236c127a1934f74f9cfd733019c3cbf, type: 3}
+  m_Name: BossArrival
+  m_EditorClassIdentifier: Neon.Motion::Neon.MotionLab.StageSequenceAsset
+  sequence:
+    id: journey.boss.arrive
+    title: "首领入场 · 天枢合轨"
+    bpm: 120
+    steps:
+    - key: wake
+      motion: ""
+      action: 3
+      at: 0
+      beats: 0.73
+      strength: 0.84
+      follow: 1
+      right: 0
+      cell: 0
+    - key: focus
+      motion: ""
+      action: 1
+      at: 0.04
+      beats: 0.75
+      strength: 1.15
+      follow: 1
+      right: 0
+      cell: 0
+    - key: rails
+      motion: "menu.enter"
+      action: 0
+      at: 0.07
+      beats: 0.73
+      strength: 1
+      follow: 1
+      right: 0
+      cell: 0
+    - key: press
+      motion: ""
+      action: 2
+      at: 0.22
+      beats: 0.59
+      strength: 1.18
+      follow: 1
+      right: 0
+      cell: 0

@@ -16,7 +16,11 @@ namespace Neon.Pulse
         readonly StageStyles styles;
         readonly StageDirector directions;
         public StageStyle Style {get; private set;}
-        public void UseStage(StageScene scene)=>Style=styles[scene];
+        public void UseStage(StageScene scene)
+        {
+            if(Style!=null&&Style.scene!=scene)ClearSequence();
+            Style=styles[scene];
+        }
         /// <summary>Play an authored semantic or a custom clip and sample its handle in Animations.</summary>
         public int PlayCue(string semantic,float delay=0,float strength=1,float speed=1)
             =>motion.Play(Style.Id(semantic),delay,strength,speed);
@@ -41,7 +45,8 @@ namespace Neon.Pulse
         }
         public void Begin(Fight fight,int local,bool immediate=false)
         {
-            StopSequence(true);
+            ClearSequence();
+            skipBattleTake=immediate;
             directions.Reset(true);
             match=fight;side=local;
             UseStage(fight.Duel?StageScene.Duel:fight.Training?StageScene.Practice:(StageScene)(Screen?.Sector??0));
@@ -51,8 +56,7 @@ namespace Neon.Pulse
             board=PlayCue(MotionIds.Board);
             opening=PlayCue(MotionIds.Opening);
             if(immediate){motion.Skip(board);motion.Skip(opening);}
-            else if(!fight.Duel&&!fight.Training&&!Style.skipAutoDirection)
-                Direct(StageCue.Wave,0,false,.40f,.46f,Min(.35f,CueDuration(MotionIds.Board)));
+            else StartJourneySequence(false);
         }
         public Vector2 FinishPoint
         {
@@ -63,7 +67,13 @@ namespace Neon.Pulse
                 return new Vector2(800,400);
             }
         }
-        public void Settle(){StopSequence(true);directions.Reset();result=PlayCue(MotionIds.Result);}
+        public void Settle()
+        {
+            ClearSequence();
+            directions.Reset();
+            result=PlayCue(MotionIds.Result);
+            StartJourneySequence(true);
+        }
 
         /// <summary>Cell is local to a side (0..15). Right is the side drawn on the right.</summary>
         public int Direct(StageCue cue,int cell=0,bool right=false,float seconds=0,
@@ -152,6 +162,7 @@ namespace Neon.Pulse
                     height[y+s*4]=Style.Lift(t,y,s,frame,Reduced)+direction.Lift(y,s==1);
             }
             FloorPanels(hover,other,preview);
+            DrawSequenceRails();
             EnemyPlans();
             Warnings();
             p.Plane(null);

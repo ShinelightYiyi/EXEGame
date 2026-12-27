@@ -35,7 +35,9 @@ namespace Neon.Pulse
             if(Selected>=0&&Selected<n)
             {
                 var s=lab?d.Book.skills[page.Start+Selected]:d.Book.Find(j.Deck[Selected]);
-                Copy(s.description,79,742,48,19);
+                Copy(s.description,79,742,43,19);
+                var hint=Footprint(s,1047,722,127,true);
+                if(hint.Valid)Label(PatternLabel(hint),1015,762,17,Fog,R,true);
             }
             Button("返回",1233,738,285,62,"ESC");
             if(lab&&page.Pages>1){CatalogNav();Footer("滚轮或 PGUP / PGDN 翻页     ENTER 试放     ESC 返回");}

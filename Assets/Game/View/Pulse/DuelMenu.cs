@@ -270,7 +270,9 @@ namespace Neon.Pulse
             if (item!=null)
             {
                 Label(SlotName(focus)+"    /    "+item.title,96,512,22,Snow,L,true);
-                Label(DuelTrim(item.description,79),96,555,19,Fog);
+                Label(DuelTrim(item.description,63),96,555,19,Fog);
+                var hint=Footprint(item,799,503,130,true);
+                if(hint.Valid)Label(PatternLabel(hint),863,609,17,Fog,C,true);
             }
             else
             {
@@ -326,7 +328,9 @@ namespace Neon.Pulse
             if (item!=null)
             {
                 Label(DuelTrim(item.title,36)+"    /    "+item.cost+" 点",70,701,23,Snow,L,true);
-                Label(DuelTrim(item.description,103),70,742,20,Fog);
+                Label(DuelTrim(item.description,85),70,742,20,Fog);
+                var hint=Footprint(item,1080,688,128,true);
+                if(hint.Valid)Label(PatternLabel(hint),1040,726,17,Fog,R,true);
             }
             else Label("选择要放入「"+SlotName(d.Replacing)+"」的技能。",70,718,22,Snow,L,true);
             Button("返回配牌",1304,690,226,63,"ESC");

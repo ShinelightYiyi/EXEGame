@@ -51,6 +51,7 @@ namespace Neon.Pulse
             p.Disc(new(x+226,306),69,Alpha(c,.05f));
             p.Ring(new(x+226,306),72,1,Alpha(c,.36f));
             Emblem(card,x+226,306,124);
+            RewardDiagram(card,x,active);
             Label(DuelTrim(card.title,18),x+32,403,29,Snow,L,true);
             p.Diamond(new(x+385,403),23,Blue);
             Label(card.cost.ToString(),x+385,403,21,Snow,C,true);

@@ -211,7 +211,7 @@ namespace Neon.Pulse
                 else for(int i=0;i<n;i++)
                     Button("替换旧牌",start+i*482,656,451,56,"保持 "+mix.Count+" 张      ["+(n+3+i)+"]");
             }
-            Footer("选牌和替换均只领取一次     /     查看替换方案时可按 ESC 返回");
+            Footer("菱形为示例站位     /     多段牌选中后分段展示     /     换牌时按 ESC 返回");
         }
         void Shop()
         {

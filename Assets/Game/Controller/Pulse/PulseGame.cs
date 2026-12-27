@@ -160,8 +160,8 @@ namespace Neon.Pulse
             var u=d.Player;
             int slot=d.HeldCard;
             if(slot<0||slot>1||u.Hand[slot]==null)return 0;
-            foreach(var b in u.Hand[slot].beats)if(b.effect==Effect.Damage)return d.Fight.PreviewArea(u,b);
-            return 0;
+            var pattern=SkillFootprint.Read(d.Fight,u,u.Hand[slot],combined:true);
+            return pattern.Friendly?0:pattern.Mask;
         }
         void TurnPage(int by)
         {

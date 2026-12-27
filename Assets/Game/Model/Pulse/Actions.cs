@@ -52,6 +52,7 @@ namespace Neon.Pulse
             if(h.Warn==Tick && h.Attack)Emit(PulseEvent.Warn,u,beat.tick,null,h,h.Mask);
         }
         public int PreviewArea(Unit u,Beat b)=>Area(u,u.Cell,b,out _);
+        public int PreviewArea(Unit u,Beat b,out int target)=>Area(u,u.Cell,b,out target);
         int Area(Unit u,int origin,Beat b,out int target)
         {
             int row=Board.Row(origin);

@@ -5,7 +5,7 @@ namespace Neon.Pulse
     public enum Panel
     {
         Home, Presets, Briefing, Field, Loot, Route, Workshop, Library, Recap, Result,
-        Versus, Connect, Room, Pairing, Loadout, Interval, Practice, Guide, Settings, Pause, Leave, Exit, Resume, ReplaceRun, DeckShelf, Bindings
+        Versus, Connect, Room, Pairing, Loadout, Interval, Practice, Guide, Settings, Pause, Leave, Exit, Resume, ReplaceRun, DeckShelf, Bindings, Mixer
     }
     public enum Mode { Journey, Training, Drill, Cpu, Local, Network, Playback }
     public enum Shelf { Browse, Upgrade, Remove, Replace }
@@ -16,6 +16,7 @@ namespace Neon.Pulse
         public readonly BindingView Buttons=new();
         public ButtonHints Keys=>Buttons.One;
         public bool Swap2;
+        public readonly float[] Mix={1,1,1,1};
         public readonly DeckShelfView DeckShelf=new();
         public Panel Page;
         public Mode Mode;

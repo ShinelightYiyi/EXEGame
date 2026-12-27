@@ -181,7 +181,8 @@ namespace Neon.Pulse
             advanceAt=d.Clock+.32f;
             switch(stage++)
             {
-                case 0:game.Activate(4);break;
+                case 0:
+                    game.Activate(4);break;
                 case 1:Snap("Settings");break;
                 case 2:game.Activate(3);break;
                 case 3:Snap("Controls");break;
@@ -193,7 +194,13 @@ namespace Neon.Pulse
                 case 7:game.Activate(1);break;
                 case 8:Snap("Pad");break;
                 case 9:game.Activate(13);break;
-                case 10:game.Back();break;
+                case 10:game.Activate(5);stage=25;break;
+                case 25:Snap("Mixer");break;
+                case 26:game.Activate(4);break;
+                case 27:game.Activate(5);break;
+                case 28:game.Activate(6);break;
+                case 29:game.Back();break;
+                case 30:game.Back();stage=11;break;
                 case 11:game.Activate(1);break;
                 case 12:game.Activate(0);break;
                 case 13:Snap("Pairing");break;

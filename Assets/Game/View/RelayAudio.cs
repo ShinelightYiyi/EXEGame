@@ -1,178 +1,175 @@
 using System;
+using Neon.Pulse;
 using UnityEngine;
+using Sound = Neon.SoundCue;
 
 namespace Neon
 {
-    /// <summary>Short procedural combat effects. Call on the Unity main thread.</summary>
+    /// <summary>Cached, bounded, 2D effects. Call on the Unity main thread.</summary>
     public sealed class RelayAudio : IDisposable
     {
-        enum Sound
-        {
-            Step, Dash, Shot, Cut, BackCut, Finisher, Tap, Hit, Break, Warning, Danger,
-            Hurt, Parry, Cast, Shuffle, Ready, Invalid, Rage, Clear, Click, Laser, Thunder,
-            Burst, Ward, Ember, Drone, Count
-        }
-
-        // Each source owns exactly one voice. There is no unbounded PlayOneShot queue.
+        public const int SampleRate=32000;
         sealed class Voice
         {
             public AudioSource Source;
-            public double Start, End;
+            public double Start,End;
             public int Priority;
+            public float Gain;
+            public SoundBus Bus;
         }
-        readonly Voice[] voices = new Voice[10];
-        readonly AudioClip[] clips = new AudioClip[(int)Sound.Count];
-        readonly double[] next = new double[(int)Sound.Count];
-        bool muted, disposed;
-        uint variation = 0x32ea47u;
+        readonly Voice[] voices=new Voice[10];
+        readonly AudioClip[] clips=new AudioClip[(int)Sound.Count];
+        readonly SoundGate gate=new SoundGate();
+        RelaySoundBank bank;
+        bool muted,disposed;
+        uint variation=0x32ea47u;
         double lastClock;
+        float master=1,warning=1,combat=1,ui=1;
+
         public bool Muted
         {
-            get => muted;
+            get=>muted;
             set
             {
-                muted = value;
-                if (value && !disposed) Silence();
+                if(muted==value)return;
+                muted=value;
+                if(value&&!disposed)Silence();
             }
         }
+        public float MasterVolume {get=>master;set=>SetVolumes(value,warning,combat,ui);}
+        public float WarningVolume {get=>warning;set=>SetVolumes(master,value,combat,ui);}
+        public float CombatVolume {get=>combat;set=>SetVolumes(master,warning,value,ui);}
+        public float UiVolume {get=>ui;set=>SetVolumes(master,warning,combat,value);}
 
-        public RelayAudio(GameObject host)
+        public RelayAudio(GameObject host):this(host,Resources.Load<RelaySoundBank>(RelaySoundBank.ResourcePath)){}
+        public RelayAudio(GameObject host,RelaySoundBank profile)
         {
-            if (!host) throw new ArgumentNullException(nameof(host));
+            if(!host)throw new ArgumentNullException(nameof(host));
             try
             {
-                for (int i = 0; i < clips.Length; i++) clips[i] = Build((Sound)i);
-                for (int i = 0; i < voices.Length; i++)
+                for(int i=0;i<clips.Length;i++)
                 {
-                    var src = host.AddComponent<AudioSource>();
-                    voices[i] = new Voice { Source = src };
-                    src.playOnAwake = false;
-                    src.loop = false;
-                    src.spatialBlend = 0;
-                    src.dopplerLevel = 0;
-                    src.reverbZoneMix = 0;
-                    src.bypassReverbZones = true;
+                    var samples=Synthesize((Sound)i);
+                    var clip=clips[i]=AudioClip.Create("Relay / "+(Sound)i,samples.Length,1,SampleRate,false);
+                    clip.SetData(samples,0);
                 }
+                for(int i=0;i<voices.Length;i++)
+                {
+                    var src=host.AddComponent<AudioSource>();
+                    voices[i]=new Voice{Source=src};
+                    src.playOnAwake=false;src.loop=false;src.spatialBlend=0;
+                    src.dopplerLevel=0;src.reverbZoneMix=0;src.bypassReverbZones=true;
+                }
+                UseBank(profile,true);
             }
-            catch { Dispose(); throw; }
+            catch { Dispose();throw; }
         }
 
-        public void Click() => Trigger(Sound.Click, .36f, .044, 4);
-
+        public void UseBank(RelaySoundBank profile,bool resetMix=false)
+        {
+            bank=profile;
+            if(!resetMix)return;
+            if(bank)SetVolumes(bank.master,bank.warning,bank.combat,bank.ui);
+            else SetVolumes(1,1,1,1);
+        }
+        public void SetVolumes(float master,float warning,float combat,float ui)
+        {
+            this.master=Sounds.Volume(master);this.warning=Sounds.Volume(warning);
+            this.combat=Sounds.Volume(combat);this.ui=Sounds.Volume(ui);
+            if(disposed)return;
+            foreach(var v in voices)
+                if(v!=null && v.Source)v.Source.volume=v.Gain*Level(v.Bus);
+        }
+        float Level(SoundBus bus)=>master*(bus==SoundBus.Warning?warning:bus==SoundBus.Ui?ui:combat);
+        public void Click()=>Play(Sound.Click);
+        public void Play(Sound id)=>Trigger(id);
+        public void PlayWarning(AttackKind kind)=>Trigger(Sounds.Warning(kind));
         public void Play(Feedback fx)
         {
-            if (disposed || muted) return;
-            if (fx.Beat?.sound)
+            if(muted||disposed)return;
+            var id=SoundRouting.Classic(fx);
+            float pan=fx.Kind switch
             {
-                // Designer-supplied clips keep their pitch. We never destroy these.
-                StartVoice(fx.Beat.sound, .58f, 1f, 0, 6, Clock(), true);
-                return;
-            }
-
-            // Only a slight stereo offset so all warnings remain legible in mono.
-            float right = .07f + Board.X(fx.Cell) * .043f;
-            switch (fx.Kind)
+                Signal.Impact or Signal.Destroy or Signal.Warning or Signal.Danger=>.07f+Board.X(fx.Cell)*.043f,
+                Signal.Step or Signal.Dash or Signal.Shot or Signal.Hurt or Signal.Cast=>-.09f,
+                _=>0
+            };
+            Trigger(id,pan,fx.Beat?.sound,fx.Kind==Signal.Impact&&fx.Value>=60?1.25f:1);
+        }
+        public void PlayPulse(Notice e,Fight fight,int side,bool both=false)
+        {
+            if(muted || disposed)return;
+            var id=SoundRouting.Pulse(e,fight,side,both);
+            if(id==Sound.Count)return;
+            float pan=Sounds.Spec(id).Bus==SoundBus.Combat?(fight.Units[e.Source].Side==side?-.09f:.09f):0;
+            Trigger(id,pan,e.Kind==PulseEvent.Strike?e.Hit?.Beat?.sound:null);
+        }
+        public void PlayPreviewWarnings(Fight fight,int side,int first)
+        {
+            if(muted || disposed || fight==null || first<0)return;
+            for(int i=first;i<fight.Events.Count;i++)
             {
-                case Signal.Step: Trigger(Sound.Step,.22f,.072,0,-.1f); break;
-                case Signal.Dash: Trigger(Sound.Dash,.43f,.065,2,-.08f); break;
-                case Signal.Shot:
-                    if (fx.Area == 1) Trigger(Sound.Drone,.29f,.065,1);
-                    else Trigger(Sound.Shot,.34f,.058,1,-.09f);
-                    break;
-                case Signal.Blade:
-                    if (fx.Value >= 3) Trigger(Sound.Finisher,.54f,.08,3);
-                    else Trigger(fx.Value == 2 ? Sound.BackCut : Sound.Cut,.44f,.052,2);
-                    break;
-                case Signal.Impact:
-                    if (fx.Value < 17) Trigger(Sound.Tap,.25f,.052,1,right);
-                    else Trigger(Sound.Hit,fx.Value >= 60 ? .5f : .37f,.047,2,right);
-                    break;
-                case Signal.Destroy: Trigger(Sound.Break,.46f,.09,3,right); break;
-                case Signal.Warning: Trigger(Sound.Warning,.31f,.15,4,right); break;
-                case Signal.Danger: Trigger(Sound.Danger,.36f,.08,3,right); break;
-                case Signal.Hurt: Trigger(Sound.Hurt,.61f,.09,5,-.08f); break;
-                case Signal.Parry: Trigger(Sound.Parry,.57f,.10,5,-.06f); break;
-                case Signal.Cast: Trigger(Sound.Cast,.27f,.066,1,-.12f); break;
-                case Signal.Skill:
-                    switch (fx.Beat?.cue)
-                    {
-                        case Cue.Slash: Trigger(Sound.BackCut,.44f,.04,3); break;
-                        case Cue.Laser: Trigger(Sound.Laser,.45f,.047,3); break;
-                        case Cue.Thunder: Trigger(Sound.Thunder,.53f,.079,3); break;
-                        case Cue.Ward: Trigger(Sound.Ward,.41f,.067,3,-.1f); break;
-                        case Cue.Dash: Trigger(Sound.Dash,.46f,.065,2); break;
-                        case Cue.Ember: Trigger(Sound.Ember,.42f,.08,3); break;
-                        case Cue.Drone: Trigger(Sound.Drone,.37f,.055,2); break;
-                        default: Trigger(Sound.Burst,.42f,.052,3); break;
-                    }
-                    break;
-                case Signal.Shuffle: Trigger(Sound.Shuffle,.35f,.22,2); break;
-                case Signal.Ready: Trigger(Sound.Ready,.38f,.2,4); break;
-                case Signal.Invalid: Trigger(Sound.Invalid,.28f,.2,2); break;
-                case Signal.Rage: Trigger(Sound.Rage,.55f,.45,5); break;
-                case Signal.Clear: Trigger(Sound.Clear,.50f,.4,5); break;
+                var e=fight.Events[i];
+                if(e.Kind==PulseEvent.Warn)Trigger(SoundRouting.Pulse(e,fight,side,false,first));
             }
         }
 
-        double Clock()
+        void Trigger(Sound id,float pan=0,AudioClip beat=null,float gain=1)
         {
-            double now = AudioSettings.dspTime;
-            // Output device changes can restart the DSP clock at zero.
-            if (now < lastClock) Silence();
-            lastClock = now;
-            return now;
-        }
-
-        void Trigger(Sound id, float gain, double interval, int priority, float pan = 0)
-        {
-            if (muted || disposed) return;
-            double now = Clock();
-            int slot = (int)id;
-            if (now < next[slot]) return;
-            next[slot] = now + interval;
-            // Subtle mechanical variation, independent of the gameplay PRNG.
-            variation = unchecked(variation * 1664525u + 1013904223u);
-            float shift = priority >= 4 ? 0 : ((variation >> 24) - 127.5f) * .00036f;
-            StartVoice(clips[slot], gain, 1f + shift, pan, priority, now, false);
-        }
-
-        void StartVoice(AudioClip clip, float gain, float pitch, float pan, int priority, double now, bool custom)
-        {
-            Voice choice = null;
-            int active = 0;
-            foreach (var v in voices)
+            if(muted || disposed || (uint)id>=(uint)Sound.Count)return;
+            var spec=Sounds.Spec(id);
+            if(Level(spec.Bus)<=0)return;
+            var entry=bank?bank.Find(id):null;
+            if(entry!=null && entry.Error()!=null)entry=null;
+            if(entry!=null && (!entry.enabled||entry.gain<=0))return;
+            double now=AudioSettings.dspTime;
+            if(now<lastClock)Silence();
+            lastClock=now;
+            // Explicit beat clips keep their pitch and their own duplicate gate.
+            if((!beat || entry!=null&&entry.gapMs>0) && !gate.TryOpen(id,now,entry?.gapMs??0))return;
+            AudioClip overrideClip=beat?beat:entry?.replacement;
+            var clip=overrideClip?overrideClip:clips[(int)id];
+            float pitch=beat?1:entry?.pitch??1;
+            if(!overrideClip && spec.Priority<4)
             {
-                if (!v.Source || !v.Source.isActiveAndEnabled) continue;
-                if (custom && v.Source.clip == clip && now - v.Start < .035) return;
-                if (v.End <= now)
-                {
-                    if (choice == null || choice.End > now) choice = v;
-                    continue;
-                }
+                variation=unchecked(variation*1664525u+1013904223u);
+                pitch*=1+((variation>>24)-127.5f)*.00029f;
+            }
+            gain=(beat ? .58f : spec.Gain*gain)*(entry?.gain??1);
+            StartVoice(clip,spec,Math.Min(.84f,gain),pitch,pan,now,overrideClip);
+        }
+        void StartVoice(AudioClip clip,SoundSpec spec,float gain,float pitch,float pan,double now,bool custom)
+        {
+            Voice free=null,weak=null;
+            int active=0;
+            bool alert=false;
+            foreach(var v in voices)
+            {
+                if(!v.Source || !v.Source.isActiveAndEnabled)continue;
+                if(custom && v.Source.clip==clip && now-v.Start<.045)return;
+                if(v.End<=now){free??=v;continue;}
                 active++;
-                if (choice != null && choice.End <= now) continue;
-                // Only interrupt a less important voice, preferably near its end.
-                if (v.Priority >= priority) continue;
-                if (choice == null || v.Priority < choice.Priority ||
-                    (v.Priority == choice.Priority && v.End < choice.End)) choice = v;
+                alert|=v.Bus==SoundBus.Warning;
+                if(v.Priority>=spec.Priority)continue;
+                if(weak==null || v.Priority<weak.Priority || v.Priority==weak.Priority && v.End<weak.End)weak=v;
             }
-            if (choice == null) return;
-            var src = choice.Source;
-            src.Stop();
-            src.clip = clip;
-            src.volume = gain / (1f + .082f * active);
-            src.pitch = pitch;
-            src.panStereo = pan;
-            src.priority = 190 - priority * 20;
-            choice.Start = now;
-            choice.End = now + Math.Max(.035, clip.length / pitch);
-            choice.Priority = priority;
+            // Two voices remain available for critical feedback during large bursts.
+            Voice choice=active>=voices.Length-2 && spec.Priority<5?weak:free??weak;
+            if(choice==null)return;
+            var src=choice.Source;
+            src.Stop();src.clip=clip;
+            if(alert && spec.Priority<5)gain*=.64f;
+            gain/=1+(spec.Priority>=5?.046f:.115f)*active;
+            choice.Gain=gain;choice.Bus=spec.Bus;
+            src.volume=gain*Level(spec.Bus);src.pitch=pitch;src.panStereo=pan;
+            src.priority=190-spec.Priority*20;
+            choice.Start=now;choice.End=now+Math.Max(.035,clip.length/pitch);choice.Priority=spec.Priority;
             src.Play();
         }
 
         void Silence()
         {
-            Array.Clear(next, 0, next.Length);
+            gate.Reset();
             foreach (var v in voices)
             {
                 if (v == null || !v.Source) continue;
@@ -201,7 +198,7 @@ namespace Neon
         // Millisecond-domain offline synthesizer. No OnAudioFilterRead or work on playback.
         sealed class Patch
         {
-            const int Rate = 32000;
+            const int Rate = SampleRate;
             const double Tau = Math.PI * 2;
             readonly double[] data = new double[Rate * 85 / 100];
             uint random;
@@ -264,7 +261,7 @@ namespace Neon
                 }
             }
 
-            public AudioClip Bake(string name, int echo)
+            public float[] Bake(int echo)
             {
                 int n = written + (echo > 0 ? Index(echo * 2) : 0);
                 var samples = new float[n];
@@ -281,13 +278,11 @@ namespace Neon
                     samples[i] = (float)value;
                 }
                 for (int i = 0; i < n; i++) samples[i] *= (float)(.86/peak);
-                var clip = AudioClip.Create("Relay / " + name, n, 1, Rate, false);
-                clip.SetData(samples,0);
-                return clip;
+                return samples;
             }
         }
 
-        static AudioClip Build(Sound id)
+        public static float[] Synthesize(Sound id)
         {
             var p = new Patch(0xbead31u + (uint)id*97u);
             int room = 0;
@@ -323,9 +318,24 @@ namespace Neon
                     p.Air(0,307,3.4,65,1240,3); p.Sweep(0,263,.75,191,39);
                     p.Arc(1,.91); p.Air(56,189,1.81,230,3600);
                     p.Snap(119,.43); p.Snap(181,.25); room=49; break;
-                case Sound.Warning:
-                    p.Sweep(0,161,.45,443,750,5); p.Air(2,72,.44,1020,2700);
-                    p.Sweep(18,106,.13,940,1210,8); break;
+                case Sound.WarningBasic:
+                    // One rounded, hollow metal pulse. No stereo cue is required.
+                    p.Sweep(0,141,.47,614,730,4);p.Sweep(2,85,.16,1050,890,3);
+                    p.Air(0,36,.53,530,2470,2);p.Sweep(0,76,.16,331,161);break;
+                case Sound.WarningRed:
+                    // Separate attacks with a short quiet valley in between.
+                    for(int j=0;j<2;j++)
+                    {
+                        int at=j*64;
+                        p.Air(at,40,.9,490,3420);p.Sweep(at,56,.52,1110,322,2);
+                        p.Sweep(at+3,53,.36,417,257,3);
+                    }
+                    break;
+                case Sound.WarningWhite:
+                    // Continuous shearing hiss cuts through a busy midrange.
+                    p.Air(0,198,2.35,1050,5450,16);p.Air(0,126,1.31,320,3010,7);
+                    p.Sweep(1,179,.23,2221,607,9);p.Sweep(14,188,.18,328,1104,24);
+                    p.Air(72,90,1.12,1770,4580,15);break;
                 case Sound.Danger:
                     p.Air(0,195,2.13,170,2100,6); p.Sweep(0,163,.54,389,49);
                     p.Sweep(0,112,.22,980,165); p.Snap(4,.51); room=32; break;
@@ -334,9 +344,10 @@ namespace Neon
                     p.Sweep(10,224,.38,445,61); p.Sweep(12,185,.29,464,65);
                     p.Air(58,161,1.5,140,975); room=38; break;
                 case Sound.Parry:
-                    p.Snap(0,.7); p.Arc(6,.65); p.Sweep(2,142,.5,209,67);
-                    p.Sweep(2,327,.41,1232,1023); p.Sweep(1,217,.23,1842,1650);
-                    p.Air(16,232,.81,1050,3370,11); room=54; break;
+                    p.Snap(0,.9);p.Arc(5,.45);p.Sweep(0,159,.76,283,65);
+                    p.Sweep(6,268,.36,1380,978);p.Sweep(4,190,.18,1940,1527);
+                    p.Air(14,205,.9,960,3190,11);p.Air(31,140,1.3,150,1270,16);
+                    room=43;break;
                 case Sound.Cast:
                     p.Air(0,93,1.3,340,2990,12); p.Sweep(0,109,.38,240,690,12); break;
                 case Sound.Shuffle:
@@ -384,9 +395,45 @@ namespace Neon
                 case Sound.Drone:
                     p.Sweep(0,131,.44,981,305); p.Air(0,122,1.2,670,3213);
                     p.Snap(0,.54); p.Sweep(42,103,.28,755,293); break;
+                case Sound.Point:
+                    p.Snap(0,.43);p.Sweep(0,102,.42,854,1340,3);
+                    p.Air(7,53,.48,1170,3900);break;
+                case Sound.PointsFull:
+                    p.Snap(0,.67);p.Sweep(0,158,.39,480,1220,6);
+                    p.Sweep(7,225,.23,1880,1520,8);p.Air(19,151,.94,910,3760,18);
+                    room=26;break;
+                case Sound.UltimateFull:
+                    p.Air(0,294,1.7,270,2170,26);p.Sweep(0,272,.44,157,788,18);
+                    p.Sweep(9,250,.18,635,1644,9);p.Arc(76,.63);
+                    p.Sweep(86,197,.41,286,73,5);room=37;break;
+                case Sound.Draw:
+                    p.Air(0,103,1.36,540,4160,11);p.Air(12,67,.66,1040,4920,4);
+                    p.Snap(54,.48);p.Sweep(54,49,.31,526,171);break;
+                case Sound.Deal:
+                    for(int j=0;j<3;j++)
+                    {
+                        int at=j*53;
+                        p.Air(at,110,1.12,560,3500,13);p.Snap(at+24,.31+j*.095);
+                    }
+                    p.Sweep(132,115,.41,470,151);break;
+                case Sound.Confirm:
+                    p.Air(0,79,.74,320,2700,5);p.Snap(6,.94);p.Sweep(8,94,.47,583,136);
+                    p.Sweep(12,135,.29,1127,742);p.Sweep(29,84,.28,221,67);room=19;break;
+                case Sound.Transition:
+                    p.Air(0,281,2.2,135,1600,88);p.Air(20,198,.84,720,3210,72);
+                    p.Sweep(4,272,.39,83,389,76);p.Sweep(97,149,.34,583,99,5);break;
+                case Sound.Victory:
+                    p.Snap(5,.62);p.Air(0,481,1.8,182,2054,68);
+                    p.Sweep(0,258,.52,127,442,27);p.Air(54,385,.95,1050,3960,30);
+                    p.Arc(113,.44);p.Sweep(107,304,.21,1720,871,6);
+                    p.Sweep(118,306,.68,257,59);room=62;break;
+                case Sound.Defeat:
+                    p.Air(0,403,1.65,102,1580,4);p.Sweep(0,433,.64,233,51,8);
+                    p.Sweep(8,316,.22,825,117,3);p.Snap(98,.38);
+                    p.Air(34,344,.92,403,2060,11);room=49;break;
                 default: throw new ArgumentOutOfRangeException(nameof(id));
             }
-            return p.Bake(id.ToString(), room);
+            return p.Bake(room);
         }
     }
 }

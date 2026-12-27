@@ -17,7 +17,7 @@ namespace Neon.Pulse
                 controls.Present(seat,false,d.Buttons.Keys[seat]);
                 controls.Present(seat,true,d.Buttons.Pads[seat]);
             }
-            d.Swap=d.Swap2=false;tapA=tapB=0;
+            d.Swap=d.Swap2=false;tapA=tapB=padA=padB=0;
             primary.Reset();secondary.Reset();
         }
         void LoadBindings()
@@ -81,14 +81,10 @@ namespace Neon.Pulse
         {
             var b=d.Buttons;
             int prior=-1;
-            bool ok=false;
             if(captured==Key.Escape||Down(k?.escapeKey)||Down(pad?.startButton)){b.Listen=-1;b.Feedback="已取消录入";return;}
             if(b.EditingPad)
             {
-                if(pad==null)return;
-                foreach(var button in BattleBindings.Assignable)
-                    if(Down(pad[button])){ok=draft.Bind(b.Player,(Command)b.Listen,button,out prior);break;}
-                if(!ok)return;
+                if(!padCapture.HasValue||!draft.Bind(b.Player,(Command)b.Listen,padCapture.Value,out prior))return;
             }
             else
             {

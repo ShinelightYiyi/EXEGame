@@ -19,6 +19,7 @@ namespace Neon.Pulse
         readonly int[] draws=new int[2],hover=new int[48];
         readonly float[] heat=new float[48];
         readonly ScreenData d;
+        public readonly MenuFocus Navigation=new();
         int deal, confirm, chosen=-1, last=-1;
         float dt;
         const TextAnchor C=TextAnchor.MiddleCenter,L=TextAnchor.MiddleLeft,R=TextAnchor.MiddleRight;
@@ -56,7 +57,9 @@ namespace Neon.Pulse
         bool Hit(float x,float y,float w,float h,out float f)
         {
             int id=Count++;
-            if(d.Mouse&&new Rect(x,y,w,h).Contains(p.Pointer))Over=id;
+            var bounds=new Rect(x,y,w,h);
+            Navigation.Add(bounds);
+            if(d.Mouse&&bounds.Contains(p.Pointer))Over=id;
             // Combat hotkeys dispatch directly. A menu cursor left at zero
             // does not mean that the first hand slot is under the pointer.
             bool active=Selected==id&&(d.Page!=Panel.Field||d.Mouse);
@@ -104,7 +107,7 @@ namespace Neon.Pulse
         }
         public void Draw(float delta)
         {
-            dt=delta;Over=-1;Count=0;
+            dt=delta;Over=-1;Count=0;Navigation.Clear();
             if(d.Page==Panel.Field)BattleHud();
             else if(d.Page==Panel.Home)Title();
             else
@@ -131,6 +134,7 @@ namespace Neon.Pulse
                     case Panel.Practice:Practice();break;
                     case Panel.Guide:Guide();break;
                     case Panel.Bindings:Bindings();break;
+                    case Panel.Mixer:Mixer();break;
                     default:Options();break;
                 }
             }

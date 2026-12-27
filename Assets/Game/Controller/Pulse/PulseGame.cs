@@ -46,7 +46,7 @@ namespace Neon.Pulse
             field=new Playfield(ink,motion);
             ui=new PulseUI(ink,motion,field,d);
             net=new DuelSession(d.Book);
-            d.Muted=audio.Muted;
+            LoadAudio();
             d.Reduced=PlayerPrefs.GetInt("relay.reduced",0)!=0;
             d.Power=Mathf.Clamp(PlayerPrefs.GetFloat("relay.power",1),.5f,1.5f);
             d.Level=Mathf.Clamp(PlayerPrefs.GetInt("relay.cpu",1),0,2);
@@ -72,6 +72,7 @@ namespace Neon.Pulse
             else if(page is Panel.Home or Panel.Presets)field.UseStage(StageScene.Skyline);
             else if(d.Trip!=null&&d.Mode==Mode.Journey)field.UseStage((StageScene)d.Sector);
             ui.Enter();
+            if(page is Panel.Loot or Panel.Presets or Panel.Route)audio.Play(SoundCue.Deal);
         }
         void Go(Panel page)=>Transition(()=>Switch(page));
         void Transition(Action commit)
@@ -79,6 +80,7 @@ namespace Neon.Pulse
             if(transitioning)return;
             covered=commit;transitioning=true;
             wipe=field.PlayCue(MotionIds.Scene);
+            audio.Play(SoundCue.Transition);
         }
         void StepWipe()
         {
@@ -131,7 +133,7 @@ namespace Neon.Pulse
             ink.Begin(d.Mouse?location:new Vector2(-999,-999));
             TrackText();
             if(!Automated&&!Busy&&!entered&&!lostFocus)ProcessInput(delta,mouse);
-            tapA=tapB=0;captured=Key.None;
+            tapA=tapB=padA=padB=0;captured=Key.None;padCapture=null;
             Driver?.Invoke(this);
             if(d.Mode==Mode.Network)Pump(delta);
             if(d.Reviewing)
@@ -140,6 +142,7 @@ namespace Neon.Pulse
             }
             else if(d.Mode!=Mode.Network&&d.Page==Panel.Interval&&!entered)BreakClock(delta);
             else if(d.Mode!=Mode.Network&&(d.Page==Panel.Field||d.Page==Panel.Leave&&d.PlayingDuel)&&!entered)Advance(delta);
+            FlushAlerts();
             if(d.Page==Panel.Field)
                 field.Render(d.Reviewing?(d.FreezeReplay?0:delta*d.ReplayRate):delta,d.Sector,hover,other,PreviewMask());
             ui.Draw(delta);
@@ -177,7 +180,10 @@ namespace Neon.Pulse
                     if(index<0)return;
                 }
             }
-            audio.Click();
+            if(d.Page==Panel.Mixer){MixClick(index);return;}
+            if(d.Page!=Panel.Field)audio.Play(d.Page==Panel.Loot&&index<d.Trip.Offers.Count||
+                d.Page==Panel.Library&&d.Shelf==Shelf.Replace&&d.Trip!=null&&index<d.Trip.Deck.Count?
+                SoundCue.Confirm:SoundCue.Click);
             switch(d.Page)
             {
                 case Panel.Home:
@@ -270,6 +276,7 @@ namespace Neon.Pulse
                     if(index==2){d.Power=d.Power>=1.5f?.5f:d.Power+.25f;motion.Strength=d.Power;PlayerPrefs.SetFloat("relay.power",d.Power);}
                     if(index==3)OpenBindings();
                     if(index==4)Go(parent);
+                    if(index==5)OpenMixer();
                     break;
                 case Panel.Bindings:
                     BindingClick(index);
@@ -291,7 +298,11 @@ namespace Neon.Pulse
                 default:DuelClick(index);break;
             }
         }
-        void Mute(){d.Muted=audio.Muted=!audio.Muted;}
+        void Mute()
+        {
+            d.Muted=audio.Muted=!audio.Muted;
+            if(d.Page!=Panel.Mixer&&!Automated&&!isolated)PlayerPrefs.SetInt(MixPref+"mute",d.Muted?1:0);
+        }
         void Quit()
         {
 #if UNITY_EDITOR
@@ -347,6 +358,7 @@ namespace Neon.Pulse
                 case Panel.Home:Switch(Panel.Exit);break;
                 case Panel.ReplaceRun:Switch(Panel.Presets);break;
                 case Panel.Settings:case Panel.Guide:Switch(parent);break;
+                case Panel.Mixer:CloseMixer(false);break;
                 case Panel.Bindings:
                     if(d.Buttons.Listen>=0)d.Buttons.Listen=-1;
                     else CloseBindings(false);

@@ -54,7 +54,7 @@ namespace Neon.Pulse
             StartField(f,true);
             if(action!=null)
             {
-                f.Preview(action==d.Book.ultimate||d.Book.skills.Contains(action)?f.A:f.B,action);
+                PreviewCast(f,action==d.Book.ultimate||d.Book.skills.Contains(action)?f.A:f.B,action);
                 d.Tip=action.title;
             }
         }
@@ -66,7 +66,7 @@ namespace Neon.Pulse
                 0=>d.Book.enemies[0].normal,1=>d.Book.enemies[0].special,
                 2=>d.Book.enemies[1].special,_=>d.Book.enemies[3].ultimate
             };
-            f.Preview(f.B,skill);
+            PreviewCast(f,f.B,skill);
         }
         Skill lessonCounter;
         void Lesson(int index)
@@ -189,7 +189,7 @@ namespace Neon.Pulse
             if(settling)return;
             SaveNode();
             field.Settle();settling=true;settle=0;
-            audio.Play(new Feedback(d.Fight.Winner==d.Side?Signal.Clear:Signal.Destroy,6));
+            audio.Play(d.Fight.Winner==2?SoundCue.Clear:d.Fight.Winner==d.Side?SoundCue.Victory:SoundCue.Defeat);
         }
         void SettleStep(float dt)
         {
@@ -220,20 +220,7 @@ namespace Neon.Pulse
             {
                 if(e.Kind==PulseEvent.Strike&&e.Hit.Nullified!=0&&f.Units.Count==2)continue;
                 field.Receive(e);
-                Signal? cue=e.Kind switch
-                {
-                    PulseEvent.Dash=>Signal.Dash,PulseEvent.Step=>Signal.Step,
-                    PulseEvent.Cast=>Signal.Cast,PulseEvent.Shield=>Signal.Skill,
-                    PulseEvent.Draw=>Signal.Shuffle,
-                    PulseEvent.Perfect=>Signal.Parry,PulseEvent.Block=>Signal.Ready,
-                    PulseEvent.Damage=>e.Source==d.Side?Signal.Hurt:Signal.Impact,
-                    PulseEvent.Warn=>e.Source==d.Side?null:Signal.Warning,
-                    PulseEvent.Strike=>e.Hit.Cast.Normal?e.Hit.Cast.Action==Act.Shot?Signal.Shot:Signal.Blade:Signal.Skill,
-                    PulseEvent.Drop=>Signal.Destroy,PulseEvent.Invalid=>Signal.Invalid,
-                    PulseEvent.Shuffle=>Signal.Shuffle,_=>null
-                };
-                if(cue.HasValue)audio.Play(new Feedback(cue.Value,e.Cell,cue==Signal.Blade?f.Units[e.Source].Variant+1:e.Value,
-                    0,e.Kind==PulseEvent.Strike?e.Hit?.Beat:null));
+                PresentSound(e,f);
                 if(!d.PlayingDuel&&!d.Reduced&&d.Mode!=Mode.Playback&&
                    (e.Kind==PulseEvent.Perfect||e.Kind==PulseEvent.Damage&&e.Value>=12))
                     hitStop=Mathf.Clamp(d.Book.feel.hitStop,0,.065f);

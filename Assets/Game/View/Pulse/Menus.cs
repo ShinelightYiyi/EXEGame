@@ -93,11 +93,12 @@ namespace Neon.Pulse
             float x=449;
             if(settings)
             {
-                Button("声音",x,232,702,70,d.Muted?"静音":"开启");
-                Button("减弱动态效果",x,322,702,70,d.Reduced?"已开启":"关闭");
-                Button("动效强度",x,412,702,70,RoundToInt(d.Power*100)+"%");
-                Button("战斗按键",x,502,702,70,"P1   /   P2     键盘与手柄");
-                Button("返回",x,592,702,70,"ESC");
+                Button("声音",x,185,702,66,d.Muted?"静音":"开启");
+                Button("减弱动态效果",x,266,702,66,d.Reduced?"已开启":"关闭");
+                Button("动效强度",x,347,702,66,RoundToInt(d.Power*100)+"%");
+                Button("战斗按键",x,428,702,66,"P1   /   P2     键盘与手柄");
+                Button("返回",x,590,702,66,"ESC");
+                Button("声音设置",x,509,702,66,"调节音量     试听预警");
                 Label("减弱模式会停用震屏、镜头推进和大幅位移，保留所有攻击预警。",x,718,19,Dust);
             }
             else if(pause)

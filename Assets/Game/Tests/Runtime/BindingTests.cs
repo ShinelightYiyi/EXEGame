@@ -54,6 +54,61 @@ namespace Neon.Tests
             Assert.AreEqual(Key.F,fallback.KeyAt(0,Command.Guard));
         }
 
+        [UnityTest] public IEnumerator MixerRollbackAndReboundGamepadTap()
+        {
+            yield return SceneManager.LoadSceneAsync("SampleScene",LoadSceneMode.Single);
+            yield return null;
+            var g=Object.FindFirstObjectByType<RelayController>().PulseGame;
+            g.SetBindings(null);
+            var bank=Resources.Load<RelaySoundBank>(RelaySoundBank.ResourcePath);
+            Assert.NotNull(bank);Assert.IsNull(bank.Error());
+            g.Activate(4);
+            float end=Time.realtimeSinceStartup+5;
+            while(g.Busy&&Time.realtimeSinceStartup<end)yield return null;
+            g.Activate(5);
+            Assert.AreEqual(Panel.Mixer,g.Data.Page);
+            var originalMix=g.Data.Mix[1];
+            g.Data.Mouse=false;g.Activate(1);
+            Assert.AreNotEqual(originalMix,g.Data.Mix[1]);
+            g.Activate(4);g.Activate(5);g.Activate(6);g.Back();
+            Assert.AreEqual(originalMix,g.Data.Mix[1]);
+            g.Activate(3);g.Activate(1);g.Activate(4);
+            Assert.AreEqual((int)Command.Guard,g.Data.Buttons.Listen);
+#if UNITY_EDITOR
+            var original=InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            var pad=InputSystem.AddDevice<Gamepad>();
+            var mode=InputSystem.settings.updateMode;
+            try
+            {
+                InputSystem.settings.updateMode=InputSettings.UpdateMode.ProcessEventsManually;
+                InputSystem.EnableDevice(pad);pad.MakeCurrent();g.Focus(true);
+                void Tap()
+                {
+                    InputSystem.QueueStateEvent(pad,new GamepadState().WithButton(GamepadButton.North));
+                    InputSystem.QueueStateEvent(pad,new GamepadState());
+                    InputSystem.Update();g.Update(1f/60);
+                }
+                Tap();
+                Assert.AreEqual(-1,g.Data.Buttons.Listen);
+                Assert.AreEqual("Y",g.Data.Buttons.Draft.Guard);
+                g.Activate(13);g.Preview(null);
+                InputSystem.Update();g.Update(1f/60);
+                Tap();
+                Assert.AreEqual("Y",g.Data.Keys.Guard);
+                Assert.Greater(g.Data.Player.LastGuard,0);
+                Assert.AreEqual(0,g.Data.Player.Stats.Skills);
+            }
+            finally
+            {
+                g.Home();g.SetBindings(null);
+                InputSystem.RemoveDevice(pad);InputSystem.settings.updateMode=mode;
+#if UNITY_EDITOR
+                InputSystem.settings.editorInputBehaviorInPlayMode=original;
+#endif
+            }
+        }
         [UnityTest] public IEnumerator ReboundGuardAndToggleReachFight()
         {
             yield return SceneManager.LoadSceneAsync("SampleScene",LoadSceneMode.Single);

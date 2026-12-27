@@ -9,14 +9,41 @@ namespace Neon.Pulse
     public sealed partial class PulseGame
     {
         Keyboard tracked;
-        int tapA,tapB;
+        int tapA,tapB,padA,padB;
+        GamepadButton? padCapture;
         Key captured;
         // Preserve a full press/release pair arriving between render frames.
         // Always discard the latch at frame end, even when guarding is illegal.
         void CaptureEdge(InputEventPtr input,InputDevice device)
         {
-            if(device is not Keyboard k||lostFocus||
-                !input.IsA<StateEvent>()&&!input.IsA<DeltaStateEvent>())return;
+            if(lostFocus||!input.IsA<StateEvent>()&&!input.IsA<DeltaStateEvent>())return;
+            if(device is Gamepad pad)
+            {
+                bool Edge(GamepadButton button)
+                {
+                    var key=pad[button];
+                    return key.ReadValueFromEvent(input,out float v)&&v>=key.pressPointOrDefault&&!key.isPressed;
+                }
+                if(d.Page==Panel.Bindings&&d.Buttons.Listen>=0&&d.Buttons.EditingPad&&!padCapture.HasValue)
+                {
+                    foreach(var btn in BattleBindings.Assignable)
+                        if(Edge(btn)){padCapture=btn;break;}
+                }
+                if(d.Page!=Panel.Field)return;
+                var all=Gamepad.all;
+                int seat=0;
+                if(d.Mode==Mode.Local)
+                {
+                    if(all.Count>0&&all[all.Count-1]==pad)seat=1;
+                    else if(all.Count==0||all[0]!=pad)return;
+                }
+                int mask=0;
+                for(int i=4;i<12;i++)
+                    if(Edge(controls.PadAt(seat,(Command)i)))mask|=1<<i;
+                if(seat==0)padA|=mask;else padB|=mask;
+                return;
+            }
+            if(device is not Keyboard k)return;
             if(d.Page==Panel.Bindings&&d.Buttons.Listen>=0&&!d.Buttons.EditingPad&&captured==Key.None)
             {
                 foreach(var key in k.allKeys)
@@ -68,7 +95,7 @@ namespace Neon.Pulse
             int oldX,oldY;
             public void Reset(){repeat=0;oldX=oldY=0;}
             public Order Poll(float dt,Keyboard k,Gamepad pad,Mouse mouse,ScreenData state,bool two,
-                int cell,bool opponent,BattleBindings bindings,int pressed)
+                int cell,bool opponent,BattleBindings bindings,int pressed,int padPressed)
             {
                 int seat=two?1:0;
                 var hints=state.Buttons;
@@ -80,8 +107,9 @@ namespace Neon.Pulse
                     var button=pad?[bindings.PadAt(seat,cmd)];
                     bool tapped=(pressed&(1<<(int)cmd))!=0;
                     if(tapped)padHints=false;
-                    if(Down(button))padHints=true;
-                    return tapped||Down(button)||held&&(key?.isPressed==true||button?.isPressed==true);
+                    bool gamepadTap=(padPressed&(1<<(int)cmd))!=0;
+                    if(gamepadTap)padHints=true;
+                    return tapped||gamepadTap||held&&(key?.isPressed==true||button?.isPressed==true);
                 }
                 var dpad=pad?.dpad;
                 var stick=pad==null?Vector2.zero:pad.leftStick.ReadValue();
@@ -161,6 +189,20 @@ namespace Neon.Pulse
                 return default;
             }
         }
+        Vector2Int previousNav;
+        float navRepeat;
+        Vector2Int Stick(Gamepad pad,float dt)
+        {
+            Vector2 v=pad?.leftStick.ReadValue()??Vector2.zero;
+            if(v.sqrMagnitude<.12f){previousNav=Vector2Int.zero;return Vector2Int.zero;}
+            if(v.sqrMagnitude<.36f)return Vector2Int.zero;
+            Vector2Int dir=Mathf.Abs(v.x)>Mathf.Abs(v.y)?(v.x>0?Vector2Int.right:Vector2Int.left):
+                (v.y>0?Vector2Int.up:Vector2Int.down);
+            if(dir!=previousNav){previousNav=dir;navRepeat=.37f;return dir;}
+            navRepeat-=dt;
+            if(navRepeat>0)return Vector2Int.zero;
+            navRepeat=.14f;return dir;
+        }
         void ProcessInput(float dt,Mouse mouse)
         {
             var k=Keyboard.current;var pad=Gamepad.current;
@@ -229,8 +271,8 @@ namespace Neon.Pulse
                     p1=all.Count>1?all[0]:null;p2=all.Count>0?all[all.Count-1]:null;
                 }
                 float speed=d.PlayingDuel?1:d.Book.feel.pace*(d.Slow?.75f:1);
-                Queue(ref first,primary.Poll(dt*speed,k,p1,mouse,d,false,hover,other,controls,tapA));
-                if(d.Mode==Mode.Local)Queue(ref second,secondary.Poll(dt,k,p2,null,d,true,-1,false,controls,tapB));
+                Queue(ref first,primary.Poll(dt*speed,k,p1,mouse,d,false,hover,other,controls,tapA,padA));
+                if(d.Mode==Mode.Local)Queue(ref second,secondary.Poll(dt,k,p2,null,d,true,-1,false,controls,tapB,padB));
                 return;
             }
             if(Down(pad?.buttonEast)){Back();return;}
@@ -240,20 +282,23 @@ namespace Neon.Pulse
             bool down=Down(k?.sKey)||Down(k?.downArrowKey)||Down(pad?.dpad.down);
             bool right=Down(k?.dKey)||Down(k?.rightArrowKey)||Down(pad?.dpad.right);
             bool left=Down(k?.aKey)||Down(k?.leftArrowKey)||Down(pad?.dpad.left);
+            var stick=Stick(pad,dt);
+            left|=stick.x<0;right|=stick.x>0;up|=stick.y>0;down|=stick.y<0;
             if(d.CatalogOpen&&d.Catalog.Pages>1)
             {
                 float wheel=mouse?.scroll.ReadValue().y??0;
                 if(Down(k?.pageUpKey)||Down(pad?.leftShoulder)||wheel>0){TurnPage(-1);return;}
                 if(Down(k?.pageDownKey)||Down(pad?.rightShoulder)||wheel<0){TurnPage(1);return;}
             }
-            int step=d.Page==Panel.Library?3:d.Page==Panel.Loadout?6:
-                d.Page==Panel.DeckShelf&&d.DeckShelf.Confirm<0&&d.Cursor<6?2:
-                d.Page==Panel.Bindings&&d.Cursor>=3&&d.Cursor<(d.Buttons.EditingPad?11:15)?2:1;
             if(left||right||up||down)
             {
+                if(d.Mouse&&ui.Over>=0)d.Cursor=ui.Over;
                 d.Mouse=false;
-                int dir=left?-1:right?1:up?-step:step;
-                d.Cursor=((d.Cursor+dir)%count+count)%count;
+                if(d.Page==Panel.Mixer&&d.Cursor<4&&(left||right))
+                {
+                    SetLevel(d.Cursor,d.Mix[d.Cursor]+(left?-.05f:.05f));return;
+                }
+                d.Cursor=ui.Navigation.Move(d.Cursor,left?-1:right?1:0,up?-1:down?1:0);
             }
             if(confirm||Down(k?.spaceKey)||Down(pad?.buttonSouth))
             {

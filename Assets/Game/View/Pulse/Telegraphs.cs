@@ -33,6 +33,16 @@ namespace Neon.Pulse
         readonly Strike[] firstWarning=new Strike[32],secondWarning=new Strike[32];
         int Delay=>Screen?.Mode==Mode.Network?Max(1,Screen.InputDelay):1;
         internal int InputLeft(Strike h)=>h.At-match.Tick-Delay;
+        // Earliest possible landing, ignoring terrain and future attacks.
+        // A negative margin means even an unobstructed move is already late.
+        public static int EscapeMargin(Unit u,SignalRules rules,int now,int delay,int impact)
+        {
+            int ready=Max(now+Max(1,delay),Max(u.Arrival,u.StunUntil));
+            if(u.Guarding)ready=Max(ready,u.GuardAt+rules.guardTicks+rules.missRecovery);
+            if(u.Action!=Act.Shot)ready=Max(ready,u.Lock);
+            return impact-Min(ready+rules.moveTicks,Max(ready,u.DashReady)+rules.dashTicks);
+        }
+        internal bool MoveLate(Unit u,Strike h)=>EscapeMargin(u,match.Rules,match.Tick,Delay,h.At)<0;
         internal bool GuardWindow(Strike h)
         {
             int left=InputLeft(h);

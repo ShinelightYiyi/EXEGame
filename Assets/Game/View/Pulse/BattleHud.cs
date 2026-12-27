@@ -94,11 +94,11 @@ namespace Neon.Pulse
             if(threat!=null)
             {
                 bool guard=threat.Blockable;
-                bool late=guard&&field.InputLeft(threat)<0;
+                bool late=guard?field.InputLeft(threat)<0:field.MoveLate(me,threat);
                 bool hot=field.GuardWindow(threat)&&field.CanGuard(me);
                 bool held=guard&&me.Guarding&&threat.At-me.GuardAt<r.guardTicks;
                 string name=threat.Kind==AttackKind.Basic?"白圈":guard?"红弧":"白刃";
-                string action=!guard?"立即移位":held?"格挡中":late?"已过窗口":hot?d.Keys.Guard+"  现在格挡":
+                string action=!guard?late?"移位已迟":"立即移位":held?"格挡中":late?"已过窗口":hot?d.Keys.Guard+"  现在格挡":
                     field.GuardWindow(threat)?"动作未结束":d.Keys.Guard+"  合环格挡";
                 string message=name+"    "+action;
                 Color hue=late&&!held?Dust:Of(threat.Kind);

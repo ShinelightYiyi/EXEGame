@@ -44,7 +44,7 @@ namespace Neon.Pulse
                 bool hot=field.GuardWindow(h)&&field.CanGuard(u);
                 Color tint=Of(h.Kind);
                 p.Rect(x+406,694,292,34,hot?tint:Deep);
-                Label(!h.Blockable?"白刃    移位":field.InputLeft(h)<0?"已过窗口":hot?
+                Label(!h.Blockable?field.MoveLate(u,h)?"白刃    移位已迟":"白刃    移位":field.InputLeft(h)<0?"已过窗口":hot?
                     "现在格挡    "+keys.Guard:u.Guarding?"格挡中":h.Kind==AttackKind.Red?"红弧    可挡":"白圈    合环格挡",
                     x+552,711,18,hot?Void:tint,C,true);
                 Gauge(x+406,727,292,2,1-(float)(h.At-f.Tick)/Max(1,h.At-h.Warn),tint);

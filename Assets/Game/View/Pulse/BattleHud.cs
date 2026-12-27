@@ -179,24 +179,19 @@ namespace Neon.Pulse
             RuleLine(70,840,1460);
             string help=d.Mode switch
             {
-                Mode.Training=>"T 重置     1 白圈     2 白刃     3 红弧     4 大招     TAB 试牌     ESC 暂停",
                 Mode.Drill=>d.Keys.Guard+" 合环格挡      "+d.Keys.Move+" 移位      "+d.Keys.Skill(0)+" 出牌      T 重试      ENTER 跳过",
                 Mode.Playback=>"致死前的最后 3 秒     /     ENTER 跳过",
                 Mode.Network or Mode.Cpu=>d.Keys.Guide+(d.Keys.Pad?"    按住 SELECT 查看对方构筑":"    按住 TAB 查看对方构筑"),
                 _=>d.Keys.Guide
             };
             if(d.Reviewing){ReviewStrip();return;}
-            Label(help,72,870,help.Length>115?15:17,Fog,L,true);
+            if(d.Mode==Mode.Training)FrameLabHud();
+            else Label(help,72,870,help.Length>115?15:17,Fog,L,true);
             if(d.Mode!=Mode.Training&&d.Mode!=Mode.Local&&d.Mode!=Mode.Drill)
                 Label(d.Mode==Mode.Network?"ESC 离开":"ESC 暂停",1528,870,17,Dust,R,true);
             if(d.Mode==Mode.Drill&&d.NoticeTime<=0)
             {
                 p.Rect(416,639,768,39,Deep);Label(d.Status,800,658,20,Snow,C,true);
-            }
-            if(d.Mode==Mode.Training&&d.LastTiming!=999&&d.NoticeTime<=0)
-            {
-                p.Rect(579,636,442,40,Deep);
-                Label(d.Status,800,656,19,Ice,C,true);
             }
             if(d.Paused||d.Countdown>0||motion.IsPlaying(field.Ready))Opening();
             if(field.Result>0)Closing();

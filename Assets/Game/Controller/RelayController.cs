@@ -42,7 +42,7 @@ namespace Neon
             classic=original=Array.IndexOf(args,"-classic")>=0||Array.IndexOf(args,"-relayVerify")>=0;
             PulseGame=new Pulse.PulseGame(Resources.Load<CombatBook>("Neon/SignalBook"),pen,sfx);
             if(Array.Exists(args,x=>x=="-signalVerify"||x=="-signalLoss"||x=="-signalRisk"||x=="-signalHost"||x=="-signalJoin"||
-                x=="-signalCpu"||x=="-signalLocal"||x=="-signalLab"||x=="-signalKeys"||x=="-signalSetup"||x=="-signalJobs"||x=="-signalReading"))
+                x=="-signalCpu"||x=="-signalLocal"||x=="-signalLab"||x=="-signalKeys"||x=="-signalFrames"||x=="-signalSetup"||x=="-signalJobs"||x=="-signalReading"))
                 gameObject.AddComponent<Pulse.SignalVerifier>().Bind(PulseGame,args);
             else if(Array.Exists(args,x=>x=="-signalProbeHost"||x=="-signalProbeJoin"))
                 gameObject.AddComponent<Pulse.LinkProbe>().Bind(PulseGame,args);

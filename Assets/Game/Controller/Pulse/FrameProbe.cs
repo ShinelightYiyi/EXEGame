@@ -11,6 +11,11 @@ namespace Neon.Pulse
     public sealed class FrameProbe : MonoBehaviour
     {
         public static bool Active { get; private set; }
+        static long drawStart, uiStart, meshStart, meshEnd;
+        internal static void BeginUpdate() { drawStart = Clock.GetTimestamp(); uiStart = meshStart = meshEnd = 0; }
+        internal static void BeginHud() => uiStart = Clock.GetTimestamp();
+        internal static void BeginUpload() => meshStart = Clock.GetTimestamp();
+        internal static void EndUpload() => meshEnd = Clock.GetTimestamp();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Install()
@@ -33,6 +38,7 @@ namespace Neon.Pulse
             public int Frame, Sector, Tick;
             public long Bytes;
             public double Ms, Main, Render;
+            public float Scene, Hud, Upload;
         }
 
         struct Timing
@@ -55,7 +61,7 @@ namespace Neon.Pulse
             public string section, page;
             public int frame, sector, tick;
             public long bytes, heapGrowthB;
-            public double ms;
+            public double ms, sceneMs, hudMs, uploadMs;
         }
 
         [Serializable] sealed class Report
@@ -174,6 +180,13 @@ namespace Neon.Pulse
             if (part != Part.Warmup && gcStart < 0) gcStart = GC.CollectionCount(0);
             previous = new Sample { Part = part, Page = d.Page, Sector = d.Sector, Frame = Time.frameCount,
                 Tick = d.Page == Panel.Field && d.Fight != null ? d.Fight.Tick : -1 };
+            if (meshEnd >= meshStart && meshStart >= uiStart && uiStart >= drawStart && drawStart > 0)
+            {
+                const float ms = 1000f;
+                previous.Scene = (uiStart - drawStart) * ms / Clock.Frequency;
+                previous.Hud = (meshStart - uiStart) * ms / Clock.Frequency;
+                previous.Upload = (meshEnd - meshStart) * ms / Clock.Frequency;
+            }
             page = d.Page;
             hasFrame = true;
         }
@@ -271,7 +284,8 @@ namespace Neon.Pulse
                 if (s.Part == Part.Warmup) continue;
                 r.spikes[j++] = new Spike { section = s.Part.ToString(), page = s.Page.ToString(), frame = s.Frame,
                     sector = s.Sector, tick = s.Tick, bytes = heapDelta ? -1 : s.Bytes,
-                    heapGrowthB = heapDelta ? s.Bytes : -1, ms = Round(s.Ms) };
+                    heapGrowthB = heapDelta ? s.Bytes : -1, ms = Round(s.Ms),
+                    sceneMs = Round(s.Scene), hudMs = Round(s.Hud), uploadMs = Round(s.Upload) };
             }
             Debug.Log("PULSE_PERF_REPORT " + JsonUtility.ToJson(r));
         }

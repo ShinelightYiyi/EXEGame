@@ -12,6 +12,8 @@ namespace Neon.Pulse
         {
             isolated=temporary;
             controls=settings?.Copy()??new BattleBindings();
+            d.StepKey=controls.Free(Key.Period,1);
+            d.ClearKey=controls.Free(Key.Backspace,1);
             for(int seat=0;seat<2;seat++)
             {
                 controls.Present(seat,false,d.Buttons.Keys[seat]);

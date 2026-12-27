@@ -11,6 +11,7 @@ namespace Neon.Pulse
         {
             if(!d.Reviewing&&!ReferenceEquals(d.Fight,fight)&&
                 !(d.Mode==Mode.Network&&net.Resuming))d.Moments.Reset(d.Side);
+            ResetFrameHold();
             d.Fight=fight;
             if(!d.Reviewing)
             {
@@ -165,12 +166,21 @@ namespace Neon.Pulse
                 first=second=default;return;
             }
             if(motion.IsPlaying(field.Ready))return;
-            if(hitStop>0&&!d.PlayingDuel)
+            if(HoldingFrame)
+            {
+                if(!advanceOne)return;
+                advanceOne=false;
+                labDelta=1f/Fight.Hz;
+                motion.Tick(labDelta);
+                hitStop=0;
+                accumulator=1;
+            }
+            else if(hitStop>0&&!d.PlayingDuel)
             {
                 hitStop=Math.Max(0,hitStop-dt);return;
             }
             float rate=d.PlayingDuel?1:Mathf.Clamp(d.Book.feel.pace,.1f,3)*(d.Slow?.75f:1);
-            accumulator+=dt*Fight.Hz*rate;
+            if(!HoldingFrame)accumulator+=dt*Fight.Hz*rate;
             while(accumulator>=1)
             {
                 accumulator--;
@@ -265,7 +275,7 @@ namespace Neon.Pulse
                 {
                     int ticks=f.Tick-d.Player.LastGuard;
                     d.LastTiming=ticks;stopAt=f.Tick;
-                    d.Status=!e.Hit.Blockable?"白刃要换格，不能格挡。":ticks>90?"漏挡，白圈合拢时按 "+d.Keys.Guard+"。":
+                    d.Status=!e.Hit.Blockable?"白刃需要移位":ticks>90?"漏挡，"+(e.Hit.Kind==AttackKind.Red?"红弧":"白圈")+"合拢时按 "+d.Keys.Guard+"。":
                         (perfect?"完美格挡":ordinary?"普通格挡":"过早")+
                         "    /    提前 "+Mathf.RoundToInt(ticks*1000/120f)+" ms";
                 }

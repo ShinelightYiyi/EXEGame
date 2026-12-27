@@ -261,6 +261,9 @@ namespace Neon.Pulse
                     if(Down(k?.tKey)){Restart();return;}
                     if(d.Mode==Mode.Training)
                     {
+                        if(confirm)SetTrainingPause(!d.FrameHold);
+                        else if(d.StepKey&&Down(k?[Key.Period]))RequestTrainingStep();
+                        if(d.FrameHold&&d.ClearKey&&Down(k?.backspaceKey)){ClearTrainingOrder();return;}
                         for(int i=0;i<4;i++)if(Down(k?[(Key)((int)Key.Digit1+i)]))
                             {Dummy(i);return;}
                     }
@@ -277,7 +280,7 @@ namespace Neon.Pulse
                     p1=all.Count>1?all[0]:null;p2=all.Count>0?all[all.Count-1]:null;
                 }
                 float speed=d.PlayingDuel?1:d.Book.feel.pace*(d.Slow?.75f:1);
-                Queue(ref first,primary.Poll(dt*speed,k,p1,mouse,d,false,hover,other,controls,tapA,padA));
+                Queue(ref first,primary.Poll(HoldingFrame?(advanceOne?1f/Fight.Hz:0):dt*speed,k,p1,mouse,d,false,hover,other,controls,tapA,padA));
                 if(d.Mode==Mode.Local)Queue(ref second,secondary.Poll(dt,k,p2,null,d,true,-1,false,controls,tapB,padB));
                 return;
             }

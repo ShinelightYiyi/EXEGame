@@ -16,7 +16,8 @@ namespace Neon.Pulse
         public readonly BindingView Buttons=new();
         public readonly ReplayMoments Moments=new();
         public ButtonHints Keys=>Buttons.One;
-        public bool Swap2;
+        public bool Swap2,FrameHold,StepKey,ClearKey;
+        public Order LabPending;
         public readonly float[] Mix={1,1,1,1};
         public readonly DeckShelfView DeckShelf=new();
         public Panel Page;

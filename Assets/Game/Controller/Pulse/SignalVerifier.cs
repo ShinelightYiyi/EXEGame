@@ -20,7 +20,7 @@ namespace Neon.Pulse
         bool network,host,local,cpu,practice,done,keyboardMode,loss,risk,watched;
         Fight baseline;
         int challenge,resumes;
-        bool setup,compared,jobs,examined,reading;
+        bool setup,compared,jobs,examined,reading,frames;
         bool jumped,checkedMoments;int markerCount;
         float advanceAt;
         readonly MemoryRunSlot slot=new();
@@ -36,12 +36,13 @@ namespace Neon.Pulse
             practice=Array.IndexOf(args,"-signalLab")>=0;
             reading=Array.IndexOf(args,"-signalReading")>=0;
             setup=Array.IndexOf(args,"-signalSetup")>=0;
-            keyboardMode=setup||Array.IndexOf(args,"-signalKeys")>=0;
+            frames=Array.IndexOf(args,"-signalFrames")>=0;
+            keyboardMode=setup||frames||Array.IndexOf(args,"-signalKeys")>=0;
             loss=Array.IndexOf(args,"-signalLoss")>=0;
             risk=Array.IndexOf(args,"-signalRisk")>=0;
             jobs=Array.IndexOf(args,"-signalJobs")>=0;
             challenge=jobs?6:loss?36:risk?24:7;
-            identity=reading?"Reading":jobs?"Jobs":setup?"Setup":loss?"Loss":risk?"Risk":network?(host?"Host":"Guest"):local?"Local":cpu?"Cpu":practice?"Lab":keyboardMode?"Keys":"Solo";
+            identity=frames?"Frames":reading?"Reading":jobs?"Jobs":setup?"Setup":loss?"Loss":risk?"Risk":network?(host?"Host":"Guest"):local?"Local":cpu?"Cpu":practice?"Lab":keyboardMode?"Keys":"Solo";
             directory=Path.Combine(Application.dataPath,"..","Verification",identity);
             Directory.CreateDirectory(directory);
             Application.runInBackground=true;
@@ -79,6 +80,7 @@ namespace Neon.Pulse
             }
             if(reading){ReadDefence();return;}
             if(setup){Setup();return;}
+            if(frames){FrameKeys();return;}
             if(keyboardMode){Keys();return;}
             if(d.Reviewing)
             {
@@ -269,6 +271,67 @@ namespace Neon.Pulse
                 case 24:
                     End(d.Swap&&d.Player.LastGuard>0&&string.IsNullOrEmpty(slot.Data),
                         $"guard={d.Keys.Guard} at={d.Player.LastGuard} toggle={d.Swap} deck={d.Main[0]}");break;
+            }
+        }
+        int freezeAt;
+        bool release;
+        void FrameKeys()
+        {
+            if(!game.HasFocus){game.Focus(true);return;}
+            var f=d.Fight;
+            if(f.Tick<15)return;
+            void Press(Key k)
+            {
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(k));
+                release=true;
+            }
+            if(release)
+            {
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                release=false;return;
+            }
+            if(stage==0){Press(Key.Enter);freezeAt=f.Tick;stage++;return;}
+            if(stage<10&&!d.FrameHold){End(false,"not held at "+stage);return;}
+            int t=f.Tick-freezeAt;
+            switch(stage)
+            {
+                case 1:
+                    if(t!=0){End(false,"armed tick "+t);return;}
+                    Press(Key.F);stage++;break;
+                case 2:
+                    if(game.PendingInput.Key!=Act.Guard){End(false,"no guard");return;}
+                    Snap("Pending");Press(Key.Backspace);stage++;break;
+                case 3:
+                    if(game.PendingInput.Key!=Act.Idle){End(false,"clear");return;}
+                    Press(Key.J);stage++;break;
+                case 4:
+                    if(game.PendingInput.Key!=Act.Blade||t!=0){End(false,"blade");return;}
+                    Press(Key.Period);stage++;break;
+                case 5:
+                    if(t!=1||f.A.Action!=Act.Blade){End(false,"first step "+t);return;}
+                    stage++;break;
+                case 6:
+                    if(t<34){game.RequestTrainingStep();break;}
+                    if(t!=34||!new ActionTiming(f,f.A,new Order(Act.Blade)).Centre)
+                    {End(false,"centre "+t);return;}
+                    Snap("Window");Press(Key.J);stage++;break;
+                case 7:
+                    if(game.PendingInput.Key!=Act.Blade){End(false,"no second blade");return;}
+                    game.Activate(5);stage++;break;
+                case 8:
+                    if(t!=35||new ActionTiming(f,f.A,new Order(Act.Blade)).Phase!=InputPhase.Buffered)
+                    {End(false,"not buffered "+t);return;}
+                    Snap("Buffered");stage++;break;
+                case 9:
+                    if(t<41){game.Activate(5);break;}
+                    if(t!=41||f.A.Variant!=1||f.A.ActionStart!=freezeAt+41)
+                    {End(false,"combo "+t);return;}
+                    game.Activate(4);stage++;break;
+                case 10:
+                    if(t<85)return;
+                    End(!d.FrameHold&&f.A.Stats.Hits==2&&string.IsNullOrEmpty(slot.Data),
+                        "start="+freezeAt+" ready=41 midpoint=34 buffered=35 hits="+f.A.Stats.Hits);
+                    break;
             }
         }
         void Keys()

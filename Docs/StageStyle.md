@@ -81,7 +81,7 @@ var location = style.PointPath(origin, slot, motion.Sample(point), motion.Reduce
 int count = style.Fragments(9, motion.ReducedMotion);
 ```
 
-- 远征用 `styles[(StageScene)sector]`，练习与对战分别用 `StageScene.Practice` 与 `StageScene.Duel`。显式传入自定义资源可用 `new StageStyles(asset, motion)`。 
+- 远征用 `styles[(StageScene)sector]`，练习与对战分别用 `StageScene.Practice` 与 `StageScene.Duel`。显式传入自定义资源可用 `new StageStyles(asset, motion)`。
 - 有效配置返回资产里的当前对象，滑块及复制会修改同一实例。数值在视图下次读取时生效。更改绑定影响后续播放，已有句柄保留原动效。场景切换后重新索引。资源重导入、撤销导致对象重建或切换播放器时，重新加载并选择场景。新建时间轴 ID 后应重建播放器以更新索引。
 - 调用 `library.Error(motion)` 可进行完整检查。未传播放器时只检查结构、数值与 ID 格式。缺少资源、场景缺失或重复、数值非法时，运行时索引为受影响场景提供独立默认值。目标 ID 不存在或语义缺失、重复时，单条绑定回退到原语义对应的内置 ID。
 - `ReducedMotion` 下战斗盘零位移、技能点直达槽位、碎片数为零。继续通过 `MotionPlayer` 限制单组时长并关闭震动、镜头缩放及位移。场景参数和绑定都不会修改战斗模型。

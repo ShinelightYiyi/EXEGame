@@ -29,6 +29,9 @@ namespace Neon
             renderer.sharedMaterial=lettering;renderer.sortingOrder=2;
             renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
         }
+        // Rasterize only the authored size. During a card deal or panel zoom,
+        // transform glyph quads around the text anchor instead of creating an
+        // entire new set of OS glyphs at every in-between size.
         void Typeset()
         {
             type.Clear(false);
@@ -52,20 +55,25 @@ namespace Neon
             {
                 int px=Math.Max(9,Mathf.RoundToInt(l.size*Scale));
                 var style=l.bold?FontStyle.Bold:FontStyle.Normal;
+                float zoom=l.zoom;
                 int width=0;
                 var align=(int)l.anchor;
                 if(align%3!=0)
                     foreach(char c in l.value)
                         if(font.GetCharacterInfo(c,out var info,px,style))width+=info.advance;
-                int x=Mathf.RoundToInt(l.pos.x*Scale+Margin.x-width*(align%3)*.5f);
-                int y=Mathf.RoundToInt(l.pos.y*Scale+Margin.y+(1-align/3)*px*.5f)+baselines[px*2+(l.bold?1:0)];
+                float x=l.pos.x*Scale+Margin.x-width*zoom*(align%3)*.5f;
+                float y=l.pos.y*Scale+Margin.y+((1-align/3)*px*.5f+baselines[px*2+(l.bold?1:0)])*zoom;
+                if(Mathf.Abs(1-zoom)<.0001f)
+                {
+                    x=Mathf.RoundToInt(x);y=Mathf.RoundToInt(y);
+                }
                 foreach(char c in l.value)
                 {
                     if(!font.GetCharacterInfo(c,out var info,px,style))continue;
                     if(info.glyphWidth>0&&info.glyphHeight>0)
                     {
-                        float x0=(x+info.minX-Margin.x)/Scale,x1=(x+info.maxX-Margin.x)/Scale;
-                        float y0=(info.minY-y+Margin.y)/Scale,y1=(info.maxY-y+Margin.y)/Scale;
+                        float x0=(x+info.minX*zoom-Margin.x)/Scale,x1=(x+info.maxX*zoom-Margin.x)/Scale;
+                        float y0=(info.minY*zoom-y+Margin.y)/Scale,y1=(info.maxY*zoom-y+Margin.y)/Scale;
                         int n=glyphs.Count;
                         glyphs.Add(new(x0,y0));glyphs.Add(new(x1,y0));glyphs.Add(new(x1,y1));glyphs.Add(new(x0,y1));
                         glyphUvs.Add(info.uvBottomLeft);glyphUvs.Add(info.uvBottomRight);
@@ -74,7 +82,7 @@ namespace Neon
                         glyphTris.Add(n);glyphTris.Add(n+1);glyphTris.Add(n+2);
                         glyphTris.Add(n);glyphTris.Add(n+2);glyphTris.Add(n+3);
                     }
-                    x+=info.advance;
+                    x+=info.advance*zoom;
                 }
             }
             type.SetVertices(glyphs);type.SetColors(glyphColors);type.SetUVs(0,glyphUvs);type.SetTriangles(glyphTris,0,false);

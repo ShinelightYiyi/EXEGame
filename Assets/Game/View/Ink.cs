@@ -19,7 +19,7 @@ namespace Neon
         readonly List<Label> labels=new(110);
         readonly MeshRenderer surface;
 
-        struct Label { public string value;public Vector2 pos;public Color tint;public int size; public TextAnchor anchor;public bool bold; }
+        struct Label { public string value;public Vector2 pos;public Color tint;public int size; public float zoom; public TextAnchor anchor;public bool bold; }
         Font font;
         public float Scale {get;private set;}
         public Vector2 Margin {get;private set;}
@@ -200,7 +200,7 @@ namespace Neon
         {
             c.a*=opacity;
             if(c.a<.005f||size*localScale<7||string.IsNullOrEmpty(s))return;
-            labels.Add(new Label {value=s,pos=Project(new Vector2(x,y)),tint=c,size=Mathf.RoundToInt(size*localScale),anchor=anchor,bold=bold});
+            labels.Add(new Label {value=s,pos=Project(new Vector2(x,y)),tint=c,size=size,zoom=localScale,anchor=anchor,bold=bold});
         }
         public void Dispose()
         {

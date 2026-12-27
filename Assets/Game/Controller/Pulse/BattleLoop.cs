@@ -34,8 +34,8 @@ namespace Neon.Pulse
         }
         public void Preview(string id)
         {
-            if(d.Mode==Mode.Network){net.Close();Application.runInBackground=background;}
-            ClearReview();
+            if(!CanOpenLab){Message("请退出联机房间后再试招");return;}
+            CancelPending();UseSource();ClearReview();
             d.Mode=Mode.Training; d.Side=0;d.Trip=null;d.InputDelay=1;
             var f=new Fight(d.Book,1,false,true);
             f.AddHero(0,6);f.A.Sp=f.Rules.maxPoints;f.A.Fuel=f.Rules.ultMax;

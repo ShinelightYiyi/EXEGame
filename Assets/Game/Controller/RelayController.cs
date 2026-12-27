@@ -46,10 +46,13 @@ namespace Neon
                 gameObject.AddComponent<Pulse.SignalVerifier>().Bind(PulseGame,args);
             else if(Array.Exists(args,x=>x=="-signalProbeHost"||x=="-signalProbeJoin"))
                 gameObject.AddComponent<Pulse.LinkProbe>().Bind(PulseGame,args);
-            LabBridge.Preview=id=>{classic=true;Preview(id);};
+            LabBridge.Preview=id=>{if(PulseGame.CanOpenLab){classic=true;Preview(id);}};
             LabBridge.Exit=()=>{Home();classic=original;};
-            LabBridge.PreviewSignal=id=>{classic=false;PulseGame.Preview(id);};
-            LabBridge.ExitSignal=()=>{PulseGame.Home();classic=original;};
+            LabBridge.PreviewSignal=id=>{if(PulseGame.CanOpenLab)classic=false;PulseGame.Preview(id);};
+            LabBridge.ExitSignal=()=>{
+                if(!PulseGame.CanOpenLab){PulseGame.Message("请从联机房间内退出");return;}
+                PulseGame.Home();classic=original;
+            };
             LabBridge.Status=()=>!classic?PulseGame.Status:run==null?"标题":run.Training?"假人   伤害 "+run.TotalDamage+"   连段 "+run.Battle.Combo:run.Zone;
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-relayVerify")>=0)
             {

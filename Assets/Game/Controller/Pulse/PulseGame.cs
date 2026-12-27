@@ -14,7 +14,7 @@ namespace Neon.Pulse
         readonly PulseUI ui;
         readonly ScreenData d=new();
         readonly MotionPlayer motion=new();
-        readonly DuelSession net;
+        DuelSession net;
         readonly Pilot[] auto=new Pilot[2];
         readonly Controls primary=new(), secondary=new();
         readonly bool background;
@@ -40,6 +40,7 @@ namespace Neon.Pulse
         {
             ink=pen;audio=sound;d.Book=book;
             if(!d.Book){d.Book=ScriptableObject.CreateInstance<CombatBook>();SignalDefaults.Populate(d.Book);}
+            source=d.Book;ownsSource=!book;
             d.ResetDeck();
             LoadBindings();
             background=Application.runInBackground;
@@ -58,11 +59,16 @@ namespace Neon.Pulse
         public void Dispose()
         {
             net.Dispose(); Application.runInBackground=background;
+            UseSource();
+            if(ownsSource&&source)ReleaseBook(source);
             InputSystem.onEvent-=CaptureEdge;
             if(tracked!=null)tracked.onTextInput-=Type;
         }
         void Switch(Panel page)
         {
+            if(page==Panel.Home)UseSource();
+            if(page is Panel.Resume or Panel.Presets or Panel.Versus)LockRules(page==Panel.Versus);
+            if(page==Panel.Resume)ReadSlot();
             d.Page=page;d.Age=0;d.Cursor=d.CardPage=0;d.Mouse=false;d.NoticeTime=0;d.Edit=-1;
             d.Selection=-1;entered=true;first=second=default;
             primary.Reset();secondary.Reset();
@@ -93,8 +99,9 @@ namespace Neon.Pulse
         }
         public void Home()
         {
+            CancelPending();
             net.Close();Application.runInBackground=background;
-            ClearReview();
+            ClearReview();UseSource();
             d.CanRematch=d.Voted=d.PeerVoted=d.VoteLocked=false;d.MatchNo=1;d.SeedInput="";
             d.Fight=null;d.Trip=null;d.Mode=Mode.Journey;d.Side=0;d.Slow=false;
             d.InputDelay=1;
@@ -102,8 +109,6 @@ namespace Neon.Pulse
             d.Countdown=d.ScoreA=d.ScoreB=d.ScoreDraws=0;d.Round=1;d.Winner=-1;
             d.ResetDeck();d.Rival.Clear();d.RivalSpare.Clear();
             auto[0]=auto[1]=null;
-            settling=closing=autoReplay=false;
-            first=second=default; offer=-1;
             Switch(Panel.Home);
         }
         public void Focus(bool focus)

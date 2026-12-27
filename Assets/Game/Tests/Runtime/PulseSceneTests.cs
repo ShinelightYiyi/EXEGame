@@ -141,6 +141,54 @@ namespace Neon.Tests
             Assert.AreEqual(24,g.Data.Trip.Seed);
             Assert.AreEqual(1,g.Data.Trip.Preset);Assert.AreNotEqual("{}",broken.Data);
         }
+#if UNITY_EDITOR
+        [UnityTest] public IEnumerator EditorSnapshotsSurviveRoundsAndYieldToLivePreviews()
+        {
+            yield return SceneManager.LoadSceneAsync("SampleScene",LoadSceneMode.Single);
+            yield return null;
+            var g=Object.FindFirstObjectByType<RelayController>().PulseGame;
+            g.Automated=true;
+            var live=g.Data.Book;
+            g.Activate(0);yield return Wait(g,Panel.Presets);
+            var run=g.Data.Book;
+            Assert.AreNotSame(live,run);
+            Assert.AreNotSame(live.rules.bladeDamage,run.rules.bladeDamage);
+            Assert.AreNotSame(live.skills[0].beats[0],run.skills[0].beats[0]);
+            Assert.AreNotSame(live.enemies[0].special,run.enemies[0].special);
+            int original=live.skills[0].cost;
+            run.skills[0].cost++;
+            Assert.AreEqual(original,live.skills[0].cost);
+            g.Activate(0);yield return Wait(g,Panel.Briefing);
+            Assert.AreSame(run,g.Data.Trip.Book);
+            g.Activate(0);yield return Wait(g,Panel.Field);
+            Assert.AreSame(run,g.Data.Fight.Book);
+            g.Home();yield return null;
+            Assert.IsFalse(run);
+            Assert.AreSame(live,g.Data.Book);
+            g.Activate(0);yield return Wait(g,Panel.Resume);
+            g.Activate(2);yield return Wait(g,Panel.Home);
+            Assert.AreSame(live,g.Data.Book);
+            g.Activate(1);yield return Wait(g,Panel.Versus);
+            var duel=g.Data.Book;
+            Assert.AreNotSame(live,duel);
+            Assert.AreEqual(original,duel.skills[0].cost);
+            g.Activate(0);yield return Wait(g,Panel.Pairing);
+            g.Activate(8);yield return Wait(g,Panel.Field);
+            Assert.AreSame(duel,g.Data.Fight.Book);
+            g.Home();yield return null;
+            Assert.IsFalse(duel);
+            g.Activate(1);
+            Assert.IsTrue(g.Busy);
+            LabBridge.PreviewSignal("arc");
+            Assert.AreSame(live,g.Data.Fight.Book);
+            for(int i=0;i<45;i++)g.Update(1f/60);
+            Assert.IsFalse(g.Busy);
+            Assert.AreEqual(Mode.Training,g.Data.Mode);
+            Assert.AreEqual(Panel.Field,g.Data.Page);
+            Assert.AreEqual(26,g.Data.Player.Stats.Damage);
+            g.Home();
+        }
+#endif
         [UnityTest] public IEnumerator JourneyAndDuelCanBeEnteredWithoutAssetMutation()
         {
             yield return SceneManager.LoadSceneAsync("SampleScene",LoadSceneMode.Single);

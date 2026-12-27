@@ -9,7 +9,7 @@ namespace Neon.Pulse
     {
         PulseGame game;
         ScreenData d;
-        DuelSession net;
+        DuelSession net=>game.Link;
         bool host, done, paired, cutting, restored, voted, rematched, leaving;
         int firstLink, secondLink, frozenAt = -1, rounds, matches, reviews;
         int replayStart, replayLast, replayMode;
@@ -21,7 +21,6 @@ namespace Neon.Pulse
         {
             game = app;
             d = app.Data;
-            net = app.Link;
             host = Array.IndexOf(args, "-signalProbeHost") >= 0;
             bool join = Array.IndexOf(args, "-signalProbeJoin") >= 0;
             role = host ? "Host" : "Join";

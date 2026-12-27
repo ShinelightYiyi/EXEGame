@@ -123,7 +123,7 @@ namespace Neon.Editor
                 if (Press(new Rect(w - 305, 59, 96, 27), "重置假人", "进入假人战斗，清空战场但不施放技能")) Preview(null);
                 using (new EditorGUI.DisabledScope(PreviewTarget?.beats == null || PreviewTarget.beats.Count == 0))
                     if (Press(new Rect(w - 205, 59, 104, 27), playing ? "预览当前招" : "运行并预览",
-                        "触发选中技能。未运行时先保存数据库并进入播放模式", false, true)) Preview(PreviewTarget?.id);
+                        "训练场读取最新配置。远征与对战会锁定本次规则，请返回标题再开局。联机时需先退出房间。", false, true)) Preview(PreviewTarget?.id);
             }
             using (new EditorGUI.DisabledScope(!playing || ExitHook == null))
                 if (Press(new Rect(w - 97, 59, 84, 27), "返回标题", "退出假人测试，保留播放模式")) ExitHook();
@@ -146,7 +146,7 @@ namespace Neon.Editor
         {
             string status = EditorApplication.isPlaying ? LabBridge.Status?.Invoke() ?? "等待游戏初始化" : "编辑模式";
             string help = string.IsNullOrEmpty(GUI.tooltip)
-                ? $"{book.skills.Count} 个技能   /   {book.deck.Count} 张起手牌     拖动分隔线调整库宽，悬停参数查看说明"
+                ? EditorApplication.isPlaying && Signal ? "训练读取当前参数    /    远征与对战在进入模式时固定规则    /    联机中禁用试招" : $"{book.skills.Count} 个技能   /   {book.deck.Count} 张起手牌     拖动分隔线调整库宽，悬停参数查看说明"
                 : GUI.tooltip;
             Text(new Rect(14, h - 27, w - 245, 27), help, Muted, 11);
             Text(new Rect(w - 230, h - 27, 216, 27), status, Teal, 11, false, TextAnchor.MiddleRight);

@@ -75,3 +75,13 @@ int after = moments.NextTick(f.Tick);
 [ReplayMomentsTests.cs](../Assets/Game/Tests/ReplayMomentsTests.cs) 覆盖真实格挡边界、指令与纯事件的区别、移动和硬直、护盾、同刻混合伤害、双杀、终式、重复回看、多人敌阵、训练与环形容量。16 个用例在本机内存中使用实际战斗源码与 NUnit 断言通过。离线运行用简化的 Unity 资源容器承载配置，另以工程 Unity 程序集编译模型和测试。本轮没有运行 Unity 编辑器、播放器或界面验收。
 
 ![回看关键时刻](Signal/Moment.png)
+
+## 从失误前接手
+
+远征结算或战败回看时，先用 PgUp、PgDn、时间轴找到失误，按 G、手柄 X 或点右下角的「回退 1 秒接手」。会在当前时刻前 120 刻重建战斗，最早从第 0 刻进入。倒计时一秒后自己操作。走到原来的时刻，画面会显示这次与原局各自的生命。可以一直打到胜负，按 T 或手柄 SELECT 从同一处重试。Esc、手柄 START 或「返回回放」会停回原来的关键刻。再按 Enter 看原始战报。
+
+`PulseGame.BeginRehearsal(leadTicks)` 用 `Journey.Rebuild` 复原起手、路线、强化、敌人和该刻之前的逐刻输入。之后独立推进这场临时战斗。不会写入录像、结算掉落或写盘，不能把练习结果带回远征。可调用 `RestartRehearsal()` 重试、`ReturnToReplay()` 返回。上述入口仅对远征回放开放。同机、人机、联机对战仍可查看关键时刻。
+
+场景测试会分别从第 100 刻及结尾接手，核对原对局引用、逐刻输入序列、存档内容、奖励、生命、总伤害和关键时刻数量。Windows 的 Jobs 验证还会在委托结算后实际重试一次，再继续领取奖励。
+
+![接手后同刻生命对比](Signal/Attempt.png)

@@ -39,6 +39,8 @@ namespace Neon.Pulse
                     Label("当前连对    "+d.Reading.Chain+"      最高    "+d.Reading.BestChain,x,127,17,Ice,L,true);
                 else if(d.PlayingDuel)
                     Label("胜场   "+d.ScoreA+"    /    2",x,127,17,Fog,L,true);
+                else if(d.Rehearsing)
+                    Label("临时练习    /    原战绩已保留",x,127,17,Ice,L,true);
                 else if(d.Mode==Mode.Training)
                     Label("累计伤害   "+u.Stats.Damage+"      完美挡   "+u.Stats.Perfect,x,127,17,Fog,L,true);
                 else if(d.Trip!=null&&d.Trip.Contract!=JourneyContract.None&&!d.Reviewing)ContractLine(d.Trip);
@@ -78,12 +80,13 @@ namespace Neon.Pulse
             string header=d.Mode switch
             {
                 Mode.Journey=>d.Trip.Zone, Mode.Training=>"自由训练", Mode.Drill=>"防守训练",
-                Mode.Reading=>"混合判读", Mode.Playback=>"战斗回放",_=>"第 "+d.Round+" 局"
+                Mode.Reading=>"混合判读", Mode.Playback=>"战斗回放", Mode.Rehearsal=>"接手练习",_=>"第 "+d.Round+" 局"
             };
             string sub=d.Mode==Mode.Network?"联机     "+(d.Rtt<0?"--":d.Rtt.ToString())+" ms":d.Mode==Mode.Local?"同机对战":
                 d.Mode==Mode.Cpu?"人机对战":d.Mode==Mode.Journey?"0"+(1+d.Sector)+"    /    04":"P R A C T I C E";
             if(d.Mode==Mode.Network&&d.InputDelay>8)sub+="   /   缓冲 "+CeilToInt(d.InputDelay*1000f/Fight.Hz)+" ms";
             if(d.Mode==Mode.Reading)sub="第    "+Max(1,d.Reading.Number).ToString("00")+"    /    20    招";
+            if(d.Rehearsing)sub=d.Trip.Zone+"    /    "+(d.Slow?"慢速":"原速");
             if(d.Reviewing)sub="回看中    /    "+(d.FreezeReplay?"暂停":d.ReplayRate.ToString("0.0")+" 倍速");
             Label(sub,800,39,16,d.Mode==Mode.Network&&(d.Rtt>=60||d.InputDelay>=14)?Rose:Ice,C,true);
             if(d.PlayingDuel)
@@ -185,6 +188,7 @@ namespace Neon.Pulse
                 _=>d.Keys.Guide
             };
             if(d.Reviewing){ReviewStrip();return;}
+            if(d.Rehearsing){PracticeStrip();return;}
             if(d.Mode==Mode.Training)FrameLabHud();
             else Label(help,72,870,help.Length>115?15:17,Fog,L,true);
             if(d.Mode!=Mode.Training&&d.Mode!=Mode.Local&&d.Mode!=Mode.Drill)
@@ -236,7 +240,8 @@ namespace Neon.Pulse
                 else Label(timeline.Truncated?"仅标记最近的关键时刻":"受击    /    完美格挡    /    终式    /    击败",93,658,17,Fog);
                 Label("第 "+seek+" 刻",1509,658,17,Ice,R,true);
             }
-            Label("空格 播放或暂停     ← / → 1 秒     PgUp / PgDn 关键时刻     点击时间轴定位     TAB 倍速     ENTER 返回",70,874,16,Fog,L,true);
+            Label("空格 暂停     ← / → 1 秒     PgUp / PgDn 关键时刻     点击时间轴定位     TAB 倍速     ENTER 返回",70,874,16,Fog,L,true);
+            if(d.CanPractise)LabButton(1050,250,d.Keys.Pad?"X      回退 1 秒接手":"G     回退 1 秒接手",true);
             Label((tick/120f).ToString("0.0")+" / "+(d.ReplayEnd/120f).ToString("0.0")+" 秒",1529,874,17,Ice,R,true);
         }
         void Hand(Unit u,int slot,float x)

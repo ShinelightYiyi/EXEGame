@@ -315,6 +315,13 @@ namespace Neon.Pulse
                     if(index==1)Transition(Home);
                     break;
                 case Panel.Field:
+                    if(d.CanPractise&&index==4){BeginRehearsal();return;}
+                    if(d.Rehearsing)
+                    {
+                        if(index==4){RestartRehearsal();return;}
+                        if(index==5){ReturnToReplay();return;}
+                        if(d.Fight.Ended)return;
+                    }
                     if(d.Reviewing||d.Countdown>0||motion.IsPlaying(field.Ready)||d.Mode==Mode.Reading)return;
                     if(index<2){first=new Order(d.Swap?(index==0?Act.SwapLeft:Act.SwapRight):(index==0?Act.Left:Act.Right));d.Swap=false;}
                     if(index==2)d.Swap=!d.Swap;
@@ -383,6 +390,7 @@ namespace Neon.Pulse
                 case Panel.Pause:case Panel.Leave:Switch(beforePause);break;
                 case Panel.Field:
                     if(d.Reviewing){EndReplay();return;}
+                    if(d.Rehearsing){ReturnToReplay();return;}
                     if(d.Swap){d.Swap=false;return;}
                     beforePause=Panel.Field;
                     Switch(d.Mode is Mode.Network or Mode.Local?Panel.Leave:Panel.Pause);break;

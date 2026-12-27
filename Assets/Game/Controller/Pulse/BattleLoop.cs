@@ -9,11 +9,11 @@ namespace Neon.Pulse
         public Func<Fight,Order> TestPilot;
         void StartField(Fight fight,bool fast=false)
         {
-            if(!d.Reviewing&&!ReferenceEquals(d.Fight,fight)&&
+            if(!d.Reviewing&&!d.Rehearsing&&!ReferenceEquals(d.Fight,fight)&&
                 !(d.Mode==Mode.Network&&net.Resuming))d.Moments.Reset(d.Side);
             ResetFrameHold();
             d.Fight=fight;
-            if(!d.Reviewing)
+            if(!d.Reviewing&&!d.Rehearsing)
             {
                 d.CanReplay=false;
                 if(d.Mode is Mode.Local or Mode.Cpu)roundInputs.Clear();
@@ -156,6 +156,7 @@ namespace Neon.Pulse
         void Advance(float dt)
         {
             if(d.Mode==Mode.Network)return;
+            if(d.Rehearsing&&d.Fight.Ended)return;
             if(settling){SettleStep(dt);return;}
             if(transitioning)return;
             if(d.Countdown>0)
@@ -203,6 +204,16 @@ namespace Neon.Pulse
                 if(d.Mode is Mode.Journey or Mode.Cpu or Mode.Local)d.Moments.Record(f,first,second);
                 first=second=default;
                 Present(f);
+                if(d.Rehearsing)
+                {
+                    if(f.Tick==d.PracticeTick||f.Ended&&f.Tick<d.PracticeTick)d.PracticeHp=f.A.Hp;
+                    if(f.Ended)
+                    {
+                        audio.Play(f.Winner==0?SoundCue.Clear:SoundCue.Defeat);
+                        accumulator=hitStop=0;
+                        break;
+                    }
+                }
                 if(d.Mode==Mode.Drill)CheckLesson(f);
                 if(d.Mode==Mode.Reading&&d.Reading.Complete)
                 {

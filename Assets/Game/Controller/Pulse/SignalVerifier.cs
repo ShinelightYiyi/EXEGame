@@ -21,7 +21,9 @@ namespace Neon.Pulse
         Fight baseline;
         int challenge,resumes;
         bool setup,compared,jobs,examined,reading,frames;
-        bool jumped,checkedMoments;int markerCount;
+        bool jumped,checkedMoments,practised,retried;
+        int markerCount,branchTick;
+        string branchSave;
         float advanceAt;
         readonly MemoryRunSlot slot=new();
         Keyboard keyboard;
@@ -82,8 +84,44 @@ namespace Neon.Pulse
             if(setup){Setup();return;}
             if(frames){FrameKeys();return;}
             if(keyboardMode){Keys();return;}
+            if(d.Rehearsing)
+            {
+                var b=d.Fight;
+                if(d.Countdown>0){if(d.Countdown<100)Snap("Takeover");return;}
+                if(b.Tick>=d.PracticeTick||b.Ended)
+                {
+                    if(!retried)
+                    {
+                        retried=true;Snap("Attempt");return;
+                    }
+                    if(!saved.Contains("Repeat"))
+                    {
+                        game.Activate(4);
+                        if(d.Fight.Tick!=d.PracticeStart){End(false,"rehearsal reset");return;}
+                        Snap("Repeat");return;
+                    }
+                    int hp=d.PracticeHp;
+                    game.Activate(5);
+                    if(!d.FreezeReplay||d.Fight.Tick!=branchTick||d.Moments.Count!=markerCount||
+                       d.Trip.Fight!=baseline||slot.Data!=branchSave||hp<0)
+                    {End(false,"rehearsal isolation");return;}
+                    Debug.Log("PULSE_REHEARSAL at="+branchTick+" from="+d.PracticeStart+" reference="+d.ReferenceHp+" branch="+hp);
+                    practised=true;
+                }
+                else game.SimulatedA=new Order(Act.Shot);
+                return;
+            }
             if(d.Reviewing)
             {
+                if(jobs&&d.Sector==1&&jumped&&!practised&&d.Age>.35f)
+                {
+                    branchTick=d.Fight.Tick;branchSave=slot.Data;
+                    game.TestPilot=null;
+                    game.Activate(4);
+                    if(!d.Rehearsing||d.Fight.Tick!=Math.Max(0,branchTick-Fight.Hz))End(false,"takeover");
+                    return;
+                }
+                if(d.PlayingDuel&&game.BeginRehearsal()){End(false,"duel branch");return;}
                 if(!jumped&&d.Age>.27f&&d.Moments.Count>0)
                 {
                     markerCount=d.Moments.Count;
@@ -215,7 +253,7 @@ namespace Neon.Pulse
                         baseline=d.Fight;game.Activate(2);return;
                     }
                     End(watched&&(!risk||resumes==2&&compared)&&string.IsNullOrEmpty(slot.Data)&&d.Trip.Seed==challenge&&d.Trip.Node==(loss?Node.Lost:Node.Complete)&&d.Trip.Battles==4&&
-                        (jobs?resumes==3&&examined:d.Trip.Totals.Damage==(loss?667:risk?859:720))&&d.Trip.Life==(jobs?88:loss?0:risk?77:90),
+                        (jobs?resumes==3&&examined&&practised:d.Trip.Totals.Damage==(loss?667:risk?859:720))&&d.Trip.Life==(jobs?88:loss?0:risk?77:90),
                         $"result={d.Trip.Node} seed={d.Trip.Seed} hp={d.Trip.Life} cards={d.Trip.Deck.Count} perfects={d.Trip.Totals.Perfect} damage={d.Trip.Totals.Damage}");break;
             }
         }

@@ -234,7 +234,8 @@ namespace Neon.Pulse
             {
                 if(d.Mouse&&Down(mouse?.leftButton)&&ink.Pointer.x>=54&&ink.Pointer.x<=1546&&
                     ink.Pointer.y>=827&&ink.Pointer.y<=859){ReplayClick(ink.Pointer.x);return;}
-                if(confirm||Down(pad?.buttonEast))EndReplay();
+                if(d.CanPractise&&(Down(k?.gKey)||Down(pad?.buttonWest)))BeginRehearsal();
+                else if(confirm||Down(pad?.buttonEast))EndReplay();
                 else if(Down(k?.pageUpKey)||Down(pad?.leftShoulder))MoveMoment(false);
                 else if(Down(k?.pageDownKey)||Down(pad?.rightShoulder))MoveMoment(true);
                 else if(Down(k?.homeKey)){FocusReplay(0);}
@@ -245,6 +246,11 @@ namespace Neon.Pulse
                 else if(Down(k?.tabKey)||Down(pad?.buttonNorth))
                     d.ReplayRate=d.ReplayRate<1?1:d.ReplayRate<1.5f?1.5f:.5f;
                 return;
+            }
+            if(d.Rehearsing)
+            {
+                if(Down(k?.tKey)||Down(pad?.selectButton)){RestartRehearsal();return;}
+                if(d.Fight.Ended){if(confirm||Down(pad?.buttonEast))ReturnToReplay();return;}
             }
             if(Down(k?.tabKey))
             {

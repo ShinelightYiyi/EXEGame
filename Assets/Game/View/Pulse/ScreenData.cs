@@ -7,7 +7,7 @@ namespace Neon.Pulse
         Home, Presets, Briefing, Field, Loot, Route, Workshop, Library, Recap, Result,
         Versus, Connect, Room, Pairing, Loadout, Interval, Practice, Guide, Settings, Pause, Leave, Exit, Resume, ReplaceRun, DeckShelf, Bindings, Mixer, ReadingResult
     }
-    public enum Mode { Journey, Training, Drill, Cpu, Local, Network, Playback, Reading }
+    public enum Mode { Journey, Training, Drill, Cpu, Local, Network, Playback, Reading, Rehearsal }
     public enum Shelf { Browse, Upgrade, Remove, Replace }
     // Read model for the UI. The presenter never writes battle state or opens a socket.
     public sealed class ScreenData
@@ -45,6 +45,9 @@ namespace Neon.Pulse
         public string RoomAddress="",SeedInput="";
         public int LastTick, LastTiming=999, Countdown, HeldCard=-1;
         public int InputDelay=1;
+        public int PracticeTick,PracticeStart,ReferenceHp,PracticeHp=-1;
+        public bool Rehearsing=>Mode==Mode.Rehearsal;
+        public bool CanPractise=>Reviewing&&Mode==Mode.Playback&&Trip!=null&&ReplayEnd>0;
         public bool PlayingDuel=>Mode==Mode.Cpu||Mode==Mode.Local||Mode==Mode.Network;
         public Unit Player=>Fight.Units[Side];
         public int Sector=>Trip!=null?Trip.Sector:PlayingDuel?2:0;

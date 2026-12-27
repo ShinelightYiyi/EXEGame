@@ -64,8 +64,8 @@ namespace Neon.Pulse
                 if(!d.Paused)
                 {
                     Label(((d.Countdown+119)/120).ToString(),800,398,RoundToInt(49+8*pulse),Snow,C,true);
-                    Label(d.Mode==Mode.Local?"玩家 1":"我方",512,380,20,Ice,C,true);
-                    Label(d.Mode==Mode.Local?"玩家 2":d.Mode==Mode.Cpu?"训练机":"对方",1088,380,20,Rose,C,true);
+                    Label(d.Rehearsing?"回到第 "+d.PracticeStart+" 刻":d.Mode==Mode.Local?"玩家 1":"我方",512,380,20,Ice,C,true);
+                    Label(d.Rehearsing?"准备接手":d.Mode==Mode.Local?"玩家 2":d.Mode==Mode.Cpu?"训练机":"对方",1088,380,20,d.Rehearsing?Snow:Rose,C,true);
                 }
                 else Label("重连",800,399,23,Snow,C,true);
             }

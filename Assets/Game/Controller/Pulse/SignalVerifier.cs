@@ -21,6 +21,7 @@ namespace Neon.Pulse
         Fight baseline;
         int challenge,resumes;
         bool setup,compared;
+        bool jumped,checkedMoments;int markerCount;
         float advanceAt;
         readonly MemoryRunSlot slot=new();
         Keyboard keyboard;
@@ -77,6 +78,22 @@ namespace Neon.Pulse
             if(keyboardMode){Keys();return;}
             if(d.Reviewing)
             {
+                if(!jumped&&d.Age>.27f&&d.Moments.Count>0)
+                {
+                    markerCount=d.Moments.Count;
+                    int last=d.Moments.PreviousTick(d.ReplayEnd);
+                    if(last<=0||!game.FocusReplay(last)||!d.FreezeReplay||!d.Moments.TryAt(last,out var key))
+                    {End(false,"moment seek");return;}
+                    Debug.Log("PULSE_MOMENT "+markerCount+" at="+last+" "+key.Label);
+                    jumped=true;Snap("Moment");return;
+                }
+                if(jumped&&!checkedMoments&&d.Age>.35f)
+                {
+                    int begin=d.ReplayEnd-3*Fight.Hz;
+                    checkedMoments=game.FocusReplay(Math.Max(0,begin))&&d.Moments.Count==markerCount;
+                    if(!checkedMoments){End(false,"moment count");return;}
+                    d.FreezeReplay=false;
+                }
                 if(d.Age>.47f)Snap("Replay");
                 if(d.Fight.Tick>=d.ReplayEnd)
                 {
@@ -85,6 +102,7 @@ namespace Neon.Pulse
                         original.Winner!=d.Fight.Winner||original.A.Hp!=d.Fight.A.Hp||original.B.Hp!=d.Fight.B.Hp||
                         original.A.Stats.Damage!=d.Fight.A.Stats.Damage||original.B.Stats.Damage!=d.Fight.B.Stats.Damage)
                     {End(false,"replay does not match final state");return;}
+                    if(!checkedMoments||d.Moments.Count!=markerCount){End(false,"missing replay markers");return;}
                     if(!watched)Debug.Log("PULSE_REPLAY "+identity+" ticks="+original.Tick);
                     watched=true;
                 }

@@ -232,7 +232,13 @@ namespace Neon.Pulse
             if(escape){Back();return;}
             if(d.Reviewing)
             {
+                if(d.Mouse&&Down(mouse?.leftButton)&&ink.Pointer.x>=54&&ink.Pointer.x<=1546&&
+                    ink.Pointer.y>=827&&ink.Pointer.y<=859){ReplayClick(ink.Pointer.x);return;}
                 if(confirm||Down(pad?.buttonEast))EndReplay();
+                else if(Down(k?.pageUpKey)||Down(pad?.leftShoulder))MoveMoment(false);
+                else if(Down(k?.pageDownKey)||Down(pad?.rightShoulder))MoveMoment(true);
+                else if(Down(k?.homeKey)){FocusReplay(0);}
+                else if(Down(k?.endKey)){FocusReplay(d.ReplayEnd);}
                 else if(Down(k?.spaceKey)||Down(pad?.buttonSouth))d.FreezeReplay=!d.FreezeReplay;
                 else if(Down(k?.leftArrowKey)||Down(pad?.dpad.left))SeekReplay(d.Fight.Tick-Fight.Hz);
                 else if(Down(k?.rightArrowKey)||Down(pad?.dpad.right))SeekReplay(d.Fight.Tick+Fight.Hz);

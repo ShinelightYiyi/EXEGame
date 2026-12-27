@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace Neon.Pulse
 {
@@ -9,12 +10,14 @@ namespace Neon.Pulse
         DuelReplay review;
         Fight report;
         float tailWait;
+        bool silentSeek;
+        Panel reviewReturn;
 
         void ClearReview()
         {
             d.Reviewing=d.FreezeReplay=d.CanReplay=false;
             report=null;review=null;
-            roundInputs.Clear();
+            roundInputs.Clear();d.Moments.Reset();
         }
         void Replay()=>WatchRound(false);
         void WatchRound(bool whole)
@@ -24,6 +27,7 @@ namespace Neon.Pulse
             {
                 Message("已确认复赛，取消后可回看");return;
             }
+            reviewReturn=d.Page==Panel.Recap?Panel.Recap:Panel.Result;
             report=d.Fight;
             d.ReplayEnd=d.Mode==Mode.Network?net.ReplayTicks:d.PlayingDuel?roundInputs.Count/2:d.Trip.Tape.Count;
             if(d.ReplayEnd<=0){report=null;return;}
@@ -53,6 +57,43 @@ namespace Neon.Pulse
             tailWait=0;
             StartField(replay,true);
         }
+        // Rebuild through the previous tick, then present exactly the chosen
+        // tick once. No audio backlog or second record of an existing event.
+        public bool FocusReplay(int tick)
+        {
+            if(!d.Reviewing||tick<0||tick>d.ReplayEnd)return false;
+            SeekReplay(Math.Max(0,tick-1));
+            if(!d.Reviewing)return false;
+            silentSeek=true;
+            try
+            {
+                d.FreezeReplay=false;
+                if(tick>0)AdvanceReplay(1.001f/(Fight.Hz*d.ReplayRate));
+                d.FreezeReplay=true;accumulator=tailWait=0;
+                return d.Fight.Tick==tick;
+            }
+            finally{silentSeek=false;}
+        }
+        void MoveMoment(bool next)
+        {
+            int t=next?d.Moments.NextTick(d.Fight.Tick):d.Moments.PreviousTick(d.Fight.Tick);
+            if(t>=0)FocusReplay(t);
+            else Message(next?"已经是最后一个关键时刻":"已到最早记录的关键时刻",.85f);
+        }
+        void ReplayClick(float x)
+        {
+            int tick=Mathf.RoundToInt(Mathf.InverseLerp(70,1530,x)*d.ReplayEnd);
+            int closest=tick;
+            float distance=12;
+            for(int i=0;i<d.Moments.Count;i++)
+            {
+                var m=d.Moments[i];
+                float offset=Mathf.Abs(70+1460f*m.Tick/d.ReplayEnd-x);
+                if(offset<distance){distance=offset;closest=m.Tick;}
+            }
+            FocusReplay(closest);
+        }
+
         void AdvanceReplay(float dt)
         {
             if(d.FreezeReplay)return;
@@ -86,7 +127,7 @@ namespace Neon.Pulse
             d.Fight=report;
             report=null;review=null;d.FreezeReplay=d.Reviewing=false;
             d.Inspect=false;d.HeldCard=-1;accumulator=hitStop=0;
-            Switch(Panel.Result);
+            Switch(reviewReturn);
         }
     }
 }

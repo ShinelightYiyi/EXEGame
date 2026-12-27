@@ -126,7 +126,12 @@ namespace Neon.Pulse
             if(!duel&&!win)Label(Cause(),606,90,19,Fog,L,true);
             var stats=!duel&&full?j.Totals:d.Player.Stats;
             Breakdown(stats,full);CardBreakdown(stats);
-            if(!full)Button("领取奖励",1135,737,381,61,"ENTER",true);
+            if(!full)
+            {
+                Button("领取奖励",1135,737,381,61,"ENTER",true);
+                Button("回看最后 3 秒",78,737,298,61);
+                Button("回看本场",392,737,239,61);
+            }
             else
             {
                 Button(duel?"返回对战大厅":"再来一局",78,736,291,62,"ENTER",true);

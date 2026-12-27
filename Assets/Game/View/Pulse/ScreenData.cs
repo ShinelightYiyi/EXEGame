@@ -14,6 +14,7 @@ namespace Neon.Pulse
     {
         public CombatBook Book;
         public readonly BindingView Buttons=new();
+        public readonly ReplayMoments Moments=new();
         public ButtonHints Keys=>Buttons.One;
         public bool Swap2;
         public readonly float[] Mix={1,1,1,1};

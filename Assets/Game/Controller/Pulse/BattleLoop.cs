@@ -9,6 +9,8 @@ namespace Neon.Pulse
         public Func<Fight,Order> TestPilot;
         void StartField(Fight fight,bool fast=false)
         {
+            if(!d.Reviewing&&!ReferenceEquals(d.Fight,fight)&&
+                !(d.Mode==Mode.Network&&net.Resuming))d.Moments.Reset(d.Side);
             d.Fight=fight;
             if(!d.Reviewing)
             {
@@ -173,6 +175,7 @@ namespace Neon.Pulse
                     if(d.Mode is Mode.Cpu or Mode.Local){roundInputs.Add(first.Code);roundInputs.Add(second.Code);}
                     f.Step(first,second);
                 }
+                if(d.Mode is Mode.Journey or Mode.Cpu or Mode.Local)d.Moments.Record(f,first,second);
                 first=second=default;
                 Present(f);
                 if(d.Mode==Mode.Drill)CheckLesson(f);
@@ -210,6 +213,7 @@ namespace Neon.Pulse
         void Present(Fight f)
         {
             if(d.Fight!=f)StartField(f,true);
+            if(!d.Reviewing&&d.Mode==Mode.Network)d.Moments.Record(f);
             bool perfect=false,ordinary=false;
             foreach(var ev in f.Events)if(ev.Source==d.Side)
             {
@@ -220,7 +224,7 @@ namespace Neon.Pulse
             {
                 if(e.Kind==PulseEvent.Strike&&e.Hit.Nullified!=0&&f.Units.Count==2)continue;
                 field.Receive(e);
-                PresentSound(e,f);
+                if(!silentSeek)PresentSound(e,f);
                 if(!d.PlayingDuel&&!d.Reduced&&d.Mode!=Mode.Playback&&
                    (e.Kind==PulseEvent.Perfect||e.Kind==PulseEvent.Damage&&e.Value>=12))
                     hitStop=Mathf.Clamp(d.Book.feel.hitStop,0,.065f);

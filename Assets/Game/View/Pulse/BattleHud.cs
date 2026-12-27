@@ -189,11 +189,47 @@ namespace Neon.Pulse
             if(field.Result>0)Closing();
         }
 
+        static Color Marker(ReplayMoment m)=>m.Kind switch
+        {
+            PulseEvent.Perfect=>Ice,PulseEvent.Drop=>Snow,PulseEvent.Cast=>Blue,
+            _=>m.IsLocal?Crimson:Dust
+        };
         void ReviewStrip()
         {
-            Gauge(70,839,1460,4,d.Fight.Tick/(float)Max(1,d.ReplayEnd),Ice);
-            Label("空格 播放或暂停       ← / → 跳转 1 秒       TAB 倍速       ENTER 返回结算",70,872,17,Fog,L,true);
-            Label((d.Fight.Tick/120f).ToString("0.0")+" / "+(d.ReplayEnd/120f).ToString("0.0")+" 秒",1529,872,17,Ice,R,true);
+            var timeline=d.Moments;
+            int tick=d.Fight.Tick;
+            float span=1460f/Max(1,d.ReplayEnd);
+            p.Rect(70,840,1460,3,Rule);
+            p.Rect(70,840,span*tick,3,Ice);
+            for(int i=0;i<timeline.Count;i++)
+            {
+                var m=timeline[i];
+                var tone=Marker(m);
+                float x=70+m.Tick*span;
+                if(m.Kind==PulseEvent.Damage)p.Rect(x-1,835,2,13,tone);
+                else if(m.Kind==PulseEvent.Perfect)p.Ring(new(x,841),6,2,tone);
+                else p.Diamond(new(x,841),6,tone);
+            }
+            p.Rect(68+span*tick,831,4,21,Snow);
+            if(d.NoticeTime<=0)
+            {
+                PanelCut(70,638,1460,40,Alpha(Void,.95f));
+                bool hover=d.Mouse&&p.Pointer.x>=54&&p.Pointer.x<=1546&&p.Pointer.y>=827&&p.Pointer.y<=859;
+                int seek=hover?RoundToInt(Clamp(p.Pointer.x-70,0,1460)/span):tick;
+                if(hover)p.Rect(69+seek*span,831,2,21,Fog);
+                if(timeline.TryAtOrBefore(seek,out var at)&&seek-at.Tick<=Fight.Hz*2)
+                {
+                    Color accent=Marker(at);
+                    p.Rect(70,638,5,40,accent);
+                    Label((at.Tick/120f).ToString("0.00")+" s",93,658,17,Fog,L,true);
+                    Label(at.Label,202,658,19,accent==Dust?Snow:accent,L,true);
+                    Label(DuelTrim(at.Hint,70),457,658,17,Fog);
+                }
+                else Label(timeline.Truncated?"仅标记最近的关键时刻":"受击    /    完美格挡    /    终式    /    击败",93,658,17,Fog);
+                Label("第 "+seek+" 刻",1509,658,17,Ice,R,true);
+            }
+            Label("空格 播放或暂停     ← / → 1 秒     PgUp / PgDn 关键时刻     点击时间轴定位     TAB 倍速     ENTER 返回",70,874,16,Fog,L,true);
+            Label((tick/120f).ToString("0.0")+" / "+(d.ReplayEnd/120f).ToString("0.0")+" 秒",1529,874,17,Ice,R,true);
         }
         void Hand(Unit u,int slot,float x)
         {

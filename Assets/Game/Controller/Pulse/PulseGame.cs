@@ -241,7 +241,11 @@ namespace Neon.Pulse
                     if(index==3){d.Trip.Leave();SaveNode();Go(Panel.Route);}
                     break;
                 case Panel.Library:LibraryClick(index);break;
-                case Panel.Recap:Go(Panel.Loot);break;
+                case Panel.Recap:
+                    if(index==0)Go(Panel.Loot);
+                    else if(index==1)WatchRound(false);
+                    else if(index==2)WatchRound(true);
+                    break;
                 case Panel.Result:
                     if(index==0){bool duel=d.PlayingDuel;Transition(()=>{Home();Switch(duel?Panel.Versus:Panel.Presets);});}
                     if(index==1)Transition(Home);

@@ -117,12 +117,12 @@ namespace Neon.Pulse
                 Trio(i,x,211,687,500,out bool hot);
                 Color c=i==0?Ice:Crimson;
                 Label(i==0?"常规线":"危险线",x+55,330,39,Snow,L,true);
-                Label(i==0?"恢复 15 生命":"立即装配  ·  "+Journey.Label(j.Prize),x+55,417,26,c,L,true);
+                Label(i==0?"恢复 "+j.Settings.normalHeal+" 生命":"立即装配  ·  "+Journey.Label(j.Prize),x+55,417,26,c,L,true);
                 Label(i==0?"维持常规敌阵，补充生命后进入下一战。":Journey.Detail(j.Prize),x+55,470,20,Fog);
                 RuleLine(x+55,528,567);
                 Label(i==0?"敌人     "+d.Book.enemies[j.Sector+1].title:j.Sector switch
-                    {0=>"额外敌人     浮游哨",1=>"刃螳强化     生命 +25，解锁大招",_=>"首领强化     生命 +54"},x+55,573,20,Snow,L,true);
-                Label("战后信用点    +"+(i==0?30:48),x+55,650,19,c);
+                    {0=>"额外敌人     浮游哨",1=>"刃螳强化     生命 +"+j.Settings.eliteHealth+(d.Book.enemies[2].ultEvery>0?"，解锁大招":""),_=>"首领强化     生命 +"+j.Settings.bossHealth},x+55,573,20,Snow,L,true);
+                Label("战后信用点    +"+(i==0?j.Settings.normalRevenue:j.Settings.dangerRevenue),x+55,650,19,c);
                 p.EndGroup();
             }
             Footer("危险线模块将保留至本次远征结束     /     ENTER 前往");
@@ -146,7 +146,8 @@ namespace Neon.Pulse
                 Label(active?"加入牌组     →":"生效     "+s.beats[0].tick+" 刻",x+36,667,17,active?Ice:Dust,L,true);
                 p.EndGroup();
             }
-            Button("跳过  ·  恢复 10 生命",92,742,317);
+            Button("跳过  ·  恢复 "+j.SkipHeal+" 生命",92,742,317);
+            if(j.DraftHeal>0)Label("拿牌或替换    ·    恢复 "+j.DraftHeal+" 生命",800,769,19,Ice,C,true);
             Button("查看牌组",1230,742,275,55,"TAB");
             Footer("每组只选一次     /     新牌从下一场开始参与循环");
         }
@@ -156,8 +157,8 @@ namespace Neon.Pulse
             Header("改装车间","02    /    中途补给",j.Money+" 信用点    ·    "+j.Life+" / "+j.Max+" 生命");
             string[] titles={"修复机体","强化技能","精简牌组"};
             string[] ids={"guard","arc","wisp"};
-            string[] lines={"恢复 25 生命，不超过生命上限。","伤害段 +2，护盾或增幅 +3，封格延长 0.5 秒。每张牌强化一次。","移除一张牌，加快循环。至少保留 5 张牌和一张低费起手牌。"};
-            int[] price={22,38,24};
+            string[] lines={"恢复 "+j.Settings.repairHp+" 生命，不超过生命上限。","伤害段 +2，护盾或增幅 +3，封格延长 0.5 秒。每张牌强化一次。","移除一张牌，加快循环。至少保留 5 张牌和一张低费起手牌。"};
+            int[] price={j.Settings.repairCost,j.Settings.upgradeCost,j.Settings.removeCost};
             for(int i=0;i<3;i++)
             {
                 float x=91+i*482;

@@ -49,6 +49,23 @@ MonoBehaviour:
     shuffleTicks: 72
     swapTicks: 24
     swapCooldown: 360
+  journey:
+    eliteHealth: 45
+    elitePeriod: 1
+    bossHealth: 34
+    bossSpecialRelief: 2
+    bossFinishRelief: 4
+    draftHeal: 0
+    skipHeal: 10
+    lastDraftHeal: 5
+    lastSkipHeal: 8
+    normalHeal: 15
+    normalRevenue: 30
+    dangerRevenue: 48
+    repairCost: 22
+    repairHp: 25
+    upgradeCost: 38
+    removeCost: 24
   ultimate:
     id: ultimate
     title: "\u65AD\u5C42\u7EC8\u5F0F"

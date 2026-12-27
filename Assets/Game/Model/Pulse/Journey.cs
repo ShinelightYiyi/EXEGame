@@ -31,7 +31,10 @@ namespace Neon.Pulse
             Charm.Adapter=>"刀枪变招成功，下次换牌即时完成",
             _=>"白刃逼出走位，下次红招命中追加 6 伤"
         };
-        public int Revenue=>Danger?48:30;
+        public ExpeditionRules Settings=>Book.journey;
+        public int Revenue=>Danger?Settings.dangerRevenue:Settings.normalRevenue;
+        public int DraftHeal=>Sector==2?Settings.lastDraftHeal:Settings.draftHeal;
+        public int SkipHeal=>Sector==2?Settings.lastSkipHeal:Settings.skipHeal;
         int random, battleSeed, initialLife, initialFuel, initialCharms;
         string[] ordered;
         public Journey(CombatBook book,int seed,int preset=0)
@@ -89,11 +92,31 @@ namespace Neon.Pulse
             u.Upgrades.UnionWith(Enhanced);
             f.AddEnemy(Sector,6,Danger);
             if(Danger&&Sector==1)f.AddEnemy(0,9,false,103);
-            if(Danger&&Sector==2)f.B.Hp=f.B.Max=f.B.Max+25;
-            if(Danger&&Sector==3)f.B.Hp=f.B.Max=f.B.Max+54;
+            if(Danger&&Sector>=2)
+            {
+                var foe=f.B;
+                var variant=foe.Enemy=foe.Enemy.ForEncounter();
+                variant.hp+=Sector==2?Settings.eliteHealth:Settings.bossHealth;
+                foe.Hp=foe.Max=variant.hp;
+                if(Sector==2)
+                {
+                    if(variant.ultEvery>0&&Settings.elitePeriod>0)variant.ultEvery=Settings.elitePeriod;
+                }
+                else
+                {
+                    Relieve(variant.special,Settings.bossSpecialRelief);
+                    Relieve(variant.ultimate,Settings.bossFinishRelief);
+                }
+            }
             int n=Math.Min(until,Tape.Count);
             for(int i=0;i<n;i++)if(Order.Decode(Tape[i],out var cmd))f.Step(cmd);
             return f;
+        }
+        static void Relieve(Skill skill,int amount)
+        {
+            if(skill==null)return;
+            foreach(var b in skill.beats)
+                if(b.effect==Effect.Damage&&b.power>0)b.power=Math.Max(1,b.power-amount);
         }
         public void Play(Order order)
         {
@@ -142,32 +165,33 @@ namespace Neon.Pulse
         public bool Take(int offer,int replace=-1)
         {
             if(Node!=Node.Spoils||offer>=Offers.Count)return false;
-            if(offer<0)Life=Math.Min(Max,Life+10);
+            if(offer<0)Life=Math.Min(Max,Life+SkipHeal);
             else if(replace>=0&&replace<Deck.Count)
             {
                 Enhanced.Remove(Deck[replace]);Deck[replace]=Offers[offer];
             }
             else if(Deck.Count<9)Deck.Add(Offers[offer]);
             else return false;
+            if(offer>=0)Life=Math.Min(Max,Life+DraftHeal);
             Node=Sector==1?Node.Shop:Node.Route;return true;
         }
         public bool Repair()
         {
-            if(Node!=Node.Shop||Money<22||Life==Max)return false;
-            Money-=22;Life=Math.Min(Max,Life+25);return true;
+            if(Node!=Node.Shop||Money<Settings.repairCost||Life==Max)return false;
+            Money-=Settings.repairCost;Life=Math.Min(Max,Life+Settings.repairHp);return true;
         }
         public bool Upgrade(int index)
         {
-            if(Node!=Node.Shop||Money<38||index<0||index>=Deck.Count||!Enhanced.Add(Deck[index]))return false;
-            Money-=38;return true;
+            if(Node!=Node.Shop||Money<Settings.upgradeCost||index<0||index>=Deck.Count||!Enhanced.Add(Deck[index]))return false;
+            Money-=Settings.upgradeCost;return true;
         }
         public bool Remove(int index)
         {
-            if(Node!=Node.Shop||Money<24||Deck.Count<=5||index<0||index>=Deck.Count)return false;
+            if(Node!=Node.Shop||Money<Settings.removeCost||Deck.Count<=5||index<0||index>=Deck.Count)return false;
             int starters=0;
             for(int i=0;i<Deck.Count;i++)if(i!=index&&Book.Find(Deck[i]).cost<=1)starters++;
             if(starters==0)return false;
-            Money-=24; Enhanced.Remove(Deck[index]);Deck.RemoveAt(index);return true;
+            Money-=Settings.removeCost; Enhanced.Remove(Deck[index]);Deck.RemoveAt(index);return true;
         }
         public void Leave(){if(Node==Node.Shop)Node=Node.Route;}
         public void Choose(bool danger)
@@ -176,7 +200,7 @@ namespace Neon.Pulse
             Danger=danger;
             // Equip before the encounter, so even a final fork is meaningful.
             if(Danger)Charms|=(int)Prize;
-            else Life=Math.Min(Max,Life+15);
+            else Life=Math.Min(Max,Life+Settings.normalHeal);
             Sector++;Prepare();
         }
     }

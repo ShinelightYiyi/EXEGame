@@ -11,6 +11,7 @@ namespace Neon.Editor
             var r = book.rules;
             if (r == null) { errors.Add("规则缺失，不能将旧资源当成第二版使用。"); return; }
             void Test(bool ok,string message) { if (!ok) errors.Add(message); }
+            Test(book.journey!=null && book.journey.Valid,"远征 · 收入、花费、恢复与危险附加值不能为负，车间修复生命须为正数。");
             Test(r.maxPoints > 0 && r.startPoints >= 0 && r.startPoints <= r.maxPoints && r.hitsPerPoint > 0,
                 "技能点 · 起手点数应在容量内，容量与命中段数为正。");
             Test(r.chargeCap >= 1 && r.chargeCap <= r.ultMax,"终结槽 · 单次蓄能上限应介于 1 与总容量之间。");

@@ -12,6 +12,7 @@ namespace Neon
     {
         public AttackKind kind;
         public int tick, warn, lockAt, group = 1, durationTicks;
+        internal Beat Copy()=>(Beat)MemberwiseClone();
         public bool Blockable => kind == AttackKind.Basic || kind == AttackKind.Red;
         public float time = .12f;
         public Effect effect;
@@ -30,6 +31,13 @@ namespace Neon
         public string id = "pulse", title = "脉冲", description = "贯穿当前横排";
         public int cost = 2;
         public int commit, after = 18, releaseTick;
+        internal Skill ForEncounter()
+        {
+            var copy=(Skill)MemberwiseClone();
+            copy.beats=new List<Beat>(beats.Count);
+            foreach(var beat in beats)copy.beats.Add(beat.Copy());
+            return copy;
+        }
         public ChargeRule charge;
         // A deploy action releases the caster before its autonomous shots execute.
         // Deployment cards retain their blue class even when the deployed unit fires blockable shots.
@@ -131,7 +139,30 @@ namespace Neon
         public EnemyFootwork footwork;
         public int stepEvery, stepTell, stepRest, phaseAt, phaseCooldown;
         public Skill normal, special, alternate, ultimate;
+        public EnemySpec ForEncounter()
+        {
+            var copy=(EnemySpec)MemberwiseClone();
+            copy.normal=normal?.ForEncounter();copy.special=special?.ForEncounter();
+            copy.alternate=alternate?.ForEncounter();copy.ultimate=ultimate?.ForEncounter();
+            return copy;
+        }
         public float delay = 1.25f, warning = .95f, cooldown = 1.65f;
+    }
+
+    // Run-only values never alter a duel. Damage deltas leave authored base
+    // damage meaningful when an individual skill is edited in the workshop.
+    [Serializable]
+    public sealed class ExpeditionRules
+    {
+        public int eliteHealth=45, elitePeriod=1, bossHealth=34;
+        public int bossSpecialRelief=2, bossFinishRelief=4;
+        public int draftHeal=0, skipHeal=10, lastDraftHeal=5, lastSkipHeal=8;
+        public int normalHeal=15, normalRevenue=30, dangerRevenue=48;
+        public int repairCost=22, repairHp=25, upgradeCost=38, removeCost=24;
+        public bool Valid =>
+            eliteHealth>=0&&elitePeriod>=0&&bossHealth>=0&&bossSpecialRelief>=0&&bossFinishRelief>=0&&
+            draftHeal>=0&&skipHeal>=0&&lastDraftHeal>=0&&lastSkipHeal>=0&&normalHeal>=0&&
+            normalRevenue>=0&&dangerRevenue>=0&&repairCost>=0&&repairHp>0&&upgradeCost>=0&&removeCost>=0;
     }
 
     [CreateAssetMenu(fileName = "CombatBook", menuName = "霓虹断层/战斗数据库")]
@@ -141,6 +172,7 @@ namespace Neon
         public const string SignalPath = "Assets/Game/Resources/Neon/SignalBook.asset";
         public int version = 1;
         public SignalRules rules;
+        public ExpeditionRules journey=new ExpeditionRules();
         public Skill ultimate;
         public List<string> reserve = new List<string>();
         public Feel feel = new Feel();

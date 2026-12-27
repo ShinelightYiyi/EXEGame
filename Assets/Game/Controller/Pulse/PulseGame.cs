@@ -201,7 +201,7 @@ namespace Neon.Pulse
                     if(index==0&&!d.Trip.Repair())Message("生命已满或信用点不足");
                     if(index==1||index==2)
                     {
-                        if(d.Trip.Money<(index==1?38:24))Message("信用点不足");
+                        if(d.Trip.Money<(index==1?d.Trip.Settings.upgradeCost:d.Trip.Settings.removeCost))Message("信用点不足");
                         else OpenLibrary(index==1?Shelf.Upgrade:Shelf.Remove);
                     }
                     if(index==3){d.Trip.Leave();Go(Panel.Route);}

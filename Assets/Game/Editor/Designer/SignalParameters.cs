@@ -7,9 +7,9 @@ namespace Neon.Editor
 {
     public sealed partial class BattleDesignerWindow
     {
-        [SerializeField] string rulesBackup = "";
+        [SerializeField] string rulesBackup = "",journeyBackup="";
         [SerializeField] int ruleTab;
-        static readonly string[] RuleSections = { "点数与格挡", "移动与普攻", "补牌与换牌", "敌方行为", "画面反馈" };
+        static readonly string[] RuleSections = { "点数与格挡", "移动与普攻", "补牌与换牌", "敌方行为", "画面反馈", "远征" };
 
         static readonly string[] StepNames = { "固定阵位", "巡线 · 边缘折返", "拉距 · 退后巡线", "追击 · 靠近目标行", "换侧 · 横纵切换" };
 
@@ -58,18 +58,24 @@ namespace Neon.Editor
             var f=book.feel;
             Heading("第二版规则","120 刻 = 1 秒   /   12 刻 = 100 毫秒");
             GUILayout.BeginHorizontal();
-            if (Button("暂存当前参数","只记录玩家规则、镜头和手感，保留当前敌人与牌库"))
+            if (Button("暂存当前参数","记录玩家规则、远征、镜头和手感，保留当前敌人与牌库"))
             {
                 baseline=JsonUtility.ToJson(f);
-                rulesBackup=JsonUtility.ToJson(r);
+                rulesBackup=JsonUtility.ToJson(r);journeyBackup=JsonUtility.ToJson(book.journey);
                 ShowNotification(new GUIContent("已暂存第二版参数"));
             }
             using(new EditorGUI.DisabledScope(string.IsNullOrEmpty(baseline)||string.IsNullOrEmpty(rulesBackup)))
-                if (Button("与暂存互换","同时交换玩家规则与手感"))
+                if (Button("与暂存互换","同时交换规则、远征参数与手感"))
                     Apply("交换第二版规则",()=>{
                         string current=JsonUtility.ToJson(f), currentRules=JsonUtility.ToJson(r);
                         JsonUtility.FromJsonOverwrite(baseline,f);
                         JsonUtility.FromJsonOverwrite(rulesBackup,r);
+                        if(!string.IsNullOrEmpty(journeyBackup))
+                        {
+                            string now=JsonUtility.ToJson(book.journey);
+                            JsonUtility.FromJsonOverwrite(journeyBackup,book.journey);
+                            journeyBackup=now;
+                        }
                         baseline=current; rulesBackup=currentRules;
                     },2);
             GUILayout.EndHorizontal();
@@ -158,6 +164,28 @@ namespace Neon.Editor
                     DrawEnemySteps(e);
                     if(Button("前往单位招式","编辑该单位的普通攻击、技能、轮替技与大招"))
                     {sourceIndex=enemyIndex+2;abilityIndex=beatIndex=0;Navigate(0);}
+                    break;
+                case 5:
+                    var j=book.journey;
+                    Heading("危险路线","调整远征中的独立副本，不影响普通路线和对战");
+                    j.eliteHealth=Integer("刃螳额外生命",j.eliteHealth,"基础生命加上此值");
+                    j.elitePeriod=Integer("刃螳大招周期",j.elitePeriod,"每几次技能释放大招。填 0 沿用敌方行为，禁用时保持禁用");
+                    j.bossHealth=Integer("首领额外生命",j.bossHealth,"基础生命加上此值");
+                    j.bossSpecialRelief=Integer("首领技能减伤",j.bossSpecialRelief,"从首领主技能的每段伤害扣除，最低保留 1 点");
+                    j.bossFinishRelief=Integer("首领大招减伤",j.bossFinishRelief,"从首领大招的每段伤害扣除，最低保留 1 点");
+                    Heading("路线与选牌","生命恢复不会超过玩家生命上限");
+                    j.normalHeal=Integer("常规线恢复",j.normalHeal,"选常规线后恢复的生命值");
+                    j.draftHeal=Integer("前两战选牌恢复",j.draftHeal,"领取或替换时回复");
+                    j.skipHeal=Integer("前两战跳过恢复",j.skipHeal,"跳过选牌时回复");
+                    j.lastDraftHeal=Integer("第三战选牌恢复",j.lastDraftHeal,"进入首领前最后一次选牌");
+                    j.lastSkipHeal=Integer("第三战跳过恢复",j.lastSkipHeal,"跳过最后一次选牌时回复");
+                    Heading("信用点与车间","第二战后进入车间");
+                    j.normalRevenue=Integer("常规收入",j.normalRevenue,"常规战胜利获得的信用点");
+                    j.dangerRevenue=Integer("危险收入",j.dangerRevenue,"危险战胜利获得的信用点");
+                    j.repairCost=Integer("修复费用",j.repairCost,"每次修复消耗的信用点");
+                    j.repairHp=Integer("修复生命",j.repairHp,"每次修复的生命值");
+                    j.upgradeCost=Integer("强化费用",j.upgradeCost,"强化一张技能");
+                    j.removeCost=Integer("精简费用",j.removeCost,"移除一张技能");
                     break;
                 case 4:
                     DrawLens(f,width);

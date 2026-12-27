@@ -43,6 +43,8 @@ $files = @(
 foreach ($file in @('Fight.cs','Fighter.cs','Actions.cs','Impact.cs','Duel.cs')) {
     $files += Join-Path $game "Model\Pulse\$file"
 }
+$enemySteps = Join-Path $game 'Model\Pulse\EnemySteps.cs'
+if (Test-Path -LiteralPath $enemySteps -PathType Leaf) { $files += $enemySteps }
 $files += Get-ChildItem -LiteralPath (Join-Path $game 'Session') -Filter '*.cs' -File | Select-Object -ExpandProperty FullName
 & $dotnet $compiler @shared '/target:exe' "/reference:$lib" "/out:$session" @files
 if ($LASTEXITCODE -ne 0) { throw 'Session check compile failed' }

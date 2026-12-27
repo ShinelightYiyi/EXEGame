@@ -60,7 +60,13 @@ internal static partial class SessionCheck
             readonly TcpClient from, to;
             readonly Queue<byte[]> chunks = new Queue<byte[]>();
             readonly Queue<double> due = new Queue<double>();
-            public Pipe(TcpClient from, TcpClient to) { this.from = from; this.to = to; }
+            readonly bool jitter;
+            int sequence;
+            public int ExtraOnce;
+            public Pipe(TcpClient from, TcpClient to, bool jitter)
+            {
+                this.from = from; this.to = to; this.jitter = jitter;
+            }
             public void Pump(double now, double delay)
             {
                 int n = Math.Min(32768, from.Available);
@@ -70,7 +76,12 @@ internal static partial class SessionCheck
                     int read = from.GetStream().Read(data, 0, n);
                     if (read != n) Array.Resize(ref data, read);
                     chunks.Enqueue(data);
-                    due.Enqueue(now + delay);
+                    // Deterministic bounded jitter on real TCP. FIFO keeps a delayed
+                    // chunk in front of the chunks behind it, as a stalled TCP stream would.
+                    sequence++;
+                    double variation = jitter ? (sequence * 7 % 5 - 2) + (sequence % 17 == 0 ? 6 : 0) : 0;
+                    due.Enqueue(now + delay + variation + ExtraOnce);
+                    ExtraOnce = 0;
                     Require(chunks.Count < 2048, "Relay backlog");
                 }
                 while (due.Count > 0 && due.Peek() <= now)
@@ -88,7 +99,8 @@ internal static partial class SessionCheck
         readonly Pipe a, b;
         readonly double delay;
         readonly Stopwatch timer = Stopwatch.StartNew();
-        public Lag(DuelSession h, DuelSession g, int rtt)
+        public void StallGuest() { b.ExtraOnce = 150; }
+        public Lag(DuelSession h, DuelSession g, int rtt, bool jitter)
         {
             delay = rtt * .5;
             listener.Start();
@@ -100,8 +112,8 @@ internal static partial class SessionCheck
             downstream = listener.AcceptTcpClient();
             upstream.NoDelay = downstream.NoDelay = true;
             upstream.SendTimeout = downstream.SendTimeout = 1000;
-            a = new Pipe(upstream, downstream);
-            b = new Pipe(downstream, upstream);
+            a = new Pipe(upstream, downstream, jitter);
+            b = new Pipe(downstream, upstream, jitter);
         }
         public void Pump()
         {
@@ -117,17 +129,27 @@ internal static partial class SessionCheck
         }
     }
 
-    static void Latency(int rtt)
+    static void Latency(int rtt, bool jitter)
     {
         using (var h = new DuelSession(Book()))
         using (var g = new DuelSession(Book()))
-        using (var lag = new Lag(h, g, rtt))
+        using (var lag = new Lag(h, g, rtt, jitter))
         {
             bool chosen = false, started = false, staleSent = false;
-            int launched = 0, guarded = 0;
+            int launched = 0, guarded = 0, sameTick = -1;
+            bool sentSame = false;
+            void Observe(Fight f)
+            {
+                // Sample an exact simulation tick even when jitter delivers multiple
+                // ticks during one render frame. Normal guard tests below use Pump.
+                if (f.Tick != sameTick) return;
+                Require(g.Room.SendInput(new byte[] { 1, new Order(Act.Guard).Code,
+                    (byte)(f.Tick & 255), (byte)(f.Tick >> 8) }), "Same-tick guard send");
+                sentSame = true;
+            }
             var timer = Stopwatch.StartNew();
             double last = timer.Elapsed.TotalMilliseconds;
-            while (timer.ElapsedMilliseconds < 7500)
+            while (timer.ElapsedMilliseconds < 12000)
             {
                 lag.Pump();
                 double now = timer.Elapsed.TotalMilliseconds;
@@ -137,12 +159,18 @@ internal static partial class SessionCheck
                 if (!chosen && h.Phase == DuelPhase.Preparing && g.Phase == DuelPhase.Preparing &&
                     h.Room.RttMs >= 0 && g.Room.RttMs >= 0)
                 {
-                    Require(h.Ready(h.LocalDeck, h.LocalReserve) && g.Ready(g.LocalDeck, g.LocalReserve), "Ready");
+                    // Both sides earn the second point by guarding the first shot perfectly.
+                    // Arc's 42-tick windup leaves time to test normal guards even at 150 ms.
+                    var deck = new List<string>(h.LocalDeck);
+                    (deck[1], deck[2]) = (deck[2], deck[1]);
+                    Require(h.Ready(deck, h.LocalReserve) && g.Ready(deck, g.LocalReserve), "Ready");
                     chosen = true;
                 }
                 if (!started && h.Phase == DuelPhase.Fighting && g.Phase == DuelPhase.Fighting)
                 {
-                    Require(h.InputDelayTicks == g.InputDelayTicks, "Unequal delay");
+                    Require(h.InputDelayTicks == g.InputDelayTicks && h.InputDelayTicks >= 3 &&
+                        h.InputDelayTicks <= 24, "Unequal or invalid delay");
+                    if (rtt >= 100) Require(h.DuelLatent && g.DuelLatent, "Missing RTT alert");
                     started = true;
                 }
                 Order a = default, b = default;
@@ -151,8 +179,9 @@ internal static partial class SessionCheck
                     int tick = Math.Min(h.Fight.Tick, g.Fight.Tick);
                     if (launched == guarded && launched < 4 && tick >= 10 + launched * 85)
                     {
-                        if (launched % 2 == 0) a = new Order(Act.Shot);
-                        else b = new Order(Act.Shot);
+                        var attack = new Order(launched < 2 ? Act.Shot : Act.Right);
+                        if (launched % 2 == 0) a = attack;
+                        else b = attack;
                         launched++;
                     }
                     if (launched > guarded)
@@ -170,17 +199,29 @@ internal static partial class SessionCheck
                             break;
                         }
                     }
-                    if (tick > 345 && !staleSent)
+                    if (sameTick < 0 && h.Fight.Tick >= 375)
                     {
-                        Require(h.DroppedInputs == 0 && h.RemoteDroppedInputs == 0, "A live input was lost");
-                        Require(g.Room.SendInput(new byte[] { 1, new Order(Act.Guard).Code, 0, 0 }), "Stale test");
+                        sameTick = h.Fight.Tick;
+                        a = new Order(Act.Guard);
+                    }
+                    if (tick > 445 && !staleSent)
+                    {
+                        Require(h.DroppedInputs == 0 && h.RemoteDroppedInputs == 0,
+                            "Live input lost at " + rtt + " ms, delay=" + h.InputDelayTicks);
+                        if (jitter)
+                        {
+                            // A real fresh edge, delayed far beyond its deadline.
+                            lag.StallGuest();
+                            b = new Order(Act.Guard);
+                        }
+                        else Require(g.Room.SendInput(new byte[] { 1, new Order(Act.Guard).Code, 0, 0 }), "Stale test");
                         staleSent = true;
                     }
-                    if (tick >= 390 && g.DroppedInputs == 1) break;
+                    if (tick >= 505 && g.DroppedInputs == 1) break;
                 }
-                // Only the countdown is accelerated. Measurement uses real elapsed time.
-                float hostDt = h.Phase == DuelPhase.Countdown ? .075f : dt;
-                h.Pump(hostDt, a); g.Pump(dt, b);
+                // Give jitter runs the full countdown for multiple RTT samples.
+                float hostDt = !jitter && h.Phase == DuelPhase.Countdown ? .075f : dt;
+                h.Pump(hostDt, a); g.Pump(dt, b, Observe);
                 lag.Pump();
                 Require(h.Phase != DuelPhase.Offline && g.Phase != DuelPhase.Offline, "Session closed");
             }
@@ -192,10 +233,14 @@ internal static partial class SessionCheck
                     side.Fight.A.Stats.Blocks == 1 && side.Fight.B.Stats.Blocks == 1,
                     "Asymmetric guard outcome at " + rtt + " ms");
                 Require(side.ConfirmedTick > 0, "Missing tick acknowledgment");
+                int expected = sameTick + side.InputDelayTicks;
+                Require(sentSame && side.Fight.A.LastGuard == expected && side.Fight.B.LastGuard == expected,
+                    "Equal observation guards did not share the target tick or a late guard was accepted");
             }
-            Require(h.RemoteDroppedInputs == 1 && g.DroppedInputs == 1, "Stale input was not rejected");
-            Pass($"RTT {rtt} ms, measured {h.Room.RttMs} ms, shared delay {h.InputDelayTicks} ticks, " +
-                $"A/B one perfect + one block each, ack {h.ConfirmedTick}, one stale input counted");
+            Require(h.RemoteDroppedInputs == 1 && g.DroppedInputs == 1 &&
+                h.RemoteMissedEdges == 1 && g.LocalMissedEdges == 1 && g.LateShotCount == 0, "Late edge totals");
+            Pass($"RTT {rtt} ms, jitter {jitter}, measured {h.Room.RttMs} ms, delay {h.InputDelayTicks} ticks, " +
+                $"A/B one perfect + one block each, same guard tick {h.Fight.A.LastGuard}, ack {h.ConfirmedTick}, late edge 1");
         }
     }
 }

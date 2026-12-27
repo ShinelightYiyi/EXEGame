@@ -48,7 +48,8 @@ namespace Neon.Pulse
                 w.Write(Flags); w.Write((ushort)clockTicks);
                 w.Write((byte)warmup); w.Write((byte)InputDelayTicks);
                 w.Write((byte)DisconnectCount); w.Write((byte)(ForfeitSide + 1));
-                w.Write((ushort)dropsA); w.Write((ushort)dropsB);
+                w.Write((ushort)edgesA); w.Write((ushort)edgesB);
+                w.Write((ushort)lateShotsA); w.Write((ushort)lateShotsB);
                 w.Write((ushort)ConfirmedTick); w.Write((ushort)peerAge);
                 if (guestReady) proposed[1].Write(w, book);
                 if (Fight != null)
@@ -202,7 +203,8 @@ namespace Neon.Pulse
                 InputDelayTicks = r.ReadByte();
                 DisconnectCount = r.ReadByte();
                 ForfeitSide = r.ReadByte() - 1;
-                dropsA = r.ReadUInt16(); dropsB = r.ReadUInt16();
+                edgesA = r.ReadUInt16(); edgesB = r.ReadUInt16();
+                lateShotsA = r.ReadUInt16(); lateShotsB = r.ReadUInt16();
                 ConfirmedTick = r.ReadUInt16(); peerAge = r.ReadUInt16();
                 Check(InputDelayTicks >= MinDelay && InputDelayTicks <= MaxDelay &&
                     warmup <= ResumeTicks && DisconnectCount <= 2 && (ForfeitSide == -1 || ForfeitSide == 1));
@@ -217,6 +219,7 @@ namespace Neon.Pulse
                 if (phase == DuelPhase.Preparing)
                 {
                     active[0] = active[1] = null;
+                    OpponentDeck = Array.Empty<string>();
                     Fight = null;
                 }
                 else

@@ -51,6 +51,8 @@ namespace Neon.Pulse
         Loadout Mine => proposed[LocalSide] ?? active[LocalSide] ?? defaults;
         public IList<string> LocalDeck => Mine.Main.AsReadOnly();
         public IList<string> LocalReserve => Mine.Spare.AsReadOnly();
+        // Display only the six committed card IDs. Never expose order, replacements or reserve.
+        public IList<string> OpponentDeck { get; private set; } = Array.Empty<string>();
 
         public DuelSession(CombatBook book)
         {
@@ -101,6 +103,7 @@ namespace Neon.Pulse
             Winner = -1;
             hostReady = guestReady = awaitingWorld = false;
             active[0] = active[1] = proposed[0] = proposed[1] = null;
+            OpponentDeck = Array.Empty<string>();
             hostInputs.Clear(); guestInputs.Clear();
             Array.Clear(history, 0, history.Length);
         }
@@ -146,6 +149,8 @@ namespace Neon.Pulse
         void ResetInput()
         {
             fraction = 0;
+            shotHeld = false;
+            lastShotObserved = -1;
             hostInputs.Clear();
             guestInputs.Clear();
         }
@@ -154,6 +159,9 @@ namespace Neon.Pulse
         {
             var f = new Fight(book, seed, true);
             // The same path constructs new rounds and replays an authoritative snapshot.
+            var visible = new List<string>(active[1 - LocalSide].Main);
+            visible.Sort(StringComparer.Ordinal);
+            OpponentDeck = visible.AsReadOnly();
             int start = MatchRules.SpawnCell(Round);
             f.AddHero(0, start, active[0].Main);
             f.AddHero(1, start, active[1].Main);
@@ -170,8 +178,8 @@ namespace Neon.Pulse
             }
             hostReady = guestReady = false;
             error = "";
-            ConfirmedTick = peakRtt = 0;
-            SetDelay();
+            ConfirmedTick = 0;
+            BeginDelaySample();
             phase = DuelPhase.Countdown;
             clockTicks = StartTicks;
             seed = unchecked(Environment.TickCount + Round * 73939);
@@ -200,6 +208,7 @@ namespace Neon.Pulse
             // newly received batch that the player has not yet seen.
             int observed = Phase == DuelPhase.Fighting && link == Room.SessionId ? Fight.Tick : -1;
             int observedRound = Round;
+            if (observed >= 0 && MergeHeldShot(local, observed)) local = default;
             Room.Pump();
             if (GraceExpired()) return;
             if (!Room.Connected)
@@ -294,6 +303,8 @@ namespace Neon.Pulse
                 Fight.Step(a, b);
                 stepped?.Invoke(Fight);
             }
+            // Flush the final counters before the batch that moves both views to results.
+            if (Fight.Ended) SendAck(true);
             bool sent = SendSteps(start);
             if (Fight.Ended) Score();
             if (!sent) { Room.DisconnectPeer(); NoteLoss(); }

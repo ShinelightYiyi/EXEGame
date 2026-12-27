@@ -8,18 +8,27 @@ namespace Neon.Pulse
     {
         // Capture the tick that was visible when the button was pressed, before polling
         // new remote batches. Both seats get the same target on that timeline.
-        const int MinDelay = 3, MaxDelay = 18, ResumeTicks = 2 * Fight.Hz;
+        const int MinDelay = 3, MaxDelay = 24, ResumeTicks = 2 * Fight.Hz;
         const int GraceMs = 10000, SilentMs = 1200, AckPeriodMs = 100;
         readonly Stopwatch timer = Stopwatch.StartNew();
-        int warmup, clockTicks, peerAge, peakRtt;
-        int dropsA, dropsB;
-        long lostAt = -1, lastAckAt, lastPeerAt;
+        int warmup, clockTicks, peerAge, peakRtt, minRtt;
+        int edgesA, edgesB, lateShotsA, lateShotsB, lastShotObserved = -1;
+        bool shotHeld;
+        long lostAt = -1, lastAckAt, lastPeerAt, lateUntil;
 
         public int InputDelayTicks { get; private set; } = MinDelay;
         public int InputDelayMs => (InputDelayTicks * 1000 + Fight.Hz - 1) / Fight.Hz;
         public int ConfirmedTick { get; private set; }
-        public int DroppedInputs => LocalSide == 0 ? dropsA : dropsB;
-        public int RemoteDroppedInputs => LocalSide == 0 ? dropsB : dropsA;
+        public int LocalMissedEdges => LocalSide == 0 ? edgesA : edgesB;
+        public int RemoteMissedEdges => LocalSide == 0 ? edgesB : edgesA;
+        public int LateShotCount => LocalSide == 0 ? lateShotsA : lateShotsB;
+        public int RemoteLateShotCount => LocalSide == 0 ? lateShotsB : lateShotsA;
+        public int DroppedInputs => LocalMissedEdges + LateShotCount;
+        public int RemoteDroppedInputs => RemoteMissedEdges + RemoteLateShotCount;
+        public int CoalescedShots { get; private set; }
+        bool RecentLate => timer.ElapsedMilliseconds < lateUntil;
+        public bool DuelLatent => Room.Connected &&
+            (Room.RttMs >= 60 || Room.PendingBytes > 32768 || RecentLate);
         public int LastInputAgeTicks => LocalSide == 0 ? 0 : peerAge;
         public int RemoteInputAgeTicks => LocalSide == 0 ? peerAge : 0;
         public int DisconnectCount { get; private set; }
@@ -38,7 +47,9 @@ namespace Neon.Pulse
                 if (ForfeitSide == 1) return "客方超时或再次掉线，本场判负";
                 if (Phase == DuelPhase.Reconnecting) return "连接中断，等待重连";
                 if (!Room.Connected) return "";
-                if (Room.RttMs >= 125 || Room.PendingBytes > 32768) return "高延迟，可能丢弃迟到输入";
+                if (Room.PendingBytes > 32768) return "发送积压，操作可能迟到";
+                if (RecentLate) return "有操作迟到，未计入战斗";
+                if (Room.RttMs >= 125) return "高延迟，请留意格挡提示";
                 if (Room.RttMs >= 60) return "网络延迟较高";
                 return "";
             }
@@ -74,34 +85,76 @@ namespace Neon.Pulse
             public void Clear() => Array.Clear(ticks, 0, ticks.Length);
         }
 
+        // Only suppress repeats at capture time. A new press never waits for a
+        // predicted cooldown, and a different command can still replace a pending shot.
+        bool MergeHeldShot(Order local, int observed)
+        {
+            bool held = shotHeld;
+            shotHeld = local.Key == Act.Shot;
+            if (!shotHeld) return false;
+            var me = Fight.Units[LocalSide];
+            if (lastShotObserved == observed ||
+                (held && me.Action == Act.Shot && observed + InputDelayTicks < me.Lock))
+            {
+                if (CoalescedShots < int.MaxValue) CoalescedShots++;
+                return true;
+            }
+            lastShotObserved = observed;
+            return false;
+        }
+
         void Schedule(int side, int observedTick, Order action)
         {
             int age = Fight.Tick - observedTick;
             if (side == 1) peerAge = Math.Max(0, age);
             int target = observedTick + InputDelayTicks;
             var inputs = side == 0 ? hostInputs : guestInputs;
-            if (age < 0 || target <= Fight.Tick || !inputs.Schedule(action, target))
+            if (target <= Fight.Tick) lateUntil = timer.ElapsedMilliseconds + 2000;
+            if (age >= 0 && target > Fight.Tick && inputs.Schedule(action, target)) return;
+            if (action.Key == Act.Shot)
             {
-                if (side == 0) dropsA = Math.Min(65535, dropsA + 1);
-                else dropsB = Math.Min(65535, dropsB + 1);
+                if (side == 0) lateShotsA = Math.Min(ushort.MaxValue, lateShotsA + 1);
+                else lateShotsB = Math.Min(ushort.MaxValue, lateShotsB + 1);
+            }
+            else
+            {
+                if (side == 0) edgesA = Math.Min(ushort.MaxValue, edgesA + 1);
+                else edgesB = Math.Min(ushort.MaxValue, edgesB + 1);
             }
         }
 
         void ResetFairness()
         {
             lostAt = -1;
-            warmup = clockTicks = peerAge = peakRtt = dropsA = dropsB = 0;
+            warmup = clockTicks = peerAge = peakRtt = minRtt = 0;
+            edgesA = edgesB = lateShotsA = lateShotsB = CoalescedShots = 0;
+            shotHeld = false;
+            lastShotObserved = -1;
+            lateUntil = 0;
             ConfirmedTick = DisconnectCount = 0;
             InputDelayTicks = MinDelay;
             HostUnavailable = false;
             ForfeitSide = -1;
         }
 
+        void BeginDelaySample()
+        {
+            peakRtt = 0;
+            minRtt = 1000;
+            SetDelay();
+        }
+
         void SetDelay()
         {
             // Freeze the shared delay when live play starts. No retiming of pending guards.
-            peakRtt = Math.Max(peakRtt, Math.Min(1000, Room.RttMs));
-            InputDelayTicks = Math.Min(MaxDelay, MinDelay + (peakRtt * Fight.Hz + 999) / 1000);
+            if (Room.RttMs >= 0)
+            {
+                int sample = Math.Min(1000, Room.RttMs);
+                peakRtt = Math.Max(peakRtt, sample);
+                minRtt = Math.Min(minRtt, sample);
+            }
+            int jitter = Math.Min(2, Math.Max(0, peakRtt - minRtt) * Fight.Hz / 1000);
+            InputDelayTicks = Math.Min(MaxDelay, MinDelay + (peakRtt * Fight.Hz + 999) / 1000 + jitter);
         }
 
         void ForfeitGuest()
@@ -159,37 +212,40 @@ namespace Neon.Pulse
                 if (recovering)
                 {
                     warmup = ResumeTicks;
-                    peakRtt = 0;
-                    SetDelay();
+                    BeginDelaySample();
                 }
                 SendWorld();
             }
         }
 
-        void SendAck()
+        void SendAck(bool force = false)
         {
             long now = timer.ElapsedMilliseconds;
-            if (now - lastAckAt < AckPeriodMs) return;
+            if (!force && now - lastAckAt < AckPeriodMs) return;
             lastAckAt = now;
             int tick = LocalSide == 0 ? ConfirmedTick : Fight?.Tick ?? 0;
             if (!Room.SendControl(new byte[] {
                 Ack, (byte)Round, (byte)(tick & 255), (byte)(tick >> 8),
-                (byte)(dropsA & 255), (byte)(dropsA >> 8), (byte)(dropsB & 255), (byte)(dropsB >> 8),
-                (byte)(peerAge & 255), (byte)(peerAge >> 8) }))
+                (byte)(edgesA & 255), (byte)(edgesA >> 8), (byte)(edgesB & 255), (byte)(edgesB >> 8),
+                (byte)(lateShotsA & 255), (byte)(lateShotsA >> 8), (byte)(lateShotsB & 255), (byte)(lateShotsB >> 8),
+                (byte)(peerAge & 255), (byte)(peerAge >> 8), (byte)(RecentLate ? 1 : 0) }))
                 Room.DisconnectPeer();
         }
 
         void ReadAck(byte[] data)
         {
-            Check(data.Length == 10);
+            Check(data.Length == 15 && data[14] <= 1);
             if (data[1] != Round) return;
             int tick = Short(data, 2);
             Check(tick <= (Fight?.Tick ?? 0));
             ConfirmedTick = Math.Max(ConfirmedTick, tick);
             if (LocalSide != 1) return;
-            dropsA = Short(data, 4);
-            dropsB = Short(data, 6);
-            peerAge = Short(data, 8);
+            edgesA = Short(data, 4);
+            edgesB = Short(data, 6);
+            lateShotsA = Short(data, 8);
+            lateShotsB = Short(data, 10);
+            peerAge = Short(data, 12);
+            lateUntil = data[14] == 1 ? timer.ElapsedMilliseconds + 3 * AckPeriodMs : 0;
         }
     }
 }

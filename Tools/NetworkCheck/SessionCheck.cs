@@ -35,6 +35,7 @@ internal static partial class SessionCheck
             Require(H.Host(0, Code), H.LastError);
             Require(G.Join("127.0.0.1", H.Room.Port, Code), G.LastError);
             Wait(DuelPhase.Preparing, 0);
+            Require(H.OpponentDeck.Count == 0 && G.OpponentDeck.Count == 0, "Deck leaked in lobby");
         }
         public void Dispose() { H.Dispose(); G.Dispose(); }
 
@@ -83,12 +84,81 @@ internal static partial class SessionCheck
         }
     }
 
+    static void PublicDeck(DuelSession s, IList<string> opponent)
+    {
+        var deck = s.OpponentDeck;
+        Require(deck.Count == 6 && deck.IsReadOnly, "Public deck must be read-only");
+        var expected = new List<string>(opponent);
+        expected.Sort(StringComparer.Ordinal);
+        for (int i = 0; i < 6; i++)
+            Require(deck[i] == expected[i], "Public deck included order, bench or pending replacement");
+        try { deck[0] = "mutation"; throw new Exception("Writable deck"); }
+        catch (NotSupportedException) { }
+    }
+
+    static void InputFlow()
+    {
+        using (var p = new Pair())
+        {
+            p.Start();
+            var shot = new Order(Act.Shot);
+            var h = p.H; var g = p.G;
+            for (int i = 0; i < 100; i++) p.Pump(0);
+            p.Same();
+            int start = h.Fight.Tick + h.InputDelayTicks;
+            for (int i = 0; i < 500; i++) p.Pump(0, shot, shot);
+            Require(h.CoalescedShots == 499 && g.CoalescedShots == 499, "Same-tick repeats sent");
+            int gap = h.Fight.Rules.shotInterval;
+            for (int i = 0; h.Fight.Tick <= start + gap && i < 100; i++)
+            {
+                p.Pump(1f / Fight.Hz, shot, shot);
+                if (h.Fight.Tick == start || h.Fight.Tick == start + gap)
+                    Require(h.Fight.A.ActionStart == h.Fight.Tick && h.Fight.B.ActionStart == h.Fight.Tick,
+                        "Merged shots changed first or next legal fire tick");
+                Thread.Sleep(1);
+            }
+            Require(h.CoalescedShots > 510 && g.CoalescedShots > 510, "No cooldown suppression");
+            Require(h.DroppedInputs == 0 && h.RemoteDroppedInputs == 0, "Merged shots counted as losses");
+            Pass("500 same-tick shots per peer merged, first shot and legal fire interval preserved");
+        }
+        using (var p = new Pair())
+        {
+            p.Start();
+            var h = p.H; var g = p.G;
+            for (int i = 0; i < 100; i++) p.Pump(0);
+            p.Same();
+            int start = h.Fight.Tick + h.InputDelayTicks;
+            foreach (var action in new[] { Act.Shot, Act.Guard, Act.Blade })
+                p.Pump(0, new Order(action), new Order(action));
+            for (int i = 0; i < 100; i++) p.Pump(0);
+            for (int i = 0; i < 10; i++) p.Pump(1f / Fight.Hz);
+            Require(h.Fight.A.LastGuard == start && h.Fight.B.LastGuard == start, "Guard lost at equal tick");
+            Require(g.Room.SendInput(new byte[] { 1, new Order(Act.Shot).Code, 0, 0 }), "Late shot send");
+            var w = Stopwatch.StartNew();
+            while (w.ElapsedMilliseconds < 1000 && g.DroppedInputs < 2) { p.Pump(0); Thread.Sleep(1); }
+            Require(h.LocalMissedEdges == 1 && h.RemoteMissedEdges == 1 && h.RemoteLateShotCount == 1 &&
+                g.LocalMissedEdges == 1 && g.RemoteMissedEdges == 1 && g.LateShotCount == 1 &&
+                g.RemoteLateShotCount == 0 && h.DroppedInputs == 1 && g.DroppedInputs == 2,
+                "Per-side edge/shot counts or totals");
+            Require(h.DuelLatent && g.DuelLatent, "Late feedback absent");
+            g.Room.DisconnectPeer();
+            p.Wait(DuelPhase.Countdown, 0);
+            Require(g.LocalMissedEdges == 1 && g.LateShotCount == 1 && g.RemoteMissedEdges == 1,
+                "Reconnect lost breakdown");
+            g.Close();
+            Require(g.OpponentDeck.Count == 0 && g.DroppedInputs == 0 && !g.DuelLatent, "Close did not reset");
+            Pass("same-tick guard wins over shot and blade, counters and warning follow ack and reconnect");
+        }
+    }
+
     static void Match()
     {
         using (var p = new Pair())
         {
             var h = p.H; var g = p.G;
             p.Start();
+            PublicDeck(h, p.book.deck); PublicDeck(g, p.book.deck);
+            Require(h.Fight.A.Cell == 5 && h.Fight.B.Cell == 5, "Odd round spawn");
             var fire = new Order(Act.Shot);
             for (int i = 0; i < 8; i++) { p.Pump(.1f, fire); Thread.Sleep(1); }
             Require(h.Fight.B.Hp < h.Fight.B.Max, "Expected some damage before disconnect");
@@ -106,6 +176,7 @@ internal static partial class SessionCheck
             p.Pump(.25f, fire, fire);
             Require(h.Fight.Tick == paused && g.Fight.Tick == paused, "Recovery window advanced simulation");
             Require(old == p.GuestTicks, "Historical replay duplicated live callbacks");
+            PublicDeck(g, p.book.deck);
             Pass("fight suspension and input-history recovery");
 
             p.Wait(DuelPhase.Fighting, .02f);
@@ -119,11 +190,14 @@ internal static partial class SessionCheck
             Require(!h.Ready(main, bench), "Two swaps accepted");
             (main[5], bench[1]) = (bench[1], main[5]);
             Require(h.Ready(main, bench), h.LastError);
+            PublicDeck(g, p.book.deck);
             Require(g.Ready(p.book.deck, p.book.reserve), g.LastError);
             p.Wait(DuelPhase.Countdown, 0);
             p.Same();
             Require(h.Round == 2 && g.Fight.A.Stack[0].id == main[2], "Guest missed selected card");
-            Pass("legal sideboard swap, rejected double swap, shared round start");
+            Require(h.Fight.A.Cell == 9 && h.Fight.B.Cell == 9, "Even round spawn");
+            PublicDeck(h, p.book.deck); PublicDeck(g, main);
+            Pass("legal sideboard swap, sorted public decks, hidden pending changes and even round spawn");
             p.Wait(DuelPhase.Fighting);
             p.Wait(DuelPhase.Intermission, 1f / 120, default, fire);
             p.Same();
@@ -167,10 +241,15 @@ internal static partial class SessionCheck
             Require(MatchRules.Digest(x) != MatchRules.Digest(y), "Changed skill not detected");
             Pass("rule digest changes for both normal and skill edits");
             Match();
+            InputFlow();
             Draws();
             Disconnects();
             TimeoutAndHostLoss();
-            foreach (int delay in new[] { 30, 60, 100 }) Latency(delay);
+            foreach (int delay in new[] { 30, 60, 100, 150 })
+            {
+                Latency(delay, false);
+                Latency(delay, true);
+            }
             Console.WriteLine("SESSION_CHECK_OK " + groups + " groups");
             return 0;
         }

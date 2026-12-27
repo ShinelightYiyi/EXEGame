@@ -7,7 +7,7 @@
 ## 开始游玩
 
 - **Windows**　完整解压发行包，运行 `NeonRelay.exe`。窗口建议 16:9。程序同级的 [Guide.txt](Docs/Quickstart.txt) 包含键鼠、手柄和好友房操作。
-- **Unity**　使用 **6000.3.10f1** 打开项目，在 [SampleScene](Assets/Scenes/SampleScene.unity) 按 Play。默认加载 [SignalBook.asset](Assets/Game/Resources/Neon/SignalBook.asset) 与 [MotionLibrary.asset](Assets/Game/Motion/Resources/Neon/MotionLibrary.asset)。
+- **Unity**　使用 **6000.3.10f1** 打开项目，在 [SampleScene](Assets/Scenes/SampleScene.unity) 按 Play。默认加载 [SignalBook.asset](Assets/Game/Resources/Neon/SignalBook.asset)、[MotionLibrary.asset](Assets/Game/Motion/Resources/Neon/MotionLibrary.asset) 与 [StageStyleLibrary.asset](Assets/Game/Motion/Resources/Neon/StageStyleLibrary.asset)。
 - **第一次玩**　先进入「训练场」。白圈与红双弧可挡。最后 100 毫秒按 F 可以完美格挡，早一档减伤 60%。白色实心刃必须移出目标格。所有判定发生在出手刻，画面上的光束没有第二次碰撞。
 
 | 动作 | 键鼠 | 手柄 |
@@ -25,7 +25,9 @@
 
 ## 远征
 
-选择反击、换手或封路起手，依次穿过天际线、环线月台、数据高架和天枢之巅。常规线进场前修复 15 点生命，危险线立即装配专属模块并强化敌阵。前三战各有一次三选一，可以跳过换 10 生命。第二战后可修复、强化或移除技能。战败后可以复看最后三秒。
+选择反击、换手或封路起手，依次穿过天际线、环线月台、数据高架和天枢之巅。常规线进场前修复 15 点生命，危险线立即装配专属模块并强化敌阵。前三战各有一次三选一。前两战跳过可恢复 10 点生命。第三战拿牌恢复 5 点，跳过恢复 8 点。第二战后可修复、强化或移除技能。起手页可输入数字种子。战间进度保存到本机，战中退出从本场准备页重新开始，通关和战败后清除。详情见 [存档与校验](Docs/JourneySave.md)。
+
+战斗结束后可以回看末战全程或最后三秒。空格暂停，方向键左右每次跳转 1 秒，Tab 切换倍速，Enter 返回结算。回看使用独立战斗实例，保留原结算与统计。
 
 ![战后选牌](Docs/Signal/Loot.png)
 
@@ -37,6 +39,7 @@
 
 - 同机对战可用双手柄、键盘加手柄，或共用键盘。共用时 P1 用 WASD，P2 用方向键与数字小键盘，详见 [操作说明](Docs/Quickstart.txt)。
 - 局域网对战由一人建房，另一人填写房主私网 IPv4 与六位数字房码。两台电脑需要相同规则版本和可互通的 TCP 28625。单机双开用 127.0.0.1。
+- 人机和联机中按住 Tab 查看对方公开的六张主牌。局域网里双方都选择复赛后会清空比分并重新配牌。主动退出或应用重启后需要重新开房。
 - 只在可信网络使用。直连房没有公网中继、加密会话或排位服务。房主负责判定，客端接收权威输入并复演。对局中首次断线保留十秒，重连后倒数两秒。房主进程消失时客端不能自行宣判。详情见 [联机协议、边界与测试](Docs/NetworkTransport.md)。
 
 ## 改技能、调手感、编辑动效
@@ -44,6 +47,8 @@
 **霓虹断层 → 战斗设计器**　选择「第二版 · 刻」。复制一张现有技能，给它独立 ID，编辑每段颜色、预警、锁定、攻击组、范围、伤害与收招。点击运行预览，或者到自由训练按 Tab 试放。每秒 120 刻。当前战斗库直接保存到项目资源，停止 Play 不撤销已保存修改。详见 [战斗设计器](Docs/Designer.md)。
 
 **霓虹断层 → 动效时间轴**　预览分排入场、转场遮幕、格挡外弹、点数入槽、发牌、悬停与收牌。每条轨道有独立曲线、时长和标记，可按 ID 调用。逻辑判定不依赖动画采样。详见 [动效接口](Docs/Motion.md)。
+
+**霓虹断层 → 战斗表现**　按四个地区、练习和对战分别设置平台起伏、出场高度、角色大小、震屏、刀弧、点数路径和 11 类动效绑定。支持时间预览和批量同步。详见 [场景参数与运行时调用](Docs/StageStyle.md)。
 
 ## 架构与验证
 
@@ -58,5 +63,5 @@
 用 **霓虹断层 → 构建 Windows 版本** 生成 `Builds/Signal/NeonRelay.exe`。运行 `Tools/PackageSignal.ps1 -Release 版本标识` 会封装运行库并逐文件校验。版本标识使用英文、数字、连字符或下划线。
 
 - [验证方法与实测记录](Docs/Verification.md) 包括自动化测试、独立双进程检查与截图参数。
-- [战斗设计稿](Docs/CombatDesign.md) 保留初始数值与取舍。实装以战斗库和上述说明为准。[机器人行为](Docs/Pilot.md) 与 [对照实验](Docs/Playtest.md) 记录数据来源及局限。
+- [战斗设计稿](Docs/CombatDesign.md) 保留初始数值与取舍。实装以战斗库和上述说明为准。[机器人行为](Docs/Pilot.md)、[对照实验](Docs/Playtest.md) 与 [遭遇战和选牌实验](Docs/Encounter.md) 记录数据来源及局限。
 - 使用 `-classic` 仍能进入 [第一版原型](Docs/Classic.md)。两版战斗库、计时单位与规则相互独立。

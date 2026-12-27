@@ -5,7 +5,7 @@ namespace Neon.Pulse
     public enum Panel
     {
         Home, Presets, Briefing, Field, Loot, Route, Workshop, Library, Recap, Result,
-        Versus, Connect, Room, Pairing, Loadout, Interval, Practice, Guide, Settings, Pause, Leave, Exit
+        Versus, Connect, Room, Pairing, Loadout, Interval, Practice, Guide, Settings, Pause, Leave, Exit, Resume, ReplaceRun
     }
     public enum Mode { Journey, Training, Drill, Cpu, Local, Network, Playback }
     public enum Shelf { Browse, Upgrade, Remove, Replace }
@@ -20,6 +20,9 @@ namespace Neon.Pulse
         public bool CatalogOpen=>Page==Panel.Loadout||Page==Panel.Library&&Mode==Mode.Training;
         public CatalogPage Catalog=>new(Book.skills.Count,CardPage);
         public Journey Trip;
+        public JourneySave Saved;
+        public string SlotIssue="";
+        public bool HasSlot=>Saved!=null||!string.IsNullOrEmpty(SlotIssue);
         public Fight Fight;
         public int Side, Cursor, Selection=-1, Replacing=-1, Row, ScoreA, ScoreB, Round=1, Seconds, Rtt=-1;
         public int Lesson, Level=1, Winner=-1, Edit=-1, ReplayEnd, BoardPreview, ScoreDraws;

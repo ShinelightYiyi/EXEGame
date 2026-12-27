@@ -42,6 +42,46 @@ namespace Neon.Pulse
             for(int i=0;i<3&&start<value.Length;i++)
                 Label(CardText.Line(value,ref start,count,i==2),x,y+i*(size+8),size,Fog);
         }
+        void ContinueRun()
+        {
+            bool replace=d.Page==Panel.ReplaceRun;
+            var save=d.Saved;
+            Header(replace?"确认新远征":"断层远征","单人    /    远征进度","自动保存到本机");
+            PanelCut(200,216,1200,382,Deep,25);
+            p.Rect(200,216,1175,4,replace?Crimson:Ice);
+            if(save!=null)
+            {
+                string node=save.node switch{Node.Spoils=>"领取奖励",Node.Route=>"选择路线",Node.Shop=>"改装车间",_=>"战斗准备"};
+                Label("0"+(save.sector+1)+"    /    04        "+node,254,277,21,Ice,L,true);
+                Label(Journey.Name(save.sector),251,349,45,Snow,L,true);
+                Label("生命   "+save.life+" / "+d.Book.feel.health+"      终式   "+save.fuel+" / "+d.Book.rules.ultMax+
+                    "      信用点   "+save.money,254,418,21,Fog);
+                Label("种子   "+save.seed,1342,277,18,Dust,R,true);
+                for(int i=0;i<save.deck.Length;i++)
+                {
+                    var s=d.Book.Find(save.deck[i]);
+                    float x=275+i*118;
+                    Emblem(s,x+33,516,82);
+                    p.Rect(x,564,66,2,Of(s.Category));
+                }
+            }
+            else Label("旧进度不可用",800,394,35,Rose,C,true);
+            string tip=replace?"确认后将覆盖本机的上一条进度。":save!=null?
+                "远征在战间自动保存。战斗中离开，回来后从本场开头继续。":"可以先返回主菜单检查战斗库。开始新远征会覆盖原进度。";
+            Label(d.SlotIssue!=""?d.SlotIssue+"    /    "+tip:tip,800,649,20,Fog,C);
+            if(replace)
+            {
+                Button("保留原进度",448,711,334,67,"ESC",true);
+                Button("覆盖并出发",816,711,334,67);
+            }
+            else
+            {
+                Button("继续远征",259,711,399,67,"ENTER",save!=null,save==null);
+                Button("开始新远征",683,711,360,67);
+                Button("返回",1068,711,273,67,"ESC");
+            }
+            Footer();
+        }
         void Presets()
         {
             Header("选择起手构筑","01    /    远征准备","4 场战斗     ·     3 次选牌     ·     1 次改装");

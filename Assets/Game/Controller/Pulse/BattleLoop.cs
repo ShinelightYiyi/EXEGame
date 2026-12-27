@@ -171,6 +171,7 @@ namespace Neon.Pulse
         void EndField()
         {
             if(settling)return;
+            SaveNode();
             field.Settle();settling=true;settle=0;
             audio.Play(new Feedback(d.Fight.Winner==d.Side?Signal.Clear:Signal.Destroy,6));
         }

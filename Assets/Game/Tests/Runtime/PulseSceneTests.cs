@@ -101,6 +101,46 @@ namespace Neon.Tests
 #endif
             }
         }
+        [UnityTest] public IEnumerator SavedJourneyResumesWithOpeningAndSurvivesCancelledReplacement()
+        {
+            yield return SceneManager.LoadSceneAsync("SampleScene",LoadSceneMode.Single);
+            yield return null;
+            var g=Object.FindFirstObjectByType<RelayController>().PulseGame;
+            g.Automated=true;
+            var slot=new MemoryRunSlot();
+            g.SetRunSlot(slot);
+            g.Activate(0);yield return Wait(g,Panel.Presets);
+            g.Data.SeedInput="7";g.Activate(0);yield return Wait(g,Panel.Briefing);
+            g.Activate(1);
+            string json=slot.Data;
+            Assert.IsNotEmpty(json);
+            g.Activate(0);yield return Wait(g,Panel.Field);
+            g.Back();g.Activate(5);yield return Wait(g,Panel.Home);
+            g.SetRunSlot(new MemoryRunSlot{Data=json});
+            Assert.IsTrue(g.Data.HasSlot);Assert.IsNotNull(g.Data.Saved);
+            g.Activate(0);yield return Wait(g,Panel.Resume);
+            g.Activate(1);yield return Wait(g,Panel.Presets);
+            g.Activate(1);Assert.AreEqual(Panel.ReplaceRun,g.Data.Page);
+            g.Back();g.Back();yield return Wait(g,Panel.Home);
+            g.Activate(0);yield return Wait(g,Panel.Resume);
+            g.Activate(0);yield return Wait(g,Panel.Briefing);
+            Assert.AreEqual(7,g.Data.Trip.Seed);
+            Assert.IsTrue(g.Data.Trip.Reversed);
+            Assert.AreEqual("guard",g.Data.Trip.Opening(0).id);
+            g.Home();
+            var broken=new MemoryRunSlot{Data="{}"};
+            g.SetRunSlot(broken);
+            Assert.That(g.Data.SlotIssue,Is.Not.Empty);
+            Assert.AreEqual("{}",broken.Data);
+            g.Activate(0);yield return Wait(g,Panel.Resume);
+            g.Activate(0);Assert.AreEqual(Panel.Resume,g.Data.Page);
+            g.Activate(1);yield return Wait(g,Panel.Presets);
+            g.Data.SeedInput="24";g.Activate(1);
+            Assert.AreEqual("{}",broken.Data);
+            g.Activate(1);yield return Wait(g,Panel.Briefing);
+            Assert.AreEqual(24,g.Data.Trip.Seed);
+            Assert.AreEqual(1,g.Data.Trip.Preset);Assert.AreNotEqual("{}",broken.Data);
+        }
         [UnityTest] public IEnumerator JourneyAndDuelCanBeEnteredWithoutAssetMutation()
         {
             yield return SceneManager.LoadSceneAsync("SampleScene",LoadSceneMode.Single);

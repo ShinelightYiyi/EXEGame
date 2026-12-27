@@ -105,10 +105,11 @@ namespace Neon.Pulse
                 Button("设置",x,445,702,66);
                 Button("重新开始本场",x,527,702,66);
                 Button("返回主菜单",x,609,702,66);
+                if(d.Trip!=null)Label(d.SlotIssue!=""?d.SlotIssue:"已保存战前进度。返回后将从本场开头继续。",800,732,18,d.SlotIssue!=""?Rose:Fog,C);
             }
             else
             {
-                Label(d.Page==Panel.Exit?"关闭霓虹断层？":d.Mode==Mode.Network?"联机仍在继续，离开将断开连接。":"离开会清除当前进度。",800,342,31,Snow,C,true);
+                Label(d.Page==Panel.Exit?"关闭霓虹断层？":d.Mode==Mode.Network?"联机仍在继续，离开将断开连接。":d.Trip!=null?(d.SlotIssue!=""?d.SlotIssue:"当前进度已保存，返回主菜单？"):"离开会清除当前对局。",800,342,31,Snow,C,true);
                 Button("取消",x,445,340,68,"ESC",true);
                 Button("确定离开",x+362,445,340,68);
             }

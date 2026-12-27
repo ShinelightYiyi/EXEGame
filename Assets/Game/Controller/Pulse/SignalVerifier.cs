@@ -19,7 +19,8 @@ namespace Neon.Pulse
         int stage,lastRound,button;
         bool network,host,local,cpu,practice,done,keyboardMode,loss,risk,watched;
         Fight baseline;
-        int challenge;
+        int challenge,resumes;
+        readonly MemoryRunSlot slot=new();
         Keyboard keyboard;
         Pilot actor;
         public void Bind(PulseGame app,string[] args)
@@ -40,6 +41,7 @@ namespace Neon.Pulse
             Application.runInBackground=true;
             game.LoopbackOnly=true;game.Port=29651;
             game.Automated=!keyboardMode;
+            game.SetRunSlot(slot);
             game.Driver=Drive;
             started=Time.realtimeSinceStartup;
             if(keyboardMode)
@@ -127,13 +129,19 @@ namespace Neon.Pulse
             {
                 case Panel.Home:app.Activate(0);break;
                 case Panel.Presets:app.Activate(0);break;
+                case Panel.Resume:app.Activate(0);break;
+                case Panel.Leave:
+                    app.Activate(1);break;
                 case Panel.Briefing:
                     actor=new Pilot(435+d.Sector,2);
                     app.TestPilot=f=>actor.Think(f,f.A);
                     app.Activate(0);break;
                 case Panel.Recap:app.Activate(0);break;
-                case Panel.Loot:app.Activate(0);break;
+                case Panel.Loot:
+                    if(risk&&resumes==0){Reload();break;}
+                    app.Activate(0);break;
                 case Panel.Workshop:
+                    if(risk&&stage==1&&resumes==1){Reload();break;}
                     if(stage==0){app.Activate(1);stage++;}else app.Activate(3);
                     break;
                 case Panel.Library:app.Activate(0);break;
@@ -143,10 +151,17 @@ namespace Neon.Pulse
                     {
                         baseline=d.Fight;game.Activate(2);return;
                     }
-                    End(watched&&d.Trip.Seed==challenge&&d.Trip.Node==(loss?Node.Lost:Node.Complete)&&d.Trip.Battles==4&&
+                    End(watched&&(!risk||resumes==2)&&string.IsNullOrEmpty(slot.Data)&&d.Trip.Seed==challenge&&d.Trip.Node==(loss?Node.Lost:Node.Complete)&&d.Trip.Battles==4&&
                         d.Trip.Totals.Damage==(loss?667:risk?859:720)&&d.Trip.Life==(loss?0:risk?77:90),
                         $"result={d.Trip.Node} seed={d.Trip.Seed} hp={d.Trip.Life} cards={d.Trip.Deck.Count} perfects={d.Trip.Totals.Perfect} damage={d.Trip.Totals.Damage}");break;
             }
+        }
+        void Reload()
+        {
+            game.SetRunSlot(slot);
+            if(d.Saved==null||d.SlotIssue!=""){End(false,"save "+d.SlotIssue);return;}
+            Debug.Log("PULSE_RESUME "+d.Page+" life="+d.Saved.life+" credits="+d.Saved.money+" deck="+d.Saved.deck.Length);
+            resumes++;game.Back();
         }
         void Keys()
         {

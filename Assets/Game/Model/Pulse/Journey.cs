@@ -7,7 +7,7 @@ namespace Neon.Pulse
 
     // A run owns its copies of the deck and enhancements. Resource assets are
     // never mutated when the player buys, drops or upgrades a card.
-    public sealed class Journey
+    public sealed partial class Journey
     {
         public readonly CombatBook Book;
         public readonly List<string> Deck=new(), Offers=new();
@@ -15,7 +15,7 @@ namespace Neon.Pulse
         public readonly List<string> Route=new();
         public readonly List<byte> Tape=new();
         public readonly Stats Totals=new();
-        public readonly int Seed;
+        public readonly int Seed, Preset;
         public int Life, Fuel, Money, Sector, Charms, Ticks, Battles;
         public bool Danger, Reversed;
         public Node Node {get;private set;}=Node.Briefing;
@@ -40,6 +40,7 @@ namespace Neon.Pulse
         public Journey(CombatBook book,int seed,int preset=0)
         {
             Book=book;Seed=random=seed;Life=Max;
+            Preset=preset==1||preset==2?preset:0;
             if(preset==1)Deck.AddRange(new[]{"wisp","lance","tag","arc","twin","guard"});
             else if(preset==2)Deck.AddRange(new[]{"volta","rift","twin","ember","guard","tag"});
             if(Deck.Count==0||Deck.Exists(s=>Book.Find(s)==null)){Deck.Clear();Deck.AddRange(book.deck);}
@@ -50,9 +51,11 @@ namespace Neon.Pulse
             random=unchecked(1103515245*random+12345);
             return (int)(((uint)random>>8)%(uint)count);
         }
+        partial void RecordDeck();
         void Prepare()
         {
             Node=Node.Briefing;Reversed=false;
+            RecordDeck();
             ordered=Deck.ToArray();battleSeed=Next(1<<24);
             if(Sector>0)
             {

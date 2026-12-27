@@ -50,6 +50,7 @@ namespace Neon.Pulse
             d.Power=Mathf.Clamp(PlayerPrefs.GetFloat("relay.power",1),.5f,1.5f);
             d.Level=Mathf.Clamp(PlayerPrefs.GetInt("relay.cpu",1),0,2);
             motion.ReducedMotion=d.Reduced;motion.Strength=d.Power;
+            SetRunSlot(Application.isBatchMode?new MemoryRunSlot():new LocalRunSlot());
             InputSystem.onEvent+=GuardEdge;
             Switch(Panel.Home);
         }
@@ -67,7 +68,7 @@ namespace Neon.Pulse
             if(page is Panel.Versus or Panel.Connect or Panel.Pairing or Panel.Room)field.UseStage(StageScene.Duel);
             else if(page is Panel.Practice)field.UseStage(StageScene.Practice);
             else if(page is Panel.Home or Panel.Presets)field.UseStage(StageScene.Skyline);
-            else if(page==Panel.Briefing)field.UseStage((StageScene)d.Sector);
+            else if(d.Trip!=null&&d.Mode==Mode.Journey)field.UseStage((StageScene)d.Sector);
             ui.Enter();
         }
         void Go(Panel page)=>Transition(()=>Switch(page));
@@ -108,7 +109,6 @@ namespace Neon.Pulse
                !d.Reviewing&&!Automated)Back();
         }
         public void Message(string text,float duration=1.42f){d.Notice=text;d.NoticeTime=duration;}
-        public bool Automated {get;set;}
         public Action<PulseGame> Driver;
         public Order SimulatedA,SimulatedB;
         public void Update(float delta)
@@ -179,21 +179,30 @@ namespace Neon.Pulse
             switch(d.Page)
             {
                 case Panel.Home:
-                    if(index==0)Go(Panel.Presets);
+                    if(index==0)Go(d.HasSlot?Panel.Resume:Panel.Presets);
                     if(index==1)Go(Panel.Versus);
                     if(index==2)Go(Panel.Practice);
                     if(index==3||index==4){parent=Panel.Home;Go(index==3?Panel.Guide:Panel.Settings);}
                     if(index==5)Switch(Panel.Exit);
                     break;
+                case Panel.Resume:
+                    if(index==0)LoadRun();
+                    if(index==1){d.SeedInput="";Go(Panel.Presets);}
+                    if(index==2)Go(Panel.Home);
+                    break;
+                case Panel.ReplaceRun:
+                    if(index==0)Switch(Panel.Presets);
+                    if(index==1&&awaitingPreset>=0)NewTrip(awaitingPreset);
+                    break;
                 case Panel.Presets:
                     if(index==3){Go(Panel.Home);break;}
                     if(index==4){d.Edit=d.Edit<0?0:-1;break;}
                     if(index==5){d.SeedInput="";d.Edit=-1;break;}
-                    if(index<3)NewTrip(index);
+                    if(index<3)StartPreset(index);
                     break;
                 case Panel.Briefing:
                     if(index==0)Transition(()=>StartField(d.Trip.Launch()));
-                    if(index==1)d.Trip.Reverse();
+                    if(index==1){d.Trip.Reverse();SaveNode();}
                     if(index==2)OpenLibrary(Shelf.Browse);
                     break;
                 case Panel.Loot:
@@ -203,16 +212,20 @@ namespace Neon.Pulse
                     if(offer>=0){ui.Confirm(offer);closing=true;}else ApplyOffer();
                     break;
                 case Panel.Route:
-                    if(index<2)Transition(()=>{d.Trip.Choose(index==1);Switch(Panel.Briefing);});
+                    if(index<2)Transition(()=>{d.Trip.Choose(index==1);SaveNode();Switch(Panel.Briefing);});
                     break;
                 case Panel.Workshop:
-                    if(index==0&&!d.Trip.Repair())Message("生命已满或信用点不足");
+                    if(index==0)
+                    {
+                        if(d.Trip.Repair())SaveNode();
+                        else Message("生命已满或信用点不足");
+                    }
                     if(index==1||index==2)
                     {
                         if(d.Trip.Money<(index==1?d.Trip.Settings.upgradeCost:d.Trip.Settings.removeCost))Message("信用点不足");
                         else OpenLibrary(index==1?Shelf.Upgrade:Shelf.Remove);
                     }
-                    if(index==3){d.Trip.Leave();Go(Panel.Route);}
+                    if(index==3){d.Trip.Leave();SaveNode();Go(Panel.Route);}
                     break;
                 case Panel.Library:LibraryClick(index);break;
                 case Panel.Recap:Go(Panel.Loot);break;
@@ -278,19 +291,13 @@ namespace Neon.Pulse
         }
         void NewTrip(int preset)
         {
-            if(string.IsNullOrEmpty(d.SeedInput))modeSeed=Environment.TickCount&int.MaxValue;
-            else if(!int.TryParse(d.SeedInput,out modeSeed)||modeSeed<0)
-            {
-                Message("种子范围为 0 到 2147483647");
-                d.Edit=0;return;
-            }
             d.Mode=Mode.Journey;d.Side=0;
-            d.Trip=new Journey(d.Book,modeSeed,preset);
+            d.Trip=new Journey(d.Book,modeSeed,preset);awaitingPreset=-1;SaveNode();
             Go(Panel.Briefing);
         }
         void ApplyOffer()
         {
-            if(d.Trip.Take(offer))Go(d.Trip.Node==Node.Shop?Panel.Workshop:Panel.Route);
+            if(d.Trip.Take(offer)){SaveNode();Go(SavedPage(d.Trip.Node));}
         }
         void OpenLibrary(Shelf mode)
         {
@@ -307,11 +314,11 @@ namespace Neon.Pulse
             if(d.Shelf==Shelf.Browse)return;
             if(d.Shelf==Shelf.Replace)
             {
-                if(d.Trip.Take(offer,i))Go(d.Trip.Node==Node.Shop?Panel.Workshop:Panel.Route);
+                if(d.Trip.Take(offer,i)){SaveNode();Go(SavedPage(d.Trip.Node));}
                 return;
             }
             bool ok=d.Shelf==Shelf.Remove?d.Trip.Remove(i):d.Trip.Upgrade(i);
-            if(ok){Switch(Panel.Workshop);Message("改装完成");}
+            if(ok){SaveNode();Switch(Panel.Workshop);Message("改装完成");}
             else Message("保留 5 张以上与低费起手牌，每张牌只能强化一次");
         }
         public void Back()
@@ -326,6 +333,7 @@ namespace Neon.Pulse
                     beforePause=Panel.Field;
                     Switch(d.PlayingDuel?Panel.Leave:Panel.Pause);break;
                 case Panel.Home:Switch(Panel.Exit);break;
+                case Panel.ReplaceRun:Switch(Panel.Presets);break;
                 case Panel.Settings:case Panel.Guide:Switch(parent);break;
                 case Panel.Library:Switch(shelfParent);break;
                 case Panel.Recap:Go(Panel.Loot);break;

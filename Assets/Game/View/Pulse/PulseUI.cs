@@ -113,6 +113,7 @@ namespace Neon.Pulse
                 p.Rect(-500,-500,2600,1900,Alpha(Void,.76f));
                 switch(d.Page)
                 {
+                    case Panel.Resume:case Panel.ReplaceRun:ContinueRun();break;
                     case Panel.Presets:Presets();break;
                     case Panel.Briefing:Brief();break;
                     case Panel.Route:Routes();break;
@@ -196,7 +197,7 @@ namespace Neon.Pulse
             Label("读懂出手，打出反击。",185,318,24,Fog,L,true);
             p.EndGroup();
             string[] entries={"断层远征","双人对战","训练场","操作指南"};
-            string[] hint={"四战构筑","人机  /  同机  /  联机","格挡  /  试牌","战斗规则"};
+            string[] hint={d.Saved!=null?"可继续   0"+(d.Saved.sector+1)+" / 04":d.HasSlot?"查看存档":"四战构筑","人机  /  同机  /  联机","格挡  /  试牌","战斗规则"};
             for(int i=0;i<4;i++)
             {
                 float y=402+i*76;

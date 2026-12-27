@@ -1,0 +1,11 @@
+{
+  "name": "Neon.Motion.Editor",
+  "rootNamespace": "Neon.MotionLab.Editor",
+  "references": [
+    "Neon.Motion"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}

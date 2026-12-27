@@ -1,0 +1,14 @@
+{
+  "name": "Neon.Motion.Tests",
+  "rootNamespace": "Neon.MotionLab.Tests",
+  "references": [
+    "Neon.Motion"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

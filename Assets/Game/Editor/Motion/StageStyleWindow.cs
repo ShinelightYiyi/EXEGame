@@ -9,8 +9,9 @@ namespace Neon.MotionLab.Editor
     public sealed class StageStyleWindow : EditorWindow
     {
         const int All=(1<<StageStyle.SceneCount)-1;
-        static readonly string[] Events={"连播","战斗盘入场","开场标题","命中","完美格挡","技能点","结算","场景切换","候选牌飞入","手牌补入","悬停","选中确认"};
-        static readonly string[] Pages={"画面参数","动效绑定"};
+        static readonly string[] Events={"连播","战斗盘入场","开场标题","命中","完美格挡","技能点","结算","场景切换","候选牌飞入","手牌补入","悬停","选中确认","聚焦格子","推进镜头","逐排升降"};
+        static readonly string[] Pages={"画面参数","动效绑定","战场调度"};
+        static int FirstDirection=>StageStyle.Semantics.Count+1;
         static readonly string[] CopyModes={"参数及动效","仅画面参数","仅动效绑定"};
         static readonly string[] SpeedLabels={"0.25×","0.5×","1×","2×"};
         static readonly float[] Speeds={.25f,.5f,1,2};
@@ -24,7 +25,7 @@ namespace Neon.MotionLab.Editor
         readonly List<string> ids=new List<string>();
         MotionPlayer player;
         MotionLibrary motions;
-        string[] clipNames;
+        string[] clipNames,directionNames;
         string issue,motionIssue;
         Vector2 scroll,sceneScroll;
         bool playing;
@@ -62,6 +63,8 @@ namespace Neon.MotionLab.Editor
             player=new MotionPlayer(clips.Values,false);
             clipNames=new string[ids.Count];
             for(int i=0;i<ids.Count;i++)clipNames[i]=clips[ids[i]].name+"    "+ids[i];
+            directionNames=new string[clipNames.Length+1];
+            directionNames[0]="内置曲线";Array.Copy(clipNames,0,directionNames,1,clipNames.Length);
             Validate();
         }
         void Register(IEnumerable<MotionClip> list)
@@ -79,7 +82,8 @@ namespace Neon.MotionLab.Editor
             if(s==null)return;
             // Invalid values stay visible to the author, but never reach GUI geometry.
             if(s.Error()!=null)s=new StageStyle {scene=(StageScene)scene};
-            reel.Configure(s,clips,eventIndex-1,reduced);
+            eventIndex=Clamp(eventIndex,0,Events.Length-1);
+            reel.Configure(s,clips,eventIndex-1,reduced,player);
             time=Clamp(time,0,reel.Duration);
         }
         void Select(StageStyleLibrary value)
@@ -178,13 +182,19 @@ namespace Neon.MotionLab.Editor
                 using(new EditorGUILayout.VerticalScope(EditorStyles.helpBox,GUILayout.Width(358),GUILayout.ExpandHeight(true)))
                 {
                     int next=GUILayout.Toolbar(page,Pages);
-                    if(next!=page){page=next;scroll=Vector2.zero;GUI.FocusControl(null);}
+                    if(next!=page)
+                    {
+                        page=next;scroll=Vector2.zero;GUI.FocusControl(null);
+                        if(page==2 && eventIndex<FirstDirection)Seek(FirstDirection);
+                    }
                     scroll=EditorGUILayout.BeginScrollView(scroll);
                     float saved=EditorGUIUtility.labelWidth;
                     try
                     {
                         EditorGUIUtility.labelWidth=143;
-                        if(page==0)Appearance(selected);else Bindings(selected);
+                        if(page==0)Appearance(selected);
+                        else if(page==1)Bindings(selected);
+                        else Directions(selected);
                     }
                     finally{EditorGUIUtility.labelWidth=saved;EditorGUILayout.EndScrollView();}
                     if(GUILayout.Button("恢复本场景全部默认值"))
@@ -294,6 +304,7 @@ namespace Neon.MotionLab.Editor
                 GUILayout.Label(StageStyle.SceneName(selected.scene)+"   /   "+reel.ClipName,EditorStyles.boldLabel);
                 if(eventIndex!=0)GUILayout.Label(reel.Id,EditorStyles.miniLabel);
                 EditorGUILayout.HelpBox(eventIndex==0?"连播演示入场、两次命中、完美格挡、获得技能点及结算。拖动时间尺可暂停检查。":
+                    eventIndex>=FirstDirection?"聚焦和升降时，白色菱形表示目标格。拖动时间尺检查起动和复位。预览采用满强度，自动演出会降低幅度。":
                     eventIndex==3?"两击间隔 115 毫秒。镜头间隔大于这个值时，第二击保留刀弧与碎片，不再启动镜头冲击。":
                     "在「动效绑定」中修改所用时间轴。预览使用同一采样器，末尾短暂停留便于观察。",MessageType.None);
                 if(reduced)EditorGUILayout.HelpBox("减弱模式关闭浮动、位移、碎片和镜头震动，点数直接入槽。每段时间轴最多播放 80 毫秒。",MessageType.Info);
@@ -346,6 +357,42 @@ namespace Neon.MotionLab.Editor
             Slider("弓高  px",ref s.pointHeight,0,180);
             Slider("侧移  px",ref s.pointSide,-180,180);
             EditorGUILayout.HelpBox("弓高缩放点数动效的 Y 轨道。负侧移向左，正侧移向右。",MessageType.None);
+        }
+        void Directions(StageStyle s)
+        {
+            EditorGUI.BeginChangeCheck();
+            bool skip=EditorGUILayout.Toggle("关闭自动演出",s.skipAutoDirection);
+            if(EditorGUI.EndChangeCheck())
+            {
+                Record("调整战场自动演出");s.skipAutoDirection=skip;Dirty();
+            }
+            EditorGUILayout.HelpBox("自动演出用于远征入场和非对战大招。关闭后仍可用代码调用。减弱动态时全部停用。",MessageType.None);
+            GUILayout.Label("预览目标",EditorStyles.boldLabel);
+            reel.Right=EditorGUILayout.Toggle("站在右侧",reel.Right);
+            reel.Cell=EditorGUILayout.IntSlider("队内格号",reel.Cell,0,15);
+            EditorGUILayout.HelpBox("格号按行从 0 至 15，每行第四格靠近中线。预览目标不会写入场景。",MessageType.None);
+
+            Direction("聚焦格子",StageCue.Focus,s,ref s.focusPixels,18,"横移  px",ref s.focusMotion);
+            Direction("推进镜头",StageCue.Push,s,ref s.pushPercent,3,"放大  %",ref s.pushMotion);
+            Direction("逐排升降",StageCue.Wave,s,ref s.wavePixels,8,"波幅  px",ref s.waveMotion);
+            EditorGUILayout.HelpBox("数值 0 采用默认值。可以绑定动效的「行程」轨道调整节奏，忽略震动、位移和标记。",MessageType.None);
+        }
+        void Direction(string name,StageCue cue,StageStyle style,ref float value,float max,string label,ref string id)
+        {
+            int index=FirstDirection+(int)cue;
+            Group(name,index);
+            Slider(label,ref value,0,max);
+            GUILayout.Label($"生效值 {style.DirectionAmount(cue):0.##}    默认时长 {StageDirector.Duration(cue)*1000:0} ms",EditorStyles.miniLabel);
+            int current=string.IsNullOrEmpty(id)?0:ids.IndexOf(id)+1;
+            if(current==0&&!string.IsNullOrEmpty(id))
+            {
+                EditorGUILayout.HelpBox("无法找到「"+id+"」，将使用内置曲线。",MessageType.Warning);
+                current=-1;
+            }
+            int next=EditorGUILayout.Popup("行程曲线",current,directionNames);
+            if(next<0 || next==current)return;
+            Record("调整战场调度曲线");
+            id=next==0?"":ids[next-1];Dirty();Seek(index);
         }
         void Bindings(StageStyle s)
         {

@@ -128,6 +128,7 @@ namespace Neon.MotionLab
         }
 
         public bool Has(string id) => id!=null && index.ContainsKey(id);
+        internal MotionClip Resolve(string id)=>id!=null && index.TryGetValue(id,out var clip)?clip:null;
         float Seconds(MotionClip clip) => ReducedMotion?Math.Min(clip.Length,.08f):clip.Length;
         public float Duration(string id) => id!=null && index.TryGetValue(id,out var c)?Seconds(c):0;
         public int Play(string id,float delay=0,float strength=1,float speed=1)

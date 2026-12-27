@@ -18,10 +18,19 @@ namespace Neon.MotionLab.Editor
         StageStyle style;
         bool reduced;
         int focus;
+        StageDirector director;
+        StageCue direction;
+        public int Cell=5;
+        public bool Right=true;
+        bool Directing=>focus>=clips.Length;
         float time;
         public float Duration {get;private set;}
-        public string ClipName=>focus<0?"组合演示":clips[focus].name;
-        public string Id=>focus<0?"":clips[focus].id;
+        public string ClipName=>Directing?direction switch
+        {
+            StageCue.Focus=>"战场调度 · 聚焦格子",StageCue.Push=>"战场调度 · 推进镜头",_=>"战场调度 · 逐排升降"
+        }:focus<0?"组合演示":clips[focus].name;
+        public string Id=>Directing?string.IsNullOrEmpty(style.DirectionId(direction))?"内置曲线":style.DirectionId(direction)
+            :focus<0?"":clips[focus].id;
 
         float Length(int i)=>reduced?Min(.08f,clips[i].Length):clips[i].Length;
         bool Active(int i)=>time>=start[i]&&time<=start[i]+Length(i);
@@ -30,7 +39,7 @@ namespace Neon.MotionLab.Editor
             float seconds=Clamp01((time-start[i]-delay)/Length(i))*clips[i].Length;
             return MotionSampler.Sample(clips[i],seconds,part,1,reduced);
         }
-        public void Configure(StageStyle selected,Dictionary<string,MotionClip> catalog,int index,bool reduce)
+        public void Configure(StageStyle selected,Dictionary<string,MotionClip> catalog,int index,bool reduce,MotionPlayer player)
         {
             style=selected;focus=index;reduced=reduce;
             for(int i=0;i<clips.Length;i++)
@@ -39,6 +48,13 @@ namespace Neon.MotionLab.Editor
                 var id=style.Find(semantic)?.id;
                 clips[i]=!string.IsNullOrEmpty(id)&&catalog.TryGetValue(id,out var clip)?clip:catalog[semantic];
                 start[i]=float.PositiveInfinity;
+            }
+            if(Directing)
+            {
+                direction=(StageCue)(focus-clips.Length);
+                director=new StageDirector(player);
+                Duration=StageDirector.Duration(direction)+.24f;
+                return;
             }
             if(focus>=0)
             {
@@ -169,8 +185,15 @@ namespace Neon.MotionLab.Editor
                 var camera=Sample(Critical,0,second?SecondHit:0);
                 bool shaking=age>=0&&age<=Length(Critical)+(second?SecondHit:0);
                 var shake=shaking?Vector2.ClampMagnitude(new Vector2(Sin(170*time),Cos(137*time)*.55f)*camera.Shake,style.shakeLimit):Vector2.zero;
-                float zoom=shaking?Clamp(camera.Zoom,.94f,1.042f):1;
-                var offset=rect.size*.5f-center*(size*zoom)+shake*(size*.65f);
+                StagePose directed=default;
+                if(Directing&&!reduced)
+                {
+                    director.Reset(true);
+                    director.Play(style,direction,Cell,Right);
+                    directed=director.Tick(time);
+                }
+                float zoom=shaking?Clamp(camera.Zoom,.94f,1.042f):1+directed.ZoomDelta;
+                var offset=rect.size*.5f-center*(size*zoom)+(shake*.65f+directed.Pan*.5f)*size;
                 GUI.matrix=matrix*Matrix4x4.TRS(offset,Quaternion.identity,new Vector3(size*zoom,size*zoom,1));
                 Box(center,560,306,Ink);
                 Vector2 hero=default,enemy=default;
@@ -181,12 +204,14 @@ namespace Neon.MotionLab.Editor
                     for(int row=0;row<4;row++)
                     {
                         var board=focus<0||focus==Board?Sample(Board,row):MotionFrame.Rest;
-                        float y=style.Lift(time,row,s,board,reduced)*.53f;
+                        float y=(style.Lift(time,row,s,board,reduced)+directed.Lift(row,s==1))*.53f;
                         if(row==1)lift=y;
                         for(int col=0;col<4;col++)
                         {
                             var at=new Vector2(57+s*260+col*62,105+row*39-y);
                             Box(at,60,37,Alpha(Color.Lerp(Deck,c,.12f+.12f*board.Glow),board.Alpha));
+                            if(Directing && direction!=StageCue.Push && Right==(s==1) &&
+                                row==(Cell>>2) && col==(Right?3-(Cell&3):Cell&3))Gem(at,9,Snow);
                             Box(at+Vector2.up*17,60,2,Alpha(c,(row==3?1:.3f)*board.Alpha));
                         }
                     }
@@ -227,7 +252,7 @@ namespace Neon.MotionLab.Editor
                     Box(new Vector2(0,153),560*f.Alpha,320,Deck);
                     Box(new Vector2(560,153),560*f.Alpha,320,Deck);
                 }
-                if(focus>=Deal)SceneCards(focus);
+                if(focus>=Deal&&!Directing)SceneCards(focus);
             }
             finally {GUI.matrix=matrix;GUI.EndGroup();}
         }

@@ -14,6 +14,7 @@ namespace Neon.Pulse
         readonly Night night;
         readonly MotionPlayer motion;
         readonly StageStyles styles;
+        readonly StageDirector directions;
         public StageStyle Style {get; private set;}
         public void UseStage(StageScene scene)=>Style=styles[scene];
         /// <summary>Play an authored semantic or a custom clip and sample its handle in Animations.</summary>
@@ -34,11 +35,13 @@ namespace Neon.Pulse
         public Playfield(Ink ink,MotionPlayer player)
         {
             p=ink; motion=player; actors=new Characters(p);night=new Night(p);
+            directions=new StageDirector(player);
             styles=StageStyleLibrary.Load(player);
             UseStage(StageScene.Skyline);
         }
         public void Begin(Fight fight,int local,bool immediate=false)
         {
+            directions.Reset(true);
             match=fight;side=local;
             UseStage(fight.Duel?StageScene.Duel:fight.Training?StageScene.Practice:(StageScene)(Screen?.Sector??0));
             lens.ResetPose();t=0;result=punch=0;
@@ -47,6 +50,8 @@ namespace Neon.Pulse
             board=PlayCue(MotionIds.Board);
             opening=PlayCue(MotionIds.Opening);
             if(immediate){motion.Skip(board);motion.Skip(opening);}
+            else if(!fight.Duel&&!fight.Training&&!Style.skipAutoDirection)
+                Direct(StageCue.Wave,0,false,.40f,.46f,Min(.35f,CueDuration(MotionIds.Board)));
         }
         public Vector2 FinishPoint
         {
@@ -57,7 +62,29 @@ namespace Neon.Pulse
                 return new Vector2(800,400);
             }
         }
-        public void Settle(){result=PlayCue(MotionIds.Result);}
+        public void Settle(){directions.Reset();result=PlayCue(MotionIds.Result);}
+
+        /// <summary>Cell is local to a side (0..15). Right is the side drawn on the right.</summary>
+        public int Direct(StageCue cue,int cell=0,bool right=false,float seconds=0,
+            float strength=1,float delay=0,string motionId=null)=>
+            match==null || result!=0 ? 0 : directions.Play(Style,cue,cell,right,seconds,strength,delay,motionId);
+        public bool IsDirecting(int handle)=>directions.Active(handle);
+        public bool CancelDirection(int handle,bool immediate=false)=>directions.Cancel(handle,immediate);
+        public void ResetDirections(bool immediate=false)=>directions.Reset(immediate);
+
+        void DirectFinisher(Notice e,bool right)
+        {
+            if(e.Hit?.Cast?.Action!=Act.Finish || Style.skipAutoDirection || Reduced || match.Duel)return;
+            // Frame the caster only. No movement during the upcoming guard window,
+            // even when an unrelated strike is already on its way.
+            float seconds=.36f;
+            foreach(var pending in match.Pending)
+                if(pending.Attack)
+                    seconds=Min(seconds,(pending.At-match.Tick-match.Rules.perfectTicks-4)/(float)Fight.Hz);
+            if(seconds<.18f)return;
+            Direct(StageCue.Focus,e.Cell,right,seconds,.68f);
+            Direct(StageCue.Push,seconds:seconds,strength:.65f);
+        }
         static int Mirror(int cell,bool right)=>right?cell^3:cell;
         static Vector2 Home(int cell,bool right)=>Pos(Mirror(cell,right),right);
         float Lift(int cell,bool right)=>height[(right?4:0)+Board.Y(cell)];
@@ -82,7 +109,7 @@ namespace Neon.Pulse
         float UnitScale(Unit u)=>lens.Scale(257+108*Depth(u))*Style.actorScale;
         public int Pick(Vector2 pixel,out bool right)
         {
-            right=pixel.x>=800;
+            right=pixel.x>=lens.Ground(new Vector2(800,410)).x;
             for(int row=3;row>=0;row--)
             {
                 float gap=Lift(4*row,right);
@@ -112,13 +139,15 @@ namespace Neon.Pulse
             var me=match.Units[side];
             var at=Home(me.Cell,false);
             if(me.Moving)at=Vector2.Lerp(at,Home(me.Destination,false),Travel(me));
-            lens.Pose(f,at,dt,Vector2.ClampMagnitude(shake*camera.Shake*(f.shake/3.5f),Style.shakeLimit),camera.Zoom*exit.Zoom,Reduced);
+            var direction=directions.Tick(dt);
+            lens.Pose(f,at,dt,Vector2.ClampMagnitude(shake*camera.Shake*(f.shake/3.5f),Style.shakeLimit),
+                camera.Zoom*exit.Zoom,Reduced,direction.Pan,direction.ZoomDelta);
             night.Draw(Reduced?0:t,sector,lens.Horizon);
             for(int y=0;y<4;y++)
             {
                 var frame=rows[y]=motion.Sample(board,y);
                 for(int s=0;s<2;s++)
-                    height[y+s*4]=Style.Lift(t,y,s,frame,Reduced);
+                    height[y+s*4]=Style.Lift(t,y,s,frame,Reduced)+direction.Lift(y,s==1);
             }
             FloorPanels(hover,other,preview);
             EnemyPlans();

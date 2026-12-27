@@ -32,6 +32,10 @@ namespace Neon.MotionLab
         public float bobAmplitude=2.2f,bobFrequency=1.45f,entryTravel=28,actorScale=1;
         public float fragmentDensity=1,fragmentLength=1,arcWidth=1,trailSeconds=.19f;
         public float impactGap=.18f,shakeLimit=6,pointHeight=33,pointSide;
+        // Optional stage directions. Zero and null keep old six-scene assets valid.
+        public float focusPixels,pushPercent,wavePixels;
+        public bool skipAutoDirection;
+        public string focusMotion="",pushMotion="",waveMotion="";
         public List<StageBinding> bindings=DefaultBindings();
         [NonSerialized] internal MotionPlayer player;
 
@@ -63,8 +67,11 @@ namespace Neon.MotionLab
                 arcWidth=other.arcWidth;trailSeconds=other.trailSeconds;
                 impactGap=other.impactGap;shakeLimit=other.shakeLimit;
                 pointHeight=other.pointHeight;pointSide=other.pointSide;
+                focusPixels=other.focusPixels;pushPercent=other.pushPercent;wavePixels=other.wavePixels;
+                skipAutoDirection=other.skipAutoDirection;
             }
             if(!motions)return;
+            focusMotion=other.focusMotion;pushMotion=other.pushMotion;waveMotion=other.waveMotion;
             bindings=new List<StageBinding>(Semantics.Count);
             if(other.bindings==null)return;
             foreach(var entry in other.bindings)
@@ -92,6 +99,17 @@ namespace Neon.MotionLab
             return id;
         }
 
+        public string DirectionId(StageCue cue)=>cue switch
+        {
+            StageCue.Focus=>focusMotion,StageCue.Push=>pushMotion,StageCue.Wave=>waveMotion,_=>null
+        };
+        public float DirectionAmount(StageCue cue)=>cue switch
+        {
+            StageCue.Focus=>MotionRules.In(focusPixels,.001f,18)?focusPixels:14,
+            StageCue.Push=>MotionRules.In(pushPercent,.001f,3)?pushPercent:2.2f,
+            StageCue.Wave=>MotionRules.In(wavePixels,.001f,8)?wavePixels:6,
+            _=>0
+        };
         public float Lift(float seconds,int row,int side,MotionFrame board,bool reduced)
         {
             if(reduced)return 0;
@@ -133,6 +151,14 @@ namespace Neon.MotionLab
         {
             string error=VisualError();
             if(error!=null)return error;
+            if(!MotionRules.In(focusPixels,0,18)||!MotionRules.In(pushPercent,0,3)||!MotionRules.In(wavePixels,0,8))
+                return "调度参数超出范围。聚焦最多 18 像素，推进最多 3%，升降最多 8 像素。";
+            for(int i=0;i<3;i++)
+            {
+                string id=DirectionId((StageCue)i);
+                if(!string.IsNullOrEmpty(id) && (!MotionRules.ValidId(id) || available!=null&&!available.Has(id)))
+                    return "战场调度使用的动效无效「"+id+"」。";
+            }
             if(bindings==null)return "动效绑定列表丢失。";
             for(int i=0;i<bindings.Count;i++)
             {

@@ -78,6 +78,7 @@ namespace Neon.Pulse
             if(ConfirmSupport(e))return;
             var source=match.Units[e.Source];
             bool right=source.Side!=side;
+            if(e.Kind==PulseEvent.Cast){DirectFinisher(e,right);return;}
             var v=new Particle{Event=e,Value=e.Value,Life=.24f,Tone=e.Hit!=null?Of(e.Hit.Kind):Snow};
             switch(e.Kind)
             {

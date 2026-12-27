@@ -1,0 +1,8 @@
+{
+  "name": "Neon.Network",
+  "rootNamespace": "Neon.Net",
+  "references": [],
+  "includePlatforms": [],
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

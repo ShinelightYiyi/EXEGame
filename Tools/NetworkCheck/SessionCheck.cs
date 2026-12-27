@@ -162,13 +162,13 @@ internal static partial class SessionCheck
             var fire = new Order(Act.Shot);
             for (int i = 0; i < 8; i++) { p.Pump(.1f, fire); Thread.Sleep(1); }
             Require(h.Fight.B.Hp < h.Fight.B.Max, "Expected some damage before disconnect");
-            g.Close();
+            g.Room.DisconnectPeer();
             for (int i = 0; i < 500 && h.Room.Connected; i++) { h.Pump(0); Thread.Sleep(1); }
             Require(h.Phase == DuelPhase.Reconnecting, "Host did not suspend");
             int paused = h.Fight.Tick;
             h.Pump(.25f, fire);
             Require(paused == h.Fight.Tick, "Player kept attacking an absent guest");
-            Require(g.Join("127.0.0.1", h.Room.Port, Code), g.LastError);
+            Require(g.Reconnect(), g.LastError);
             int old = p.GuestTicks;
             p.Wait(DuelPhase.Countdown, 0);
             Require(h.Resuming && g.Resuming && h.CountdownTicks == 240 && g.CountdownTicks == 240, "Resume countdown");
@@ -230,10 +230,11 @@ internal static partial class SessionCheck
         }
     }
 
-    public static int Main()
+    public static int Main(string[] args)
     {
         try
         {
+            if (args.Length == 1 && args[0] == "--recovery-only") { RecoveryChecks(); return 0; }
             var x = Book(); var y = Book();
             y.rules.bladeDamage[1]++;
             Require(MatchRules.Digest(x) != MatchRules.Digest(y), "Changed normal damage not detected");
@@ -251,6 +252,7 @@ internal static partial class SessionCheck
                 Latency(delay, true);
             }
             Console.WriteLine("SESSION_CHECK_OK " + groups + " groups");
+            RecoveryChecks();
             return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

@@ -17,6 +17,8 @@ namespace Neon.Net
         public RoomState State { get; private set; } = RoomState.Idle;
         public bool Connected => State == RoomState.Connected;
         public bool IsHost { get; private set; }
+        public bool PeerBound { get; private set; }
+        public bool ReconnectRejected { get; private set; }
         public int Port { get; private set; }
         public int SessionId { get; private set; }
         public int RttMs { get; private set; } = -1;
@@ -31,7 +33,7 @@ namespace Neon.Net
         ConnectAttempt attempt;
         IPAddress destination;
         byte[] key, rules, challenge, response;
-        bool disposed;
+        bool disposed, bindFirstPeer;
         int listenerCursor;
 
         // The completion callback never touches LanRoom, including after Close or Reconnect.
@@ -115,9 +117,13 @@ namespace Neon.Net
         }
 
         // Port 0 selects an ephemeral port. No wildcard or public-address bind.
-        public bool Host(int port, string code, string rules, bool allowLan = false)
+        public bool Host(int port, string code, string rules, bool allowLan = false) =>
+            Host(port, code, rules, allowLan, false);
+
+        public bool Host(int port, string code, string rules, bool allowLan, bool bindPeer)
         {
             if (!Setup(port, code, rules, true)) return false;
+            bindFirstPeer = bindPeer;
             try
             {
                 var addresses = BindAddresses(allowLan);
@@ -143,9 +149,13 @@ namespace Neon.Net
             }
         }
 
-        public bool Join(string address, int port, string code, string rules)
+        public bool Join(string address, int port, string code, string rules) =>
+            Join(address, port, code, rules, false);
+
+        public bool Join(string address, int port, string code, string rules, bool bindPeer)
         {
             if (!Setup(port, code, rules, false)) return false;
+            bindFirstPeer = bindPeer;
             if (!ParseHost(address, out destination)) return Fail("请输入本机或局域网 IPv4 地址");
             return StartConnect();
         }
@@ -162,6 +172,7 @@ namespace Neon.Net
             try
             {
                 LastError = "";
+                ReconnectRejected = false;
                 State = RoomState.Connecting;
                 RemoteAddress = destination.ToString();
                 started = watch.ElapsedMilliseconds;
@@ -224,8 +235,17 @@ namespace Neon.Net
             Enqueue(Challenge, challenge);
         }
 
-        void Established()
+        void Established(byte[] guestHello)
         {
+            // Pin the original seat before any application frame can be delivered.
+            // Keep the same binding across retries, including a lost final handshake response.
+            if (bindFirstPeer && !PeerBound)
+            {
+                var bound = SeatKey(key, challenge, guestHello);
+                Array.Clear(key, 0, key.Length);
+                key = bound;
+                PeerBound = true;
+            }
             challenge = response = null;
             State = RoomState.Connected;
             SessionId = SessionId == int.MaxValue ? 1 : SessionId + 1;
@@ -269,6 +289,7 @@ namespace Neon.Net
             listenerCursor = 0;
             if (key != null) Array.Clear(key, 0, key.Length);
             key = rules = null;
+            PeerBound = bindFirstPeer = ReconnectRejected = false;
             destination = null;
             LocalAddresses = Array.Empty<string>();
             Port = 0;

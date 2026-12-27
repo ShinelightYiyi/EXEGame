@@ -68,7 +68,7 @@ namespace Neon.Pulse
         {
             Close();
             LocalSide = 0;
-            if (!Room.Host(port, code, digest, allowLan)) return false;
+            if (!Room.Host(port, code, digest, allowLan, bindPeer: true)) return false;
             phase = DuelPhase.Waiting;
             return true;
         }
@@ -77,7 +77,7 @@ namespace Neon.Pulse
         {
             Close();
             LocalSide = 1;
-            if (!Room.Join(address, port, code, digest)) return false;
+            if (!Room.Join(address, port, code, digest, bindPeer: true)) return false;
             phase = DuelPhase.Waiting;
             return true;
         }
@@ -211,6 +211,12 @@ namespace Neon.Pulse
             if (observed >= 0 && MergeHeldShot(local, observed)) local = default;
             Room.Pump();
             if (GraceExpired()) return;
+            if (Room.ReconnectRejected)
+            {
+                Abort("无法确认原房间，请与房主重新开房");
+                HostUnavailable = true;
+                return;
+            }
             if (!Room.Connected)
             {
                 NoteLoss();

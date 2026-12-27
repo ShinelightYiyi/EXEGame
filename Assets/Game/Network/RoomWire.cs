@@ -20,7 +20,7 @@ namespace Neon.Net
         internal const int HeaderSize = 8;
         internal const byte Challenge = 1, Reply = 2, Accept = 3, Reject = 4, Ping = 5, Pong = 6;
         internal const int ProofSize = 32, LabelSize = 34, HelloSize = LabelSize + 16;
-        internal const byte VersionMismatch = 1, RulesMismatch = 2, CodeMismatch = 3, Full = 4;
+        internal const byte VersionMismatch = 1, RulesMismatch = 2, CodeMismatch = 3, Full = 4, SeatMismatch = 5;
         static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
         internal static byte[] RoomKey(string code)
@@ -88,6 +88,11 @@ namespace Neon.Net
             using (var mac = new HMACSHA256(key)) return mac.ComputeHash(input);
         }
 
+        // The label is distinct from the Reply and Accept proof labels. The binding is
+        // never transmitted. It is for accidental room/seat reuse on a trusted LAN only.
+        internal static byte[] SeatKey(byte[] roomKey, byte[] host, byte[] guest) =>
+            Proof(0x80, roomKey, host, guest);
+
         internal static bool Same(byte[] expected, byte[] received, int offset)
         {
             int difference = 0;
@@ -104,6 +109,7 @@ namespace Neon.Net
                 case RulesMismatch: return "双方战斗规则不同，请检查游戏配置";
                 case CodeMismatch: return "房间码错误，请重新输入";
                 case Full: return "房间已满，请稍后再试";
+                case SeatMismatch: return "该房间已绑定原访客，请与房主重新开房";
                 default: return "房主拒绝了连接";
             }
         }

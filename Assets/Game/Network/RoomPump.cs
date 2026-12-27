@@ -80,12 +80,19 @@ namespace Neon.Net
 
         void Authenticate(byte type, byte[] data)
         {
-            if (type == Reject) { Drop(Reason(data[0]), true); return; }
+            if (type == Reject)
+            {
+                // A full room may still hold the old socket. Retry that case until the
+                // deadline. A different room must never become the automatic resume target.
+                ReconnectRejected = PeerBound && !IsHost && data[0] != Full;
+                Drop(Reason(data[0]), true);
+                return;
+            }
             if (type == Accept)
             {
                 if (!Same(Proof(Accept, key, challenge, response), data, 0))
                 { Drop("无法确认房间身份", true); return; }
-                Established();
+                Established(response);
                 return;
             }
             byte mismatch = Mismatch(data, rules);
@@ -102,9 +109,9 @@ namespace Neon.Net
             else
             {
                 if (!Same(Proof(Reply, key, challenge, data), data, HelloSize))
-                { Refuse(CodeMismatch); return; }
+                { Refuse(PeerBound ? SeatMismatch : CodeMismatch); return; }
                 Enqueue(Accept, Proof(Accept, key, challenge, data));
-                Established();
+                Established(data);
             }
         }
 

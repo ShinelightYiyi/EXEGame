@@ -119,6 +119,8 @@ namespace Neon
         public AnimationCurve ease = AnimationCurve.EaseInOut(0,0,1,1);
     }
 
+    public enum EnemyFootwork { Fixed, Patrol, Range, Chase, Flank }
+
     [Serializable]
     public sealed class EnemySpec
     {
@@ -126,6 +128,8 @@ namespace Neon
         public int hp = 135, damage = 13;
         public int delayTicks = 90, cooldownTicks = 84, skillCost = 2, ultEvery;
         public bool eliteOnly;
+        public EnemyFootwork footwork;
+        public int stepEvery, stepTell, stepRest, phaseAt, phaseCooldown;
         public Skill normal, special, alternate, ultimate;
         public float delay = 1.25f, warning = .95f, cooldown = 1.65f;
     }

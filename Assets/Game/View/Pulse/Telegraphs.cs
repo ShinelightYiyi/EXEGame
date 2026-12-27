@@ -71,6 +71,42 @@ namespace Neon.Pulse
             if(!live)return 0;
             return h.Mask & (0x1111*(15 & (15<<front)));
         }
+        // Broken corners signal a future destination, never a damage area.
+        void EnemyPlans()
+        {
+            if(match.Duel||match.Training)return;
+            foreach(var u in match.Units)
+            {
+                if(!match.TryEnemyStep(u,out var target,out var begin,out var depart))continue;
+                bool right=u.Side!=side;
+                float progress=Clamp01((float)(match.Tick-begin)/Max(1,depart-begin));
+                Vector2 a=Floor(u.Cell,right),b=Floor(target,right);
+                Vector2 dir=(b-a).normalized,normal=Vector2.Perpendicular(dir);
+                p.Plane(null);
+                for(int i=0;i<3;i++)
+                {
+                    float phase=Reduced?.5f:Repeat(progress*1.5f+i*.333f,1);
+                    Vector2 arrow=Vector2.Lerp(a,b,.37f+i*.17f);
+                    Color col=Alpha(Fog,.35f+.55f*(1-phase));
+                    p.Line(arrow+normal*6-dir*6,arrow,2.5f,col);
+                    p.Line(arrow-normal*6-dir*6,arrow,2.5f,col);
+                }
+                p.Plane(lens,Lift(target,right)+1);
+                Vector2 at=Home(target,right);
+                for(int x=-1;x<=1;x+=2)
+                for(int y=-1;y<=1;y+=2)
+                {
+                    float inset=Reduced?0:(1-progress)*7;
+                    Vector2 corner=at+new Vector2(x*(51+inset),y*(33+inset));
+                    p.Line(corner,corner-Vector2.right*(x*21),3,Fog);
+                    p.Line(corner,corner-Vector2.up*(y*15),3,Fog);
+                }
+                p.Diamond(at,9,Alpha(Dust,.9f));p.Diamond(at,5,Void);
+                p.Rect(at.x-25,at.y+20,50,3,Deck);
+                p.Rect(at.x-25,at.y+20,50*progress,3,Fog);
+            }
+            p.Plane(null);
+        }
         void Warnings()
         {
             if(match.TargetAt>=0)

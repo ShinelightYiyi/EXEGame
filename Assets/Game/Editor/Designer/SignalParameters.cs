@@ -11,6 +11,25 @@ namespace Neon.Editor
         [SerializeField] int ruleTab;
         static readonly string[] RuleSections = { "点数与格挡", "移动与普攻", "补牌与换牌", "敌方行为", "画面反馈" };
 
+        static readonly string[] StepNames = { "固定阵位", "巡线 · 边缘折返", "拉距 · 退后巡线", "追击 · 靠近目标行", "换侧 · 横纵切换" };
+
+        void DrawEnemySteps(EnemySpec e)
+        {
+            Heading("远征走位","120 刻 = 1 秒");
+            e.footwork=(EnemyFootwork)EditorGUI.Popup(ValueRow("走位方式","仅影响单人敌人。训练假人不会自行行动。"),
+                (int)e.footwork,StepNames);
+            e.stepEvery=Integer("走位间隔",e.stepEvery,"首招后预备一次，之后每 N 招一次。0 关闭走位");
+            e.stepTell=Integer("走位预备刻",e.stepTell,"预告固定落点，出发前不会追踪改向。建议至少 24 刻");
+            e.stepRest=Integer("落地空隙",e.stepRest,"落地后至少等待这些刻数才会起下一招");
+            if(e.stepEvery>0 && e.footwork!=EnemyFootwork.Fixed)
+                Hint($"普通移格从预备到落地至少 {e.stepTell+book.rules.moveTicks} 刻。目标被封时放弃本次走位。");
+            Heading("转阶段","保留已启动招式与判定窗");
+            e.phaseAt=Integer("阶段生命线 %",e.phaseAt,"剩余生命比例不高于此值时进入第二阶段。0 沿用原轮替逻辑");
+            e.phaseCooldown=Integer("二阶段间隔",e.phaseCooldown,"第二阶段从收招到下一招的最短等待刻数");
+            if(e.phaseAt>0)
+                Hint($"血量不高于 {(long)e.hp*e.phaseAt/100} 时，技能门槛降至 {Mathf.Max(1,e.skillCost-1)}。先用轮替技，之后与主技能交替。启用走位时每招换位。");
+        }
+
         void DrawReserve()
         {
             Heading("标准赛  ·  备牌与资格","备牌不进入冒险起手");
@@ -136,6 +155,7 @@ namespace Neon.Editor
                     e.skillCost=Integer("行动点门槛",e.skillCost,"累计多少普攻后使用技能");
                     e.ultEvery=Integer("大招周期",e.ultEvery,"每几次技能后释放大招。0 表示禁用");
                     e.eliteOnly=Toggle("仅精英有大招",e.eliteOnly,"普通版不会释放大招");
+                    DrawEnemySteps(e);
                     if(Button("前往单位招式","编辑该单位的普通攻击、技能、轮替技与大招"))
                     {sourceIndex=enemyIndex+2;abilityIndex=beatIndex=0;Navigate(0);}
                     break;

@@ -58,6 +58,12 @@ namespace Neon.Editor
                 if(e==null) { errors.Add($"敌人 {i+1} 为空。"); continue; }
                 Test(!string.IsNullOrWhiteSpace(e.title) && e.hp>0 && e.cooldownTicks>0 && e.delayTicks>=0 &&
                     e.skillCost>0 && e.ultEvery>=0,$"敌人 {i+1} · 检查名称、生命、行动间隔、技能门槛与大招周期。");
+                bool walking=e.footwork!=EnemyFootwork.Fixed && e.stepEvery>0;
+                Test((uint)e.footwork<=(uint)EnemyFootwork.Flank && e.stepEvery>=0 &&
+                    e.stepTell>=(walking?1:0) && e.stepRest>=(walking?1:0),
+                    e.title+" · 走位间隔不能为负。开启走位后，预备与落地空隙至少一刻。");
+                Test(e.phaseAt>=0 && e.phaseAt<100 && e.phaseCooldown>=(e.phaseAt>0?1:0),
+                    e.title+" · 阶段生命线应在 0–99%，启用时二阶段间隔至少一刻。");
                 Ability(e.normal,e.title+" · 普攻",true);
                 Ability(e.special,e.title+" · 技能",true);
                 Ability(e.alternate,e.title+" · 轮替技",false);

@@ -51,6 +51,11 @@ namespace Neon
             {
                 title = title, hp = hp, delayTicks = wait, cooldownTicks = rest, skillCost = 2,
                 ultEvery = i >= 2 ? 2 : 0, eliteOnly = i == 2,
+                footwork = (EnemyFootwork)(i+1),
+                stepEvery = i switch { 0=>2, 1=>3, 2=>1, _=>2 },
+                stepTell = i switch { 0=>40, 1=>48, 2=>28, _=>34 },
+                stepRest = i switch { 0=>18, 1=>20, 2=>12, _=>14 },
+                phaseAt = i==3 ? 50 : 0, phaseCooldown = i==3 ? 42 : 0,
                 normal = Card("normal_"+i, i == 2 ? "近斩" : "点射",0,"白圈普攻，按格挡或离开该行。",ChargeRule.None,
                     B(normalTime,AttackKind.Basic,Aim.TargetRow,normalPower,i == 2 ? Cue.Slash : Cue.Laser)),
                 special = Card("special_"+i,skillTitle,0,kind == AttackKind.Red ? "红弧，可挡。" : "白刃，需移动。",ChargeRule.None,
@@ -71,10 +76,10 @@ namespace Neon
             book.ultimate = Finisher("ultimate",true);
             book.enemies = new List<EnemySpec>
             {
-                Enemy(0,"浮游哨",55,90,78,84,6,84,10,AttackKind.White,Aim.TargetCell,"定点斩"),
-                Enemy(1,"轨道炮",90,90,90,66,7,90,18,AttackKind.Red,Aim.TargetRow,"重炮"),
-                Enemy(2,"刃螳",105,75,66,54,9,72,14,AttackKind.White,Aim.TargetColumn,"白刃纵切"),
-                Enemy(3,"天枢零式",360,72,58,54,9,78,18,AttackKind.Red,Aim.PairRows,"双轨重炮")
+                Enemy(0,"浮游哨",60,90,78,84,6,84,10,AttackKind.White,Aim.TargetCell,"定点斩"),
+                Enemy(1,"轨道炮",110,90,90,66,7,90,18,AttackKind.Red,Aim.TargetRow,"重炮"),
+                Enemy(2,"刃螳",135,75,66,54,9,72,14,AttackKind.White,Aim.TargetColumn,"白刃纵切"),
+                Enemy(3,"天枢零式",415,72,48,54,9,78,18,AttackKind.Red,Aim.PairRows,"双轨重炮")
             };
             book.skills = new List<Skill>
             {

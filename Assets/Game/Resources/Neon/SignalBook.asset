@@ -625,7 +625,13 @@ MonoBehaviour:
   - lance
   enemies:
   - title: "\u6D6E\u6E38\u54E8"
-    hp: 55
+    hp: 60
+    footwork: 1
+    stepEvery: 2
+    stepTell: 40
+    stepRest: 18
+    phaseAt: 0
+    phaseCooldown: 0
     damage: 13
     delayTicks: 90
     cooldownTicks: 78
@@ -718,7 +724,13 @@ MonoBehaviour:
     warning: 0.95
     cooldown: 1.65
   - title: "\u8F68\u9053\u70AE"
-    hp: 90
+    hp: 110
+    footwork: 2
+    stepEvery: 3
+    stepTell: 48
+    stepRest: 20
+    phaseAt: 0
+    phaseCooldown: 0
     damage: 13
     delayTicks: 90
     cooldownTicks: 90
@@ -811,7 +823,13 @@ MonoBehaviour:
     warning: 0.95
     cooldown: 1.65
   - title: "\u5203\u87B3"
-    hp: 105
+    hp: 135
+    footwork: 3
+    stepEvery: 1
+    stepTell: 28
+    stepRest: 12
+    phaseAt: 0
+    phaseCooldown: 0
     damage: 13
     delayTicks: 75
     cooldownTicks: 66
@@ -934,10 +952,16 @@ MonoBehaviour:
     warning: 0.95
     cooldown: 1.65
   - title: "\u5929\u67A2\u96F6\u5F0F"
-    hp: 360
+    hp: 415
+    footwork: 4
+    stepEvery: 2
+    stepTell: 34
+    stepRest: 14
+    phaseAt: 50
+    phaseCooldown: 42
     damage: 13
     delayTicks: 72
-    cooldownTicks: 58
+    cooldownTicks: 48
     skillCost: 2
     ultEvery: 2
     eliteOnly: 0

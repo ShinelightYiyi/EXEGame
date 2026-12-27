@@ -103,24 +103,29 @@ namespace Neon.Pulse
 
         void EnemyTurn(Unit u)
         {
-            if(u.Moving||Tick<u.AiAt||Tick<u.Lock||Tick<u.StunUntil)return;
+            var pattern=EnemyPattern(u);
+            if(AdvanceEnemy(u,pattern) || u.Moving || Tick<u.AiAt || Tick<u.Lock || Tick<u.StunUntil)return;
+            bool phase=SecondPhase(u);
             var e=u.Enemy;
             bool ult=e.ultEvery>0&&u.Stacks>=e.ultEvery&&(!e.eliteOnly||u.Elite)&&e.ultimate.beats.Count>0;
-            bool special=!ult&&u.Sp>=e.skillCost;
-            bool second=e.alternate.beats.Count>0 && ((u.Specials+(u.Hp*2<=u.Max?1:0))&1)!=0;
+            int cost=phase?Math.Max(1,e.skillCost-1):e.skillCost;
+            bool special=!ult && u.Sp>=cost;
+            bool second=e.alternate.beats.Count>0 && (phase ? (pattern.PhaseSkills&1)==0 :
+                (e.phaseAt<=0 || Duel) && ((u.Specials+(u.Hp*2<=u.Max ? 1:0))&1)!=0);
             Skill attack=ult?e.ultimate:special?(second?e.alternate:e.special):e.normal;
             if(!Fair(u,attack)){u.AiAt=Tick+18;return;}
             if(ult)u.Stacks=0;
-            else if(special){u.Specials++;u.Stacks++;u.Sp=0;}
+            else if(special){u.Specials++;u.Stacks++;u.Sp=0;if(phase)pattern.PhaseSkills++;}
             else u.Sp++;
             Use(u,attack,ult?Act.Finish:Act.Left);
-            u.AiAt=u.ActionEnd+e.cooldownTicks;
+            u.AiAt=u.ActionEnd+(phase?Math.Max(1,e.phaseCooldown):e.cooldownTicks);
+            ScheduleStep(u,pattern,phase);
         }
         // Conservative scheduling: intersect all dangers visible for the next
         // 1.2s and require a reachable tile via a short path without using SP.
         bool Fair(Unit u,Skill attack)
         {
-            if(Units.Count<=2)return true;
+            if(Units.Count<=2 && (Duel || Training || u.Enemy.footwork==EnemyFootwork.Fixed))return true;
             int unsafeMask=0, time=144;
             foreach(var hit in Pending)
             {
@@ -131,11 +136,15 @@ namespace Neon.Pulse
             {
                 unsafeMask|=PreviewArea(u,beat);time=Math.Min(time,beat.tick);
             }
-            int reach=1<<A.Cell;
-            for(int i=Rules.moveTicks;i<=time;i+=Math.Max(1,Rules.moveTicks))
+            int blocked=0;
+            foreach(var w in Walls)if(w.Side==A.Side)blocked|=1<<w.Cell;
+            int reach=1<<(A.Moving && A.Arrival<=Tick+time?A.Destination:A.Cell);
+            int wait=A.Moving?Math.Max(0,A.Arrival-Tick):0;
+            for(int i=wait+Math.Max(1,Rules.moveTicks);i<=time;i+=Math.Max(1,Rules.moveTicks))
             {
                 int last=reach;
                 for(int p=0;p<16;p++)if(Board.Has(last,p))reach|=Board.Cross(p);
+                reach&=~blocked;
             }
             return (reach&~unsafeMask)!=0;
         }

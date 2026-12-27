@@ -105,6 +105,7 @@ namespace Neon.Pulse
                 }
             }
             FloorPanels(hover,other,preview);
+            EnemyPlans();
             Warnings();
             p.Plane(null);
             DrawPaths();

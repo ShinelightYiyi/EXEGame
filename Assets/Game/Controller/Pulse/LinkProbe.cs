@@ -256,6 +256,10 @@ namespace Neon.Pulse
                     net.WinsB == (d.MatchNo == 1 ? 0 : 2) && d.ScoreA == (d.Side == d.Winner ? 2 : 0) &&
                     d.ScoreB == (d.Side == d.Winner ? 0 : 2), "Match result mismatch");
                 matches = d.MatchNo;
+                var link = d.LinkMatch;
+                Check(link.Disconnects == (matches==1 ? 1 : 0) && link.RttSamples>0 &&
+                    d.LinkRound.RttSamples>0 && link.BufferMs>0, "Match observations did not follow recovery or rematch");
+                Debug.Log($"PULSE_PROBE_LINK match={matches} samples={link.RttSamples} median={link.MedianMs} p95={link.P95Ms} stalls={link.Stalls} bursts={link.Bursts} disconnects={link.Disconnects}");
                 report = net.Fight;
                 reportState = State(report);
                 Debug.Log($"PULSE_PROBE_RESULT match={matches} winner={d.Winner} score={net.WinsA}/{net.WinsB}");

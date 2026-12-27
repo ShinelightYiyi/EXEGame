@@ -4,6 +4,8 @@
 
 ![天枢之巅 · 首领狂暴阶段的棋盘预警与近战连斩](Docs/Battle.png)
 
+**下一版设计**　[格挡、构筑与双模式设计稿](Docs/CombatDesign.md) 说明三种攻击预警、技能点、大招、12 张牌的改造方案、肉鸽与竞技规则、联机边界和动效时间表。下方操作说明仍对应当前可执行版。
+
 ## 在 Unity 里运行
 
 使用 Unity **6000.3.10f1** 打开项目，打开 [Assets/Scenes/SampleScene.unity](Assets/Scenes/SampleScene.unity)，按 Play。主场景里的 Neon Relay 挂有控制器，并引用 [CombatBook.asset](Assets/Game/Resources/Neon/CombatBook.asset)。窗口建议使用 16:9，其他尺寸自动留边。

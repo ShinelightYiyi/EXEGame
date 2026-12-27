@@ -1,5 +1,6 @@
 param(
     [switch]$RecoveryOnly,
+    [switch]$QualityOnly,
     [string]$EditorData = 'E:\Unity data\6000.0.28.6\Editor\Data'
 )
 $ErrorActionPreference = 'Stop'
@@ -37,6 +38,7 @@ $files = @(
     (Join-Path $PSScriptRoot 'FairPlayCheck.cs'),
     (Join-Path $PSScriptRoot 'RecoveryCheck.cs'),
     (Join-Path $PSScriptRoot 'RematchCheck.cs'),
+    (Join-Path $PSScriptRoot 'QualityCheck.cs'),
     (Join-Path $game 'Data\CombatBook.cs'),
     (Join-Path $game 'Data\SignalDeck.cs'),
     (Join-Path $game 'Data\SignalRules.cs'),
@@ -51,6 +53,7 @@ if (Test-Path -LiteralPath $enemySteps -PathType Leaf) { $files += $enemySteps }
 $files += Get-ChildItem -LiteralPath (Join-Path $game 'Session') -Filter '*.cs' -File | Select-Object -ExpandProperty FullName
 & $dotnet $compiler @shared '/target:exe' "/reference:$lib" "/out:$session" @files
 if ($LASTEXITCODE -ne 0) { throw 'Session check compile failed' }
-if ($RecoveryOnly) { & $mono $session '--recovery-only' }
+if ($QualityOnly) { & $mono $session '--quality-only' }
+elseif ($RecoveryOnly) { & $mono $session '--recovery-only' }
 else { & $mono $session }
 if ($LASTEXITCODE -ne 0) { throw "Session check failed ($LASTEXITCODE)" }

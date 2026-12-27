@@ -241,6 +241,7 @@ internal static partial class SessionCheck
     {
         try
         {
+            if (args.Length == 1 && args[0] == "--quality-only") { QualityChecks(); return 0; }
             if (args.Length == 1 && args[0] == "--recovery-only") { RecoveryChecks(); return 0; }
             var x = Book(); var y = Book();
             y.rules.bladeDamage[1]++;
@@ -260,6 +261,7 @@ internal static partial class SessionCheck
             }
             Console.WriteLine("SESSION_CHECK_OK " + groups + " groups");
             RecoveryChecks();
+            QualityChecks();
             return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

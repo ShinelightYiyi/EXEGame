@@ -87,11 +87,10 @@ Unity 批处理入口为 `-executeMethod Neon.MotionLab.Editor.MotionLibraryTool
 
 ### 选牌和确认
 
-战后选牌、选择起手和挑路线使用 [DealPose](../Assets/Game/View/Pulse/DealPose.cs)。出场读取 `MotionIds.Deal` 的横移、纵移、缩放、行程、透明度和拖尾。默认每张 180 毫秒，错开 55 毫秒。聚焦再叠加 `MotionIds.Hover`。缩放和横移共同受列宽限制，邻列抬起时仍有间隔。改大位移后若看不出差异，先检查列边界，再调整时间轴。
+战后选牌、选择起手和选择路线共用 [DealPose](../Assets/Game/View/Pulse/DealPose.cs)。出场读取 `MotionIds.Deal` 的横移、纵移、缩放、行程、透明度和拖尾。默认每张 180 毫秒，错开 55 毫秒。聚焦再叠加 `MotionIds.Hover`。缩放和横移共同受列宽限制，邻列抬起时仍有间隔。改大位移后若看不出差异，先检查列边界，再调整时间轴。
 
 ![战后选牌在第 170 毫秒附近的实机状态](Signal/Deal.png)
 
 按下确认时，`MotionIds.Confirm` 控制卡面按压、收拢、透明度和飞出行程。技能徽记沿行程单独移向标题右侧，读取 X、Y、缩放、拖尾和透明度。文字保留在原列淡出。选择替换旧牌时先打开比较页。减弱动态后只淡出卡面。确认完成才写入奖励，避免动效播放期间重复收牌。
 
 ![技能徽记飞出中的实机画面](Signal/Pickup.png)
-

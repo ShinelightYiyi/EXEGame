@@ -2,11 +2,12 @@ param(
     [ValidateSet('All','Duel','Local','Verify','Loss','Risk','Jobs','Cpu','Keys','Frames','Setup','Lab','Reading')]
     [string]$Mode='All',
     [ValidateRange(640,3840)][int]$Width=1280,
-    [ValidateRange(360,2160)][int]$Height=720
+    [ValidateRange(360,2160)][int]$Height=720,
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Build='Signal'
 )
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$folder=Join-Path $root 'Builds\Signal'
+$folder=Join-Path (Join-Path $root 'Builds') $Build
 $exe=Join-Path $folder 'NeonRelay.exe'
 if(!(Test-Path -LiteralPath $exe)){throw 'Build the Windows player first.'}
 $logs=Join-Path $root ('Logs\Relay\Smoke-'+(Get-Date -Format 'yyyyMMdd-HHmmss'))

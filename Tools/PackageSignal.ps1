@@ -1,9 +1,10 @@
 param(
-    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Release = 'Signal'
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Release = 'Signal',
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Build = 'Signal'
 )
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$player=Join-Path $root 'Builds\Signal'
+$player=Join-Path (Join-Path $root 'Builds') $Build
 $dest=Join-Path $root ("Builds\NeonRelay-"+$Release+"-Windows-x64.zip")
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem

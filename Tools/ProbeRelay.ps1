@@ -2,13 +2,14 @@
 param(
     [ValidateRange(1024,65535)][int]$Port=29653,
     [ValidateRange(640,3840)][int]$Width=960,
-    [ValidateRange(360,2160)][int]$Height=540
+    [ValidateRange(360,2160)][int]$Height=540,
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Build='Signal'
 )
 $ErrorActionPreference='Stop'
 if ($Port -in @(28625,29651)) { throw 'Choose a dedicated local probe port, for example 29653.' }
 
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$folder=Join-Path $root 'Builds\Signal'
+$folder=Join-Path (Join-Path $root 'Builds') $Build
 $exe=Join-Path $folder 'NeonRelay.exe'
 if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Build the Signal Windows player first. Missing $exe" }
 $logs=Join-Path $root ('Logs\Relay\Probe-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,6))

@@ -27,11 +27,25 @@
 | 参数 | 验证路径 |
 | --- | --- |
 | `-signalKeys` | 虚拟按键输入 |
-| `-signalLab` | 教学三关 |
+| `-signalFrames` | 停格、逐刻、接刀、清空待发与缓存 |
+| `-signalSetup` | 反馈预览、保存设置、改键、点按换牌与收藏构筑 |
+| `-signalLab` | 三节防守与三节进攻 |
+| `-signalReading` | 20 次混合判读、过早和过晚、重复同一组 |
+| `-signalLoss` / `-signalRisk` | 战败、高危通关、保存与恢复 |
+| `-signalJobs` | 两种委托、战间读档、回看与接手训练 |
 | `-signalVerify` | 远征四战及选牌车间 |
 | `-signalLocal` / `-signalCpu` | 同机双端 / 人机 |
 | `-signalHost` / `-signalJoin` | 在同一台机器上依次启动两个进程 |
 | `-classic` / `-relayVerify` | 旧版原型 / 旧版冒烟测试 |
+
+三个脚本 `PackageSignal.ps1`、`SmokeSignal.ps1` 和 `ProbeRelay.ps1` 默认读取 `Builds/Signal`，也可以用 `-Build` 指定 Builds 下的单个文件夹名。为验证实际发给玩家的内容，先解压到全新文件夹，再从该文件夹跑同样的检查。脚本只接受英文字母、数字、下划线和连字符。请只运行自己构建且已校验的版本。
+
+```powershell
+# 在项目根目录。解压目录不存在时执行第一行。
+Expand-Archive -LiteralPath .\Builds\NeonRelay-SignalPreview08-Windows-x64.zip -DestinationPath .\Builds\SignalPreview08
+& .\Tools\SmokeSignal.ps1 -Build SignalPreview08 -Mode All -Width 1600 -Height 900
+& .\Tools\ProbeRelay.ps1 -Build SignalPreview08
+```
 
 ## 人工观察清单
 

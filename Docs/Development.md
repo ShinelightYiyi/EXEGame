@@ -1,4 +1,27 @@
-# 霓虹断层  /  NEON RELAY
+# 霓虹断层 · 开发入口
+
+## 当前默认版本
+
+Unity 6000.3.10f1，Windows x64，URP，Input System。打开 [SampleScene](../Assets/Scenes/SampleScene.unity) 后按 Play。[RelayController](../Assets/Game/Controller/RelayController.cs) 在启动时把 [SignalBook](../Assets/Game/Resources/Neon/SignalBook.asset) 交给 [PulseGame](../Assets/Game/Controller/Pulse/PulseGame.cs)。场景中保留的旧数据库供第一版原型使用。
+
+| 希望修改 | 入口 | 校验方法 |
+| --- | --- | --- |
+| 普攻、格挡、接招、点数和技能 | 霓虹断层 → [战斗设计器](Designer.md) → 第二版 · 刻 | 到自由训练按 Enter 停格、句号推进，1 至 4 触发预警，Tab 试放 |
+| 镜头、平台、过场、开战和结算 | [战斗表现](StageStyle.md)、[舞台编排](StageSequence.md)、[动效时间轴](Motion.md) | 逐条预览，比较减弱动态，再跑高危路线检查首领登场与结算 |
+| 单招轨迹、命中形态和停顿 | [分段特效](SkillFX.md)、[打击反馈](ImpactMix.md) | 在游戏设置里对照，回看时接手一秒前的交手 |
+| 37 个短音效和总线 | [音效调音台](SoundDesign.md) | 逐项试听白圈、红弧、白刃，检查它们能否在连续命中声中听清 |
+| 对战同步和掉线恢复 | [传输](NetworkTransport.md)、[时序验证](NetworkQuality.md) | 先做双进程回环，再用同一包在两台机器上确认 |
+
+### 默认版的代码边界
+
+- **数据与模型**　Neon.Data 存配置。Neon.Model 的 [Fight](../Assets/Game/Model/Pulse/Fight.cs) 每秒推进 120 刻。操作、预警段、命中与收招各有时间。收招后仍可有生效中的段，例如裂界第 36 刻收招，第 48 刻封格。每次改判定先加双席位回归。
+- **控制器**　Neon.Controller 处理输入缓存、场景切换、存档和模拟步进。远征回看按 G 可以接手练习。正式联机由房主推进权威状态，Neon.Network 负责传输，Neon.Session 管理配牌、恢复与局间流程。变更规则后重新构建，两边对照构建号。
+- **表现**　Neon.View 消费战斗事件，Neon.Motion 采样独立时间轴。战斗盘移动时用同一投影换算落点。命中停顿只用于单人非对战场景。动画不改变命中格和伤害。退出确认后检查残留特效，跳转回放后核对持续召唤物。
+- **建议的验证顺序**　先跑 [EditMode、PlayMode](Verification.md)，再运行霓虹断层 → 构建 Windows 版本。用 `Builds/Signal/NeonRelay.exe -signalVerify` 检查默认远征，`Tools/SmokeSignal.ps1` 检查全部 Windows 路径，`Tools/ProbeRelay.ps1` 复测断线、回看和复赛。工具写入的临时产物在 Builds 与 Logs。交付压缩包用 `Tools/PackageSignal.ps1` 创建。
+
+## 第一版原型的历史记录
+
+以下内容仅适用于 `-classic` 和 `-relayVerify` 对应的原型与当时的构建。当前工程入口、程序集、配色、按键、验证路径和测试数量以上方说明及[最新验证](Verification.md)为准。
 
 ## 01　工程基线
 

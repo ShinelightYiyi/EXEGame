@@ -310,6 +310,16 @@ namespace Neon.Pulse
                 if(Down(k?.pageUpKey)||Down(pad?.leftShoulder)||wheel>0){TurnPage(-1);return;}
                 if(Down(k?.pageDownKey)||Down(pad?.rightShoulder)||wheel<0){TurnPage(1);return;}
             }
+            if(d.Page==Panel.Response)
+            {
+                float wheel=mouse?.scroll.ReadValue().y??0;
+                int ix=d.Mouse&&ui.Over>=0?ui.Over:d.Cursor;
+                bool less=Down(k?.pageDownKey)||Down(pad?.leftShoulder)||wheel<0;
+                bool more=Down(k?.pageUpKey)||Down(pad?.rightShoulder)||wheel>0;
+                if((less||more)&&(uint)ix<ImpactMix.Count)
+                {SetEffect(ix,d.DraftEffects[ix]+(less?-1:1));return;}
+                if(Down(k?.tabKey)||Down(pad?.selectButton)){ResponseClick(9);return;}
+            }
             if(left||right||up||down)
             {
                 if(d.Mouse&&ui.Over>=0)d.Cursor=ui.Over;

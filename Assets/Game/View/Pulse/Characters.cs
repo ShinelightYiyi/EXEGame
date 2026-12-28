@@ -32,6 +32,29 @@ namespace Neon.Pulse
 
         public Characters(Ink ink) { this.ink=ink; }
 
+        internal void Prime(Fight f)
+        {
+            cancelled.Clear();
+            System.Array.Clear(history,0,history.Length);
+            foreach(var u in f.Units)
+                history[u.Id&31]=new History{Owner=u,Tick=f.Tick,HitAt=-1000,ParryAt=-1000,
+                    ShieldAt=-1000,PerfectCount=u.Stats.Perfect,Lost=u.Stats.Lost,Shield=u.Shield};
+        }
+
+        // Incoming ticks may be batched by a recovering connection or a
+        // replay seek. Observe impacts even if this tick has no rendered frame.
+        internal void ObserveContact(Unit u,Notice e)
+        {
+            ref var h=ref history[u.Id&31];
+            if(h.Owner!=u)return;
+            if(e.Kind==PulseEvent.Perfect){h.PerfectCount=u.Stats.Perfect;h.ParryAt=e.Tick;}
+            if(e.Kind==PulseEvent.Shield){h.Shield=u.Shield;h.ShieldAt=e.Tick;}
+            if(e.Kind!=PulseEvent.Damage||h.HitAt==e.Tick)return;
+            int lost=Mathf.Max(0,u.Stats.Lost-h.Lost);
+            h.HitAt=e.Tick;h.Lost=u.Stats.Lost;
+            h.Impact=u.LastHit!=e.Tick?.21f:Mathf.Clamp(.49f+lost*.035f,.68f,1.38f);
+        }
+
         static Vector2 V(float x,float y) => new Vector2(x,y);
         static Vector2 Dir(float degrees) => V(Mathf.Cos(degrees*Mathf.Deg2Rad),Mathf.Sin(degrees*Mathf.Deg2Rad));
         static Color Alpha(Color c,float a) {c.a=Mathf.Clamp01(a);return c;}
@@ -55,7 +78,8 @@ namespace Neon.Pulse
             L(a+normal*(w-.58f),b+normal*(end-.58f),1.24f,edge);
         }
 
-        public void Draw(Fight f,Unit u,Vector2 feet,bool right,float time,float scale,bool reduced)
+        float hitLight;
+        public void Draw(Fight f,Unit u,Vector2 feet,bool right,float time,float scale,bool reduced,ImpactMix mix=null)
         {
             if (u==null || !u.Alive || scale<=0) return;
             root=feet;size=scale;side=right?-1:1;this.reduced=reduced;
@@ -63,7 +87,7 @@ namespace Neon.Pulse
             idle=reduced?0:Mathf.Sin(this.time*4.2f);
             bool boss=u.Enemy!=null && u.Stage==3;
             float body=boss?1.34f:1;
-            Pose(f,u);
+            Pose(f,u,mix);
             float footprint=1+.1f*landing-.17f*stride;
             ink.Ellipse(feet+V(0,1),31*scale*body*footprint,7*scale*body,Alpha(Black,.45f));
             ink.Ellipse(feet,21*scale*body*footprint,4*scale*body,Alpha(Black,.67f));
@@ -197,7 +221,7 @@ namespace Neon.Pulse
             follow=Ease((elapsed+1)/3f)*(1-settle);
         }
 
-        void Pose(Fight f,Unit u)
+        void Pose(Fight f,Unit u,ImpactMix mix)
         {
             int tick=f.Tick;
             for(int n=cancelled.Count-1;n>=0;n--)
@@ -224,13 +248,16 @@ namespace Neon.Pulse
             ActionPose(f,u,ref h);
 
             float since=tick-u.HitAt;
-            hurt=h.Impact*(1-Ease(since/(10+7*h.Impact)))*(reduced?.18f:1);
+            float length=Mathf.Clamp(f.Book.feel.flash,0,.28f)*Fight.Hz;
+            hitLight=length<=0||reduced?0:Mathf.Clamp01(h.Impact*(1-Ease(since/length))*(mix?.Light??1));
+            float amplitude=Mathf.Clamp(f.Book.feel.knockback*.2f*(mix?.Recoil??1),0,1.5f);
+            hurt=h.Impact*(1-Ease(since/(10+7*h.Impact)))*(reduced?.18f:1)*amplitude;
             compression=0;
             if(!reduced && u.Enemy!=null)
             {
                 // Armor recoils before the undercarriage or wings take the load.
                 hurt*=.65f+.35f*Ease(since/2.6f);
-                compression=h.Impact*Ease(since/5f)*(1-Ease((since-5)/(6+7*h.Impact)));
+                compression=amplitude*h.Impact*Ease(since/5f)*(1-Ease((since-5)/(6+7*h.Impact)));
             }
             deflect=reduced||u.HitAt==u.LastHit?0:1-Ease(since/10);
             parry=reduced?0:1-Ease((tick-h.ParryAt)/9f);
@@ -558,7 +585,7 @@ namespace Neon.Pulse
                 L(mark-V(2,0),mark+V(1,1),.9f,Silver);
                 L(mark-V(2,2),mark+V(1,-1),.9f,accent);
             }
-            if(hurt>.1f)L(hip-V(1,0),chest+V(7,0),3,Alpha(White,hurt));
+            if(hitLight>.01f)L(hip-V(1,0),chest+V(7,0),3,Alpha(White,hitLight));
         }
 
         // A short tapered arc at the weapon edge. This never reaches beyond
@@ -651,7 +678,7 @@ namespace Neon.Pulse
             }
             L(c+V(-21,-3),c+V(-13,-3),2,Rim);
             L(c+V(-21,1),c+V(-14,1),2,Silver);
-            if(hurt>.1f)L(c+V(-6,18),c+V(16,12),2.2f,Alpha(White,hurt));
+            if(hitLight>.01f)L(c+V(-6,18),c+V(16,12),2.2f,Alpha(White,hitLight));
         }
 
         void Cannon()

@@ -40,6 +40,7 @@ namespace Neon.Pulse
             if(contactStrength<=0)return;
             if(!Reduced&&t-lastPunch>=Style.impactGap)
             {
+                motion.Stop(punch);
                 punch=PlayCue(MotionIds.Critical,0,Min(1,contactStrength));
                 lens.Contact(contactPoint,contactTint,contactStrength);
                 lastPunch=t;
@@ -84,6 +85,8 @@ namespace Neon.Pulse
         }
         public void Receive(Notice e)
         {
+            if(e.Kind is PulseEvent.Perfect or PulseEvent.Shield or PulseEvent.Damage)
+                actors.ObserveContact(match.Units[e.Source],e);
             if(ConfirmSupport(e))return;
             var source=match.Units[e.Source];
             bool right=source.Side!=side;
@@ -162,7 +165,7 @@ namespace Neon.Pulse
             }
             if(MergeOrPlace(ref v))return;
             if(e.Kind==PulseEvent.Damage)v.Label=DamageLabel(v.Value);
-            if(particles.Count>=96)particles.RemoveAt(0);
+            if(particles.Count>=96){motion.Stop(particles[0].Handle);particles.RemoveAt(0);}
             particles.Add(v);
         }
 
@@ -290,6 +293,7 @@ namespace Neon.Pulse
                 else v.Age+=dt;
                 bool alive=e.Kind==PulseEvent.Point?motion.IsPlaying(v.Handle):v.Age<v.Life;
                 if(alive&&(!summoned||match.Units[e.Source].Alive))particles[count++]=v;
+                else motion.Stop(v.Handle);
             }
             if(count<particles.Count)particles.RemoveRange(count,particles.Count-count);
         }
@@ -309,7 +313,7 @@ namespace Neon.Pulse
         int Fragments(int requested)
         {
             if(shardBudget<=0)return 0;
-            int n=Min(shardBudget,Style.Fragments(requested,Reduced));
+            int n=Min(shardBudget,Effects.Fragments(Style.Fragments(requested,Reduced)));
             shardBudget-=n;
             return n;
         }
@@ -327,8 +331,8 @@ namespace Neon.Pulse
                 p.Tri(end+ortho*size,end-ortho*size,end-dir*(size*6*Style.fragmentLength),
                     Alpha(j%3==0?Snow:c,(1-z*z)*(flash?1:.82f)));
             }
-            if(!flash)return;
-            float q=Clamp01(1-4*z);
+            if(!flash||Reduced||Effects.Light<=0||match.Book.feel.flash<=0)return;
+            float q=Clamp01((1-4*z)*Effects.Light);
             if(q<=0)return;
             p.Disc(center,16*q,Alpha(c,q));
             for(int k=0;k<4;k++)

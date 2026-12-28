@@ -28,21 +28,21 @@ namespace Neon
             age=0;strength=power;focus=point;hue=tint;
         }
         public void Pose(Feel config,Vector2 anchor,float dt,Vector2 shake,float push,bool reduced,
-            Vector2 directedPan=default,float directedZoom=0)
+            Vector2 directedPan=default,float directedZoom=0,float zoomGain=1,float lightGain=1)
         {
             depth=.236f*Clamp(config.perspective,0,1.25f);
             Vector2 goal=new((470-anchor.x)*.065f,(418-anchor.y)*.048f);
             follow=Vector2.Lerp(follow,goal,1-Exp(-12*dt));
             age+=dt;
             parallaxScale=reduced?0:Clamp(config.cameraFollow,0,2);
-            float impactZoom=reduced?1:Clamp(1+(push-1)*config.cameraPunch,.94f,1.042f);
-            zoom=reduced?1:Clamp(impactZoom+directedZoom*Clamp01(config.cameraPunch),.94f,1.042f);
+            float impactZoom=reduced?1:Clamp(1+(push-1)*config.cameraPunch*zoomGain,.94f,1.042f);
+            zoom=reduced?1:Clamp(impactZoom+directedZoom*Clamp01(config.cameraPunch)*zoomGain,.94f,1.042f);
             drift=follow*parallaxScale+(reduced?Vector2.zero:shake+directedPan*Clamp01(config.cameraFollow));
             // A director push is centered on the board, never on an old hit.
             drift.x+=Clamp((800-focus.x)*(impactZoom-1)*.42f,-8,8);
             drift.y+=Clamp((Pivot-focus.y)*(impactZoom-1)*.48f,-4,4);
             drift.x=Clamp(drift.x,-30,30);drift.y=Clamp(drift.y,-16,16);
-            Intensity=reduced?0:Clamp(config.lensFx,0,2);
+            Intensity=reduced?0:Clamp(config.lensFx*lightGain,0,2);
         }
         public void Track(Battle b,float dt,Vector2 shake)
         {

@@ -47,7 +47,7 @@ namespace Neon.Pulse
             field=new Playfield(ink,motion);
             ui=new PulseUI(ink,motion,field,d);
             net=new DuelSession(d.Book);
-            LoadAudio();
+            LoadAudio();LoadResponse();
             d.Reduced=PlayerPrefs.GetInt("relay.reduced",0)!=0;
             d.Power=Mathf.Clamp(PlayerPrefs.GetFloat("relay.power",1),.5f,1.5f);
             d.Level=Mathf.Clamp(PlayerPrefs.GetInt("relay.cpu",1),0,2);
@@ -153,6 +153,7 @@ namespace Neon.Pulse
             if(d.Mode==Mode.Training)d.LabPending=first;
             if(d.Page==Panel.Field)
                 field.Render(HoldingFrame?labDelta:d.Reviewing?(d.FreezeReplay?0:delta*d.ReplayRate):delta,d.Sector,hover,other,PreviewMask());
+            if(d.Page==Panel.Response)UpdateResponse(delta);
             if(FrameProbe.Active)FrameProbe.BeginHud();
             ui.Draw(delta);
             ui.Wipe(wipe);
@@ -193,6 +194,7 @@ namespace Neon.Pulse
                 }
             }
             if(d.Page==Panel.Mixer){MixClick(index);return;}
+            if(d.Page==Panel.Response){ResponseClick(index);return;}
             if(d.Page!=Panel.Field)audio.Play(d.Page==Panel.Loot&&index<d.Trip.Offers.Count||
                 d.Page==Panel.Library&&d.Shelf==Shelf.Replace&&d.Trip!=null&&index<d.Trip.Deck.Count?
                 SoundCue.Confirm:SoundCue.Click);
@@ -304,6 +306,7 @@ namespace Neon.Pulse
                     if(index==3)OpenBindings();
                     if(index==4)Go(parent);
                     if(index==5)OpenMixer();
+                    if(index==6)OpenResponse();
                     break;
                 case Panel.Bindings:
                     BindingClick(index);
@@ -407,6 +410,7 @@ namespace Neon.Pulse
                 case Panel.ReplaceRun:Switch(Panel.Presets);break;
                 case Panel.Settings:case Panel.Guide:Switch(parent);break;
                 case Panel.Mixer:CloseMixer(false);break;
+                case Panel.Response:CloseResponse(false);break;
                 case Panel.Bindings:
                     if(d.Buttons.Listen>=0)d.Buttons.Listen=-1;
                     else CloseBindings(false);

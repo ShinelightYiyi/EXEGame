@@ -112,6 +112,7 @@ namespace Neon.Pulse
         {
             dt=delta;Over=-1;Count=0;sawFocus=false;Navigation.Clear();
             if(d.Page==Panel.Field)BattleHud();
+            else if(d.Page==Panel.Response)ResponseMenu();
             else if(d.Page==Panel.Home){Title();FocusArt();}
             else
             {
@@ -147,7 +148,7 @@ namespace Neon.Pulse
             if(d.NoticeTime>0)
             {
                 float w=Max(280,d.Notice.Length*20+72);
-                float y=d.Page==Panel.Field?657:787;
+                float y=d.Page is Panel.Field or Panel.Response?657:787;
                 float alpha=Clamp01(d.NoticeTime*6);
                 p.Rect(800-w*.5f,y-22,w,44,Alpha(Void,alpha));p.Rect(800-w*.5f,y-22,4,44,Alpha(Crimson,alpha));
                 Label(d.Notice,800,y,18,Alpha(Snow,alpha),C,true);

@@ -167,7 +167,7 @@ namespace Neon.Pulse
                     item.Handle=StartFx(item.Fx,item.Fx.Life);
                 }
                 float z=Clamp01((t-item.Started)/item.Fx.Life);
-                if(z>=1)continue;
+                if(z>=1){motion.Stop(item.Handle);continue;}
                 supportFx[write++]=item;
                 bool right=h.Owner.Side!=side;
                 bool target=b.effect is Effect.Fracture or Effect.Mark or Effect.Stun or Effect.DelaySwap;
@@ -465,7 +465,8 @@ namespace Neon.Pulse
             var ortho=Vector2.Perpendicular(axis);
             float width=Sqrt(v.Fx.Width);
             float glow=Min(1,v.Fx.Intensity)*(1-z*z);
-            float snap=Clamp01(1-z*3.6f);
+            float duration=Min(.2f,match.Book.feel.flash);
+            float snap=duration<=0||Reduced?0:Clamp01(1-v.Age/duration)*Effects.Light;
             if(snap>0)
             {
                 float length=(finish?51:slash||vertical?41:30)*snap;

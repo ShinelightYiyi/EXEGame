@@ -35,6 +35,7 @@ namespace Neon.Pulse
         float t;
         public int Ready=>opening;
         public int Result=>result;
+        public ImpactMix Effects { get; set; }=new();
         public bool Reduced=>motion.ReducedMotion;
         public Playfield(Ink ink,MotionPlayer player)
         {
@@ -46,6 +47,12 @@ namespace Neon.Pulse
         public void Begin(Fight fight,int local,bool immediate=false)
         {
             ClearSequence();
+            // Seeking while paused advances no motion clocks. Free only this
+            // field's handles, leaving caller-owned cues and menus untouched.
+            foreach(var item in particles)motion.Stop(item.Handle);
+            foreach(var item in supportFx)motion.Stop(item.Handle);
+            motion.Stop(punch);motion.Stop(result);motion.Stop(opening);motion.Stop(board);
+            supportFx.Clear();watched=null;
             skipBattleTake=immediate;
             directions.Reset(true);
             match=fight;side=local;
@@ -53,6 +60,8 @@ namespace Neon.Pulse
             lens.ResetPose();t=0;result=punch=0;
             lastPunch=-1;contactStrength=0;
             particles.Clear();System.Array.Clear(attackHeat,0,attackHeat.Length);
+            actors.Prime(fight);
+            WatchSupport();
             board=PlayCue(MotionIds.Board);
             opening=PlayCue(MotionIds.Opening);
             if(immediate){motion.Skip(board);motion.Skip(opening);}
@@ -152,8 +161,8 @@ namespace Neon.Pulse
             if(me.Moving)at=Vector2.Lerp(at,Home(me.Destination,false),Travel(me));
             AdvanceSequence(dt);
             var direction=directions.Tick(dt);
-            lens.Pose(f,at,dt,Vector2.ClampMagnitude(shake*camera.Shake*(f.shake/3.5f),Style.shakeLimit),
-                camera.Zoom*exit.Zoom,Reduced,direction.Pan,direction.ZoomDelta);
+            lens.Pose(f,at,dt,Vector2.ClampMagnitude(shake*camera.Shake*(f.shake/3.5f)*Effects.Shake,Style.shakeLimit),
+                camera.Zoom*exit.Zoom,Reduced,direction.Pan,direction.ZoomDelta,Effects.Zoom,Effects.Light);
             night.Draw(Reduced?0:t,sector,lens.Horizon);
             for(int y=0;y<4;y++)
             {
@@ -172,7 +181,7 @@ namespace Neon.Pulse
                 foreach(var u in match.Units)
                 {
                     if(!u.Alive||RoundToInt(Depth(u))!=row)continue;
-                    actors.Draw(match,u,Anchor(u),u.Side!=side,t,UnitScale(u),Reduced);
+                    actors.Draw(match,u,Anchor(u),u.Side!=side,t,UnitScale(u),Reduced,Effects);
                 }
             DrawEffects(dt);
             // Health and timing cues must survive later actors, trails and flares.
@@ -222,7 +231,7 @@ namespace Neon.Pulse
                         bool selected=cell==hover&&right==other;
                         bool range=right&&Board.Has(preview,cell);
                         int age=match.Tick-attackHeat[cell+16*s];
-                        float pressure=attackHeat[cell+16*s]==0?0:Clamp01(1-age/28f);
+                        float pressure=attackHeat[cell+16*s]==0||Reduced?0:Clamp01(1-age/28f)*Effects.Light;
                         Color tint=Color.Lerp(Rgb(0x202c3e),accent,.042f+(col+row)%2*.015f);
                         Color c=Color.Lerp(dark,tint,frame.Alpha);
                         p.Rect(x,y,150,108,dark);

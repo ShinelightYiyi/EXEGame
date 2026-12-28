@@ -88,7 +88,7 @@ namespace Neon.Pulse
             Color tint=win?Ice:tie?Fog:Crimson;
             Vector2 source=field.FinishPoint;
             float k=o.Progress;
-            int count=field.Style.Fragments(26,Reduced);
+            int count=field.Effects.Fragments(field.Style.Fragments(26,Reduced));
             for(int i=0;i<count;i++)
             {
                 var to=new Vector2(800+(i%2==0?-1:1)*(147+(i/2)*14),401);

@@ -276,6 +276,17 @@ namespace Neon.Pulse
         }
         void Setup()
         {
+            if(d.Page==Panel.Response&&stage==32)
+            {
+                int t=d.ResponseTick;
+                if(t>=165&&t<201)Snap("Weight");
+                if(t>=300&&t<341)Snap("Response");
+                if(t>=456&&t<508)Snap("Heavy");
+                if(t<519)return;
+                if(!saved.Contains("Response")||d.DraftEffects[0]!=5||d.ReferenceEffects)
+                {End(false,"missing response preview");return;}
+                Debug.Log("PULSE_RESPONSE cycles="+d.Cycles+" tick="+t+" draft="+d.DraftEffects.Shake);
+            }
             if(game.Busy||d.Age<.38f||d.Clock<advanceAt)return;
             advanceAt=d.Clock+.32f;
             switch(stage++)
@@ -299,7 +310,19 @@ namespace Neon.Pulse
                 case 27:game.Activate(5);break;
                 case 28:game.Activate(6);break;
                 case 29:game.Back();break;
-                case 30:game.Back();stage=11;break;
+                case 30:game.Activate(6);break;
+                case 31:
+                    if(d.Page!=Panel.Response){End(false,"missing settings page");return;}
+                    game.Activate(8);break;
+                case 32:game.Activate(9);break;
+                case 33:
+                    if(!d.ReferenceEffects){End(false,"A/B");return;}
+                    Snap("Original");break;
+                case 34:game.Back();break;
+                case 35:
+                    if(d.Page!=Panel.Settings||d.ReferenceEffects||d.DraftEffects[0]!=d.Effects[0])
+                    {End(false,"preview cancel");return;}
+                    game.Back();stage=11;break;
                 case 11:game.Activate(1);break;
                 case 12:game.Activate(0);break;
                 case 13:Snap("Pairing");break;

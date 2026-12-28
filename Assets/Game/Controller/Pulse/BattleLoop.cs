@@ -288,9 +288,8 @@ namespace Neon.Pulse
                 if(e.Kind==PulseEvent.Strike&&e.Hit.Nullified!=0&&f.Units.Count==2)continue;
                 field.Receive(e);
                 if(!silentSeek)PresentSound(e,f);
-                if(!d.PlayingDuel&&!d.Reduced&&d.Mode!=Mode.Playback&&
-                   (e.Kind==PulseEvent.Perfect||e.Kind==PulseEvent.Damage&&e.Value>=12))
-                    hitStop=Mathf.Clamp(d.Book.feel.hitStop,0,.065f);
+                if(!d.PlayingDuel&&d.Mode!=Mode.Playback&&!d.Reviewing)
+                    hitStop=Mathf.Max(hitStop,d.Effects.Pause(e,f,d.Reduced));
                 if(e.Source==d.Side)
                 {
                     if(e.Kind==PulseEvent.Draw)ui.DrawCard(e.Value);

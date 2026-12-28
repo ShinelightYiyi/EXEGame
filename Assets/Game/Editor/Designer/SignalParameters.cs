@@ -137,6 +137,7 @@ namespace Neon.Editor
                     r.skillCancel=Integer("接技能间隔",r.skillCancel,"命中后允许接技能的刻数");
                     r.guardCancel=Integer("接格挡间隔",r.guardCancel,"命中后允许格挡的刻数");
                     r.finisherExtra=Integer("第三刀加时",r.finisherExtra,"第三刀额外取消间隔");
+                    DrawNormalTimeline();
                     break;
                 case 2:
                     Heading("牌序与恢复");
@@ -197,6 +198,7 @@ namespace Neon.Editor
                     f.knockback=Number("受击偏移",f.knockback,"只调整表现层");
                     break;
             }
+            if(ruleTab<=2)foreach(string warning in Pulse.TrainingChecks.TrainingWarnings(book))Hint(warning,true);
         }
     }
 }

@@ -126,6 +126,9 @@ namespace Neon.Pulse
         static bool UsableBook(CombatBook b)
         {
             static bool Valid(Skill s)=>s?.beats!=null && s.beats.Count>0 && !s.beats.Contains(null);
+            // An unused slot may be absent or explicitly empty. A present skill
+            // still needs a list that can be copied by Skill.ForEncounter.
+            static bool Optional(Skill s)=>s==null || s.beats?.Count==0 || Valid(s);
             if(b==null || b.version!=2 || b.journey==null || !b.journey.Valid || b.feel==null ||
                 b.rules==null || b.rules.ultMax<1 || b.rules.bladeDamage?.Length!=3 ||
                 b.rules.bladeTicks?.Length!=3 || !Valid(b.ultimate) || b.enemies?.Count!=4 ||
@@ -135,8 +138,8 @@ namespace Neon.Pulse
                 if(!Valid(s) || string.IsNullOrWhiteSpace(s.id) || !ids.Add(s.id) ||
                     s.cost<0 || s.cost>b.rules.maxPoints)return false;
             return b.deck.TrueForAll(ids.Contains) && b.enemies.TrueForAll(e=>e!=null && e.hp>0 &&
-                Valid(e.normal) && Valid(e.special) && e.alternate?.beats!=null && !e.alternate.beats.Contains(null) &&
-                e.ultimate?.beats!=null && !e.ultimate.beats.Contains(null) && (e.ultEvery==0 || Valid(e.ultimate)));
+                Valid(e.normal) && Valid(e.special) && Optional(e.alternate) && e.ultEvery>=0 &&
+                (e.ultEvery==0 ? Optional(e.ultimate) : Valid(e.ultimate)));
         }
 
         static bool DangerAt(JourneySave s,int stage)=>stage>0 && (s.charms&(1<<(stage-1)))!=0;

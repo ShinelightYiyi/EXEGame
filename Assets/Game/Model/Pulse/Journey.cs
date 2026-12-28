@@ -207,7 +207,7 @@ namespace Neon.Pulse
         public bool Repair()
         {
             if(Node!=Node.Shop||Money<Settings.repairCost||Life==Max)return false;
-            Money-=Settings.repairCost;Life=Math.Min(Max,Life+Settings.repairHp);return true;
+            Money-=Settings.repairCost;Life=(int)Math.Min(Max,(long)Life+Settings.repairHp);return true;
         }
         public bool Upgrade(int index)
         {
@@ -229,7 +229,7 @@ namespace Neon.Pulse
             Danger=danger;
             // Equip before the encounter, so even a final fork is meaningful.
             if(Danger)Charms|=(int)Prize;
-            else Life=Math.Min(Max,Life+Settings.normalHeal);
+            else Life=(int)Math.Min(Max,(long)Life+Settings.normalHeal);
             Sector++;Prepare();
         }
     }

@@ -2,6 +2,8 @@ namespace Neon.Pulse
 {
     public sealed partial class Fight
     {
+        public const int ClaimQuietTicks=8*Hz, ClaimPreviewTicks=Hz, ClaimWindowTicks=4*Hz, ClaimHoldTicks=96;
+
         void FinishTick()
         {
             if(Training)return;
@@ -21,21 +23,21 @@ namespace Neon.Pulse
                     else if(Tick>=RoundTicks+Hz*10)Winner=2;
                     return;
                 }
-                if(TargetAt<0 && Tick-quietSince>=8*Hz)
+                if(TargetAt<0 && Tick-quietSince>=ClaimQuietTicks)
                 {
                     TargetCell=Board.At(3,Next(4));
-                    TargetAt=Tick+Hz;
+                    TargetAt=Tick+ClaimPreviewTicks;
                     foreach(var u in Units){u.GroundTicks=0;u.Claimed=false;}
                 }
                 if(TargetAt<0||Tick<TargetAt)return;
-                if(Tick-TargetAt>=4*Hz)
+                if(Tick-TargetAt>=ClaimWindowTicks)
                 {
                     quietSince=Tick;TargetAt=-1;return;
                 }
                 foreach(var u in Units)if(!u.Claimed)
                 {
                     if(u.HitAt==Tick||u.Cell!=TargetCell){u.GroundTicks=0;continue;}
-                    if(++u.GroundTicks<96)continue;
+                    if(++u.GroundTicks<ClaimHoldTicks)continue;
                     u.Claimed=true;Point(u);Emit(PulseEvent.Claim,u);
                 }
             }

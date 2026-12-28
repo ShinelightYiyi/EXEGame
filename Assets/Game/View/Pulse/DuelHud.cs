@@ -11,7 +11,7 @@ namespace Neon.Pulse
         // hands and timing feedback. No private information can be guaranteed.
         void SharedPanel()
         {
-            if(d.Fight.TargetAt>=0)Label("争夺灰格    /    +1 点",800,130,17,Fog,C,true);
+            if(d.Fight.TargetAt>=0)ClaimHeader();
             else Label("双人共屏    /    双方明牌",800,130,17,Dust,C,true);
             p.Rect(-300,685,2200,400,Void);RuleLine(70,684,1460);
             p.Rect(799,697,2,144,Rule);

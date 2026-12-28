@@ -519,6 +519,36 @@ namespace Neon.Pulse
                 if(d.Lesson!=1&&h.At-f.Tick<=10&&!f.A.Guarding)game.SimulatedA=new Order(Act.Guard);
             }
         }
+        bool sharedClaim;
+        void CaptureObjective(Fight f)
+        {
+            var a=new ClaimStatus(f,f.A);
+            var b=new ClaimStatus(f,f.B);
+            if(!a.Active)
+            {
+                if(f.Tick>=Fight.ClaimQuietTicks)End(false,"no contested cell");
+                return;
+            }
+            Order Approach(Unit u)
+            {
+                if(u.Moving||u.Cell==a.Cell)return default;
+                int y=Board.Y(a.Cell)-Board.Y(u.Cell);
+                return y!=0?new Order(Act.Step,0,Math.Sign(y)):new Order(Act.Step,1,0);
+            }
+            game.SimulatedA=Approach(f.A);game.SimulatedB=Approach(f.B);
+            if(a.Preview)Snap("Announce");
+            if(a.Progress>.48f&&a.Progress<1&&b.Holding)Snap("Holding");
+            if(a.Claimed&&b.Claimed)
+            {
+                if(f.A.Stats.Earned!=1||f.B.Stats.Earned!=1){End(false,"claim income");return;}
+                Snap("Award");
+                if(f.Tick>=f.TargetAt+Fight.ClaimHoldTicks+36)
+                {
+                    sharedClaim=true;
+                    Debug.Log($"PULSE_CLAIM row={a.Row} tick={f.Tick} points={f.A.Sp}/{f.B.Sp} holds={f.A.GroundTicks}/{f.B.GroundTicks}");
+                }
+            }
+        }
         int pausedTick;
         void Duel()
         {
@@ -538,6 +568,7 @@ namespace Neon.Pulse
                 if(d.Countdown>0)return;
                 var f=d.Fight;
                 if(f.Ended)return;
+                if(local&&!sharedClaim){CaptureObjective(f);return;}
                 bool fast=!network||host;
                 if(cpu)
                 {

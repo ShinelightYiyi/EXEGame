@@ -34,6 +34,11 @@ namespace Neon.Pulse
                 p.Rect(x,99,501*Clamp01((float)u.Shield/u.Max),4,Ice);
                 Label("盾 "+u.Shield,x+297,56,18,Ice,L,true);
             }
+            if(d.PlayingDuel&&d.Fight.TargetAt>=0)
+            {
+                var claim=new ClaimStatus(d.Fight,u);
+                if(claim.Active){ClaimSeat(u,x,right,claim);return;}
+            }
             if(!right)
             {
                 if(d.Mode==Mode.Offence)
@@ -125,8 +130,7 @@ namespace Neon.Pulse
                 Label(message,800,127,19,hot?Void:hue,C,true);
                 Gauge(663,147,274,3,1-(float)(threat.At-f.Tick)/Max(1,threat.At-threat.Warn),hue);
             }
-            else if(f.TargetAt>=0)
-                Label(f.Tick<f.TargetAt?"即将争夺":"灰格驻留 0.8 秒  +1 点",800,129,18,Fog,C,true);
+            else if(f.TargetAt>=0)ClaimHeader();
             else if(d.Mode==Mode.Offence)Label(d.Offence.Goal,800,128,18,Snow,C,true);
             else if(d.Tip!="")Label(d.Tip,800,129,17,Fog,C);
             else Label(d.Keys.Guard+"   格挡     /     白刃需移位",800,128,17,Dust,C);

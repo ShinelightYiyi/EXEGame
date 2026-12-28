@@ -119,19 +119,7 @@ namespace Neon.Pulse
         }
         void Warnings()
         {
-            if(match.TargetAt>=0)
-            {
-                for(int i=0;i<2;i++)
-                {
-                    bool right=i==1;
-                    var hero=match.Units[right?1-side:side];
-                    var at=Home(match.TargetCell,right);
-                    p.Plane(lens,Lift(match.TargetCell,right)+2);
-                    p.Box(at.x-66,at.y-46,132,92,3,hero.Claimed?Ice:Dust);
-                    p.Ring(at,34,3,Dust);
-                    p.Arc(at,34,6,-PI*.5f,-PI*.5f+hero.GroundTicks*PI/48,Ice);
-                }
-            }
+            if(match.TargetAt>=0){ClaimTile(0);ClaimTile(1);}
             foreach(var u in match.Units)if(u.Moving&&u.Alive)
             {
                 bool right=u.Side!=side;

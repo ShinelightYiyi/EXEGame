@@ -94,14 +94,21 @@ namespace Neon.Pulse
             Mark(center,26,Snow);
         }
 
+        // An on-screen packaging hint only. No build identifiers are added
+        // to room invites or sent over the network.
+        static string LocalBuild()
+        {
+            string id=Application.buildGUID;
+            return Application.isEditor||string.IsNullOrEmpty(id)?"编辑器":id.Substring(0,Min(8,id.Length)).ToUpperInvariant();
+        }
         void Room()
         {
             bool connect=d.Page==Panel.Connect;
             bool resuming=!connect&&!d.Rejoin&&d.Countdown>0;
             string role=d.Host?"房主":"访客";
             Header(connect?"局域网对战":d.Rejoin?"重新连接":"对战房间",
-                connect?"LAN   /   建立连接":"LAN   /   "+role,
-                connect?"双方需使用相同的游戏版本与对战规则。":DuelTrim(d.NetworkLabel,78));
+                "LAN   /   "+(connect?"建立连接":role)+"     ·     构建 "+LocalBuild(),
+                connect?"加入前核对双方构建号和对战规则。":DuelTrim(d.NetworkLabel,78));
             PanelCut(70,192,755,448,Alpha(Deep,.94f),18);
             PanelCut(848,192,682,448,Alpha(Deck,.9f),18);
             if (connect)

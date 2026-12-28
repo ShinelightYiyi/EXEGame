@@ -262,6 +262,35 @@ namespace Neon.Pulse
                     for(int i=0;i<u.Enemy.ultEvery;i++)
                         p.Diamond(new(at.x+w*.5f-6-10*i,at.y+12),4,i<u.Stacks?Snow:Rule);
             }
+            else if(Screen!=null&&(!right||Screen.Mode==Mode.Local)&&
+                    Screen.Mode is not (Mode.Drill or Mode.Reading or Mode.Playback))
+            {
+                var q=new ComboReadout(match,u,Delay);
+                if(q.Stage>0)BladeChain(at,scale,q,h==null);
+            }
+        }
+
+        void BladeChain(Vector2 at,float scale,ComboReadout q,bool lead)
+        {
+            // A committed cut is solid, a possible input hollow. A buffered
+            // cut stays blue until the simulation actually starts it.
+            float s=Clamp(scale,.83f,1.18f);
+            Vector2 first=at+new Vector2(-29*s,10*s);
+            for(int i=0;i<3;i++)
+            {
+                bool next=i==q.Stage;
+                bool open=lead&&next&&q.CanChain;
+                Color c=i<q.Stage?Snow:next&&q.Queued?Ice:open?Fog:Rule;
+                Vector2 a=first+new Vector2(20*i*s,0),b=a+new Vector2(16*s,0);
+                p.Line(a,b,7*s,Void);
+                p.Line(a,b,5*s,c);
+                if(open)p.Line(a+Vector2.right*2*s,b-Vector2.right*2*s,2*s,Void);
+            }
+            if(q.Chain>0&&!q.Queued&&lead)
+            {
+                p.Rect(first.x,first.y+5*s,56*s,2*s,Deep);
+                p.Rect(first.x,first.y+5*s,56*s*q.Chain,2*s,q.CanChain?Ice:Dust);
+            }
         }
     }
 }

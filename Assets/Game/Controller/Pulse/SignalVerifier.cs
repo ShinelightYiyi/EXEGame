@@ -169,6 +169,8 @@ namespace Neon.Pulse
                     if(f.Tick-phaseStart>=44)Snap("BossPhase");
                 }
                 if(f.Tick>60&&!practice)Snap("Area"+d.Sector);
+                if(d.Mode==Mode.Journey&&!saved.Contains("SwitchCue")&&game.BoardView.Threat(f.A)==null&&
+                    new ComboReadout(f,f.A).SwitchTo!=Act.Idle)Snap("SwitchCue");
                 if(f.Tick>186&&d.PlayingDuel&&!local&&d.Mode!=Mode.Playback)
                 {
                     d.Inspect=!saved.Contains("Public");
@@ -385,6 +387,7 @@ namespace Neon.Pulse
                     if(t<34){game.RequestTrainingStep();break;}
                     if(t!=34||!new ActionTiming(f,f.A,new Order(Act.Blade)).Centre)
                     {End(false,"centre "+t);return;}
+                    if(!new ComboReadout(f,f.A).CanChain){End(false,"chain light");return;}
                     Snap("Window");Press(Key.J);stage++;break;
                 case 7:
                     if(game.PendingInput.Key!=Act.Blade){End(false,"no second blade");return;}
@@ -392,6 +395,7 @@ namespace Neon.Pulse
                 case 8:
                     if(t!=35||new ActionTiming(f,f.A,new Order(Act.Blade)).Phase!=InputPhase.Buffered)
                     {End(false,"not buffered "+t);return;}
+                    if(!new ComboReadout(f,f.A).Queued){End(false,"queue light");return;}
                     Snap("Buffered");stage++;break;
                 case 9:
                     if(t<41){game.Activate(5);break;}

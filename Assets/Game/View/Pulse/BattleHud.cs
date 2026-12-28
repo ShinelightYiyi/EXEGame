@@ -85,6 +85,27 @@ namespace Neon.Pulse
             }
         }
 
+        void AttackOpportunity(Fight f,Unit me)
+        {
+            if(d.Mode is Mode.Journey or Mode.Network or Mode.Cpu or Mode.Training)
+            {
+                var q=new ComboReadout(f,me,d.Mode==Mode.Network?d.InputDelay:1);
+                if(q.DodgeReady)
+                {
+                    Label("精闪    /    普攻命中加速攒点",800,128,17,Ice,C,true);
+                    return;
+                }
+                if(q.SwitchTo!=Act.Idle)
+                {
+                    bool blade=q.SwitchTo==Act.Blade;
+                    string key=d.Keys[blade?Command.Blade:Command.Shot];
+                    Label("变招机会    /    "+key+(blade?"  接刀":"  接枪"),800,128,key.Length>6?15:18,Ice,C,true);
+                    return;
+                }
+            }
+            Label(d.Keys.Guard+"   格挡     /     白刃需移位",800,128,17,Dust,C);
+        }
+
         void BattleHud()
         {
             var f=d.Fight;var me=d.Player;var foe=f.Units[1-d.Side];var r=f.Rules;
@@ -133,7 +154,7 @@ namespace Neon.Pulse
             else if(f.TargetAt>=0)ClaimHeader();
             else if(d.Mode==Mode.Offence)Label(d.Offence.Goal,800,128,18,Snow,C,true);
             else if(d.Tip!="")Label(d.Tip,800,129,17,Fog,C);
-            else Label(d.Keys.Guard+"   格挡     /     白刃需移位",800,128,17,Dust,C);
+            else AttackOpportunity(f,me);
 
             p.Rect(-300,685,2200,400,Void);
             p.Rect(70,683,1460,1,Rule);

@@ -266,6 +266,7 @@ namespace Neon.Pulse
             lean+=bridge*3+repel*2;
             bend+=bridge*1.8f+parry*2.1f+repel*1.2f;
             wind=bridge*.54f+repel*.71f+push*(u.Dashing?1.55f:.77f)+landing*.42f+kinetic*(attack*.49f+follow*.49f+anticipate*.27f);
+            Playfield.ShapeBladeMotion(f,u,reduced,ref lean,ref bend,ref wind,ref recoil);
         }
 
         void Echo(Unit u)

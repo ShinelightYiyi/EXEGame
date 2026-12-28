@@ -401,12 +401,17 @@ namespace Neon.Pulse
                 {
                     // A connected slash originates at the leading hand. Other
                     // rows and disjoint masks still use the dim lane connector.
-                    float lift=h.Cast.Action==Act.Blade && v.Variant==1?20:37;
-                    start=Floor(e.Cell,right,lift)+Vector2.right*(sign*32*scale);
+                    start=h.Cast.Action==Act.Blade?NormalGrip(v,right):
+                        Floor(e.Cell,right,37)+Vector2.right*(sign*32*scale);
                 }
                 else if(Board.X(c)==3)
                 {
                     var joint=Floor(Board.At(3,row),right,17)+Vector2.right*(sign*61*scale);
+                    if(h.Cast.Action==Act.Shot)
+                    {
+                        source=NormalGrip(v,right);
+                        joint=Vector2.Lerp(source,start,.7f);
+                    }
                     p.Line(source,joint,Max(1,width*.51f),Alpha(color,.41f*color.a));
                     p.Line(joint,start,Max(1,width*.66f),Alpha(color,.67f*color.a));
                 }

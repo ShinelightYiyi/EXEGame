@@ -62,6 +62,7 @@ namespace Neon.Pulse
             particles.Clear();System.Array.Clear(attackHeat,0,attackHeat.Length);
             actors.Prime(fight);
             WatchSupport();
+            RestoreSummons();
             board=PlayCue(MotionIds.Board);
             opening=PlayCue(MotionIds.Opening);
             if(immediate){motion.Skip(board);motion.Skip(opening);}

@@ -153,6 +153,8 @@ namespace Neon.Pulse
             if(d.Mode==Mode.Training)d.LabPending=first;
             if(d.Page==Panel.Field)
                 field.Render(HoldingFrame?labDelta:d.Reviewing?(d.FreezeReplay?0:delta*d.ReplayRate):delta,d.Sector,hover,other,PreviewMask());
+            else if(d.Page==Panel.Leave && d.Mode is Mode.Network or Mode.Local)
+                field.AdvanceHidden(delta);
             if(d.Page==Panel.Response)UpdateResponse(delta);
             if(FrameProbe.Active)FrameProbe.BeginHud();
             ui.Draw(delta);

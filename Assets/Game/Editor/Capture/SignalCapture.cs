@@ -120,6 +120,7 @@ namespace Neon.Editor
                 game.SetBindings(null);
                 game.Data.Reduced = game.Animations.ReducedMotion = false;
                 game.Data.Power = game.Animations.Strength = 1;
+                game.Data.Effects.Preset(1);
                 using var track = sound ? new SignalTrack(audio, fps) : null;
                 audio.Muted = !sound;
                 var script = new Sequence(ink, expedition);

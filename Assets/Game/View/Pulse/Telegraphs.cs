@@ -235,6 +235,9 @@ namespace Neon.Pulse
             if(h!=null)
             {
                 float k=Clamp01((h.At-match.Tick)/(float)Max(1,h.At-h.Warn));
+                // Reserve the entire contracting ring, even for a scaled
+                // boss on the back row. Never change the contact tick.
+                scale=Min(scale,Max(.35f,(feet.y-157)/((u.Stage==3?57:42)*1.95f+18)));
                 float r=(u.Stage==3?57:42)*scale;
                 var center=feet+Vector2.down*(r*.95f);
                 Color c=Of(h.Kind);

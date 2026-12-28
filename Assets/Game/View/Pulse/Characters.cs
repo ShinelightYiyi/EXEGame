@@ -748,6 +748,7 @@ namespace Neon.Pulse
             L(hub+V(14,1),hub+V(26,2),3,Eye);
             L(hub+V(20,1),hub+V(25,2),1.1f,White);
             for(int j=0;j<3;j++) L(hub+V(-20+4*j,-3),hub+V(-22+4*j,3),1.5f,Rim);
+            if(hitLight>.01f)L(hub+V(-20,13),hub+V(20,11),3,Alpha(White,hitLight));
         }
 
         void Mantis()
@@ -824,6 +825,7 @@ namespace Neon.Pulse
             L(head+V(-9,8),head+V(3,18),2,Rim);
             L(head+V(1,-3),head+V(16,-2),5,Black);
             L(head+V(2,-3),head+V(15,-2),2.9f,Eye);
+            if(hitLight>.01f)L(head+V(-11,9),head+V(22,-3),2.8f,Alpha(White,hitLight));
             if(CloseUp)
             {
                 D(head+V(-4,-1),2,Steel);
@@ -904,6 +906,7 @@ namespace Neon.Pulse
                 L(mask+V(3*s,5),horn,1.9f,White);
                 L(mask+V(13*s,9),mask+V(22*s,22),1.8f,awakened?Eye:Steel);
                 L(mask+V(4*s,-12),mask+V(13*s,-6),2,Silver);
+                if(hitLight>.01f)L(mask+V(2,-17),mask+V(14*s,-5),2.9f,Alpha(White,hitLight));
                 Tri(mask+V(3,-3),mask+V(11*s+3,1),mask+V(10*s+3,-4),Eye);
             }
             D(mask+V(2,9),9,Rim);D(mask+V(2,9),6,Steel);D(mask+V(2,9),3,White);

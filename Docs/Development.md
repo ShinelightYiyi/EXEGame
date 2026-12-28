@@ -19,6 +19,12 @@ Unity 6000.3.10f1，Windows x64，URP，Input System。打开 [SampleScene](../A
 - **表现**　Neon.View 消费战斗事件，Neon.Motion 采样独立时间轴。战斗盘移动时用同一投影换算落点。命中停顿只用于单人非对战场景。动画不改变命中格和伤害。退出确认后检查残留特效，跳转回放后核对持续召唤物。
 - **建议的验证顺序**　先跑 [EditMode、PlayMode](Verification.md)，再运行霓虹断层 → 构建 Windows 版本。用 `Builds/Signal/NeonRelay.exe -signalVerify` 检查默认远征，`Tools/SmokeSignal.ps1` 检查全部 Windows 路径，`Tools/ProbeRelay.ps1` 复测断线、回看和复赛。工具写入的临时产物在 Builds 与 Logs。交付压缩包用 `Tools/PackageSignal.ps1` 创建。
 
+### Windows 退出检查
+
+在含 2D Animation 13.0.4 的版本中，Windows 进程会在输入系统 Shutdown 后报告一次 `GarbageCollector disposing of ComputeBuffer`。包内的 `GpuDeformationSystem.CreateFallbackBuffer` 注册成了场景加载回调。当前工程使用自绘角色和动作时间轴，未引用 SpriteSkin 或该包的运行时类型。
+
+用同一份 Assets 做独立构建，在依赖表仅移除 `com.unity.2d.animation` 后，初始化清单不再含这项回调。对照高危线四场的结束刻、生命和伤害相同，退出警告消失。工程现在使用这份依赖表。Aseprite、PSD 导入和 Unity 的 Animation 模块仍在。将来若需要 SpriteSkin，可通过 Package Manager 加回 2D Animation，并重新核对退出日志。
+
 ## 第一版原型的历史记录
 
 以下内容仅适用于 `-classic` 和 `-relayVerify` 对应的原型与当时的构建。当前工程入口、程序集、配色、按键、验证路径和测试数量以上方说明及[最新验证](Verification.md)为准。

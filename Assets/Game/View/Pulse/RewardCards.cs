@@ -1,4 +1,5 @@
 using UnityEngine;
+using static UnityEngine.Mathf;
 using static Neon.Ink;
 using static Neon.Pulse.Pigment;
 
@@ -6,6 +7,41 @@ namespace Neon.Pulse
 {
     public sealed partial class PulseUI
     {
+        void CollectCard(Skill card,Vector2 from)
+        {
+            var take=motion.Sample(confirm);
+            float t=take.Progress;
+            if(card==null||Reduced||t<=0)return;
+            var target=new Vector2(1156,84);
+            Vector2 pos=Vector2.Lerp(from,target,t)+new Vector2(take.X,take.Y);
+            float light=Clamp01(take.Trail);
+            var color=Of(card.Category);
+            float alpha=SmoothStep(0,1,t*6)*take.Alpha;
+            if(light>0)
+            {
+                var tangent=(target-from).normalized;
+                var side=new Vector2(-tangent.y,tangent.x);
+                for(int i=-1;i<=1;i++)
+                {
+                    float length=Min((pos-from).magnitude,(i==0?180:118)*light);
+                    var tip=pos+side*(i*13);
+                    p.Line(tip-tangent*length,tip,i==0?3:1.5f,Alpha(i==0?color:Snow,light*alpha));
+                }
+            }
+            p.Group(pos,Vector2.zero,Clamp(take.Scale,.29f,1),alpha);
+            p.Disc(pos,75,Deep);
+            p.Ring(pos,73,2.5f,color);
+            p.Arc(pos,79,3,-PI*.5f,2*PI*t-PI*.5f,Snow);
+            Emblem(card,pos.x,pos.y,124);
+            p.EndGroup();
+            if(t>.69f)
+            {
+                float landing=Clamp01((t-.69f)/.31f);
+                p.Diamond(target,5*landing,Alpha(Ice,landing));
+                p.Ring(target,8+36*landing,2,Alpha(Ice,Sin(landing*PI)));
+            }
+        }
+
         static string RewardType(Skill card)=>card.Category switch
         {
             AttackKind.White=>"白刃  /  不可挡",

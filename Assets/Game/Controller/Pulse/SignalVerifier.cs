@@ -197,6 +197,7 @@ namespace Neon.Pulse
                     Debug.Log($"PULSE_ROUND {lastRound} ticks={f.Tick} A={f.A.Hp}/{f.A.Stats.Damage} B={f.B.Hp}/{f.B.Stats.Damage} win={f.Winner} drops={game.Link.DroppedInputs}");
                 }
             }
+            if(d.Page==Panel.Loot&&app.PickupProgress is >.35f and <.8f)Snap("Pickup");
             if(app.Busy)return;
             if(practice){Practice();return;}
             if(network||cpu||local){Duel();return;}

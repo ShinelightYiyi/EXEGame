@@ -32,6 +32,7 @@ namespace Neon.Pulse
         public Playfield BoardView=>field;
         public DuelSession Link=>net;
         public bool Busy=>transitioning||closing||settling;
+        internal float PickupProgress=>closing?motion.Sample(ui.ConfirmHandle).Progress:0;
         public Order PendingInput=>first;
         public bool HasFocus=>!lostFocus;
         public string Status=>d.Page!=Panel.Field?d.Page.ToString():

@@ -15,17 +15,25 @@ namespace Neon.Pulse
             var appear=motion.Sample(deal,index);
             var focus=motion.Sample(hover[index]);
             var take=chosen==index?motion.Sample(confirm):MotionFrame.Rest;
-            float a=appear.Alpha, s=appear.Scale, b=active?focus.Y:heatValue*-10;
-            if(active)s*=focus.Scale;
+            float a=appear.Alpha;
             Vector2 center=new(x+w*.5f,y+h*.5f);
-            Vector2 move=Reduced?default:new Vector2((800-center.x)*(1-appear.Progress),appear.Y+b+72*(1-appear.Progress));
+            var pose=new DealPose(center,w,h,appear,active?focus.Scale:1,active?focus.Y:heatValue*-10,Reduced);
+            float s=pose.Scale;
+            Vector2 move=pose.Move;
             if(chosen==index)
             {
                 s*=take.Scale;
-                if(!Reduced)move+=(new Vector2(1430,104)-center)*take.Progress+Vector2.up*take.Y;
-                a*=take.Alpha;
+                // The detailed face stays in place. Only its emblem flies.
+                a*=take.Alpha*(1-SmoothStep(0,1,take.Progress*3.6f));
             }
-            else if(chosen>=0)a*=1-motion.Sample(confirm).Progress;
+            else if(chosen>=0)a*=1-SmoothStep(0,1,motion.Sample(confirm).Progress*4);
+            if(!Reduced&&appear.Trail>0&&chosen<0)
+            {
+                var edge=center+move+new Vector2(-w*.5f*s+3,0);
+                float tail=Clamp01(appear.Trail);
+                p.Line(edge+Vector2.up*h*.37f*s,edge-Vector2.up*h*.46f*s,5,Alpha(Ice,tail*a));
+                p.Diamond(edge-Vector2.up*h*.46f*s,4+6*tail,Alpha(Snow,tail*a));
+            }
             p.Group(center,move,s,a);
             PanelCut(x+5,y+9,w,h,Alpha(Void,.77f),22);
             PanelCut(x,y,w,h,active?Rgb(0x24354b):Deep,22);
@@ -191,12 +199,20 @@ namespace Neon.Pulse
             float start=91+(3-n)*241;
             Header("战后选牌","区域肃清    /    +"+j.Revenue+" 信用点",
                 "生命   "+j.Life+" / "+j.Max+"       终式   "+j.Fuel+" / "+rules.ultMax);
-            Label("牌组   "+mix.Count+" / 9 张      红弧   "+mix.Red+"      白刃   "+mix.White+
-                "      起手能付   "+mix.Affordable+" 张",91,179,18,Fog,L,true);
-            Label("开场有 "+rules.startPoints+" 点     ·     普攻命中和完美格挡可攒点",1506,179,17,Dust,R);
+            if(chosen<0)
+            {
+                Label("牌组   "+mix.Count+" / 9 张      红弧   "+mix.Red+"      白刃   "+mix.White+
+                    "      起手能付   "+mix.Affordable+" 张",91,179,18,Fog,L,true);
+                Label("开场有 "+rules.startPoints+" 点     ·     普攻命中和完美格挡可攒点",1506,179,17,Dust,R);
+            }
             if(n==0)Label("已收集全部技能，可跳过领取修复。",800,462,26,Snow,C,true);
             for(int i=0;i<n;i++)RewardCard(j,i,start+i*482,mix,full);
-            if(chosen>=0 || j.Node!=Node.Spoils)return;
+            if(chosen>=0)
+            {
+                if(chosen<n)CollectCard(j.Book.Find(j.Offers[chosen]),new(start+chosen*482+226,306));
+                return;
+            }
+            if(j.Node!=Node.Spoils)return;
 
             // Keep the established add, skip and browse indices. The optional
             // swap row comes last for keyboard and controller navigation.

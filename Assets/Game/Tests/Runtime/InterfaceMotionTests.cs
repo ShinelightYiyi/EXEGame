@@ -9,6 +9,39 @@ namespace Neon.Tests
 {
     public sealed class InterfaceMotionTests
     {
+        [TestCase(90,481,455,493,3)]
+        [TestCase(91,482,451,430,3)]
+        [TestCase(91,482,451,512,3)]
+        [TestCase(90,727,687,500,2)]
+        public void StaggeredChoicesStayInsideIndependentColumns(int start,int step,int w,int h,int count)
+        {
+            var deal=MotionDefaults.Catalog().Find(c=>c.id==MotionIds.Deal);
+            Assert.IsNotNull(deal);
+            float shortest=float.MaxValue;
+            for(int ms=0;ms<=310;ms++)
+            foreach(float strength in new[]{.5f,1f,1.5f})
+            for(int active=0;active<count;active++)
+            {
+                float last=-500;
+                for(int i=0;i<count;i++)
+                {
+                    var center=new Vector2(start+step*i+w*.5f,210+h*.5f);
+                    var frame=MotionSampler.Sample(deal,ms*.001f,i,strength);
+                    var pose=new DealPose(center,w,h,frame,i==active?1.03f:1,i==active?-15:0,false);
+                    float half=w*pose.Scale*.5f,x=center.x+pose.Move.x;
+                    shortest=Mathf.Min(shortest,x-half-last);
+                    last=x+half;
+                    float top=pose.Move.y+h*(1-pose.Scale)*.5f;
+                    float bottom=pose.Move.y-h*(1-pose.Scale)*.5f;
+                    if(top< -16.01f||bottom>9.01f)Assert.Fail($"Clipped at {ms}ms / card {i}");
+                }
+            }
+            Assert.Greater(shortest,5f);
+            var still=new DealPose(Vector2.zero,w,h,MotionSampler.Sample(deal,.04f),1.03f,-10,true);
+            Assert.AreEqual(1,still.Scale);
+            Assert.AreEqual(Vector2.zero,still.Move);
+        }
+
         [UnityTest] public IEnumerator MovingPanelsKeepNestedGeometryAndHitCoordinatesTogether()
         {
             var go=new GameObject("Layer test");

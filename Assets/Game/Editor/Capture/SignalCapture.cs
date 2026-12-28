@@ -31,18 +31,19 @@ namespace Neon.Editor
                 var args = Environment.GetCommandLineArgs();
                 int fps = FrameRate(args);
                 bool sound = Array.IndexOf(args, "-signalCaptureAudio") >= 0;
+                bool expedition = Array.IndexOf(args, "-signalCaptureExpedition") >= 0;
                 var book = Resources.Load<CombatBook>("Neon/SignalBook");
                 if (!book || book.version != 2) throw new InvalidDataException("缺少第二版 SignalBook。");
                 string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds", "Previews"));
                 Directory.CreateDirectory(folder);
                 string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
                 string suffix = Guid.NewGuid().ToString("N").Substring(0, 8);
-                string audioTag = sound ? "-sfx" : "";
+                string audioTag = (sound ? "-sfx" : "") + (expedition ? "-expedition" : "");
                 string output = Path.Combine(folder, $"NeonRelay-{stamp}-{fps}fps{audioTag}-{suffix}.mp4");
                 string part = Path.Combine(folder, $".capture-{stamp}-{suffix}.partial.mp4");
                 if (File.Exists(output) || File.Exists(part)) throw new IOException("输出文件已存在。");
                 Debug.Log($"SIGNAL_CAPTURE_START {Width}x{Height} {fps}fps {SystemInfo.graphicsDeviceType} sound={sound}");
-                int frames = Capture(book, fps, part, sound);
+                int frames = Capture(book, fps, part, sound, expedition);
                 long bytes = new FileInfo(part).Length;
                 if (bytes < 65536) throw new IOException($"编码输出异常，只有 {bytes} 字节。");
                 File.Move(part, output);
@@ -85,7 +86,7 @@ namespace Neon.Editor
             });
         }
 
-        static int Capture(CombatBook book, int fps, string path, bool sound)
+        static int Capture(CombatBook book, int fps, string path, bool sound, bool expedition)
         {
             var active = RenderTexture.active;
             // Batch mode starts in an unsaved untitled scene. A preview scene is
@@ -121,12 +122,13 @@ namespace Neon.Editor
                 game.Data.Power = game.Animations.Strength = 1;
                 using var track = sound ? new SignalTrack(audio, fps) : null;
                 audio.Muted = !sound;
-                var script = new Sequence(ink);
+                var script = new Sequence(ink, expedition);
+                int limit = expedition ? 150 : MaxSeconds;
                 game.Driver = script.Drive;
                 using var encoder = OpenEncoder(path, fps, sound);
                 var area = new Rect(0, 0, Width, Height);
                 bool checkedTitle = false, checkedFight = false;
-                for (int frame = 0; frame < MaxSeconds * fps; frame++)
+                for (int frame = 0; frame < limit * fps; frame++)
                 {
                     game.Update(1f / fps);
                     // Ink.Begin uses the editor Game view, which is unrelated to this
@@ -156,7 +158,7 @@ namespace Neon.Editor
                         return frame + 1;
                     }
                 }
-                throw new TimeoutException($"未在 {MaxSeconds} 秒内完成第二战，当前 {game.Status}。");
+                throw new TimeoutException($"未在 {limit} 秒内完成演示，当前 {game.Status}。");
             }
             finally
             {
@@ -207,11 +209,13 @@ namespace Neon.Editor
             readonly Action<Vector2> setMargin;
             Panel? last;
             int previousSector = -1;
-            bool confirmed;
+            readonly bool expedition;
+            bool confirmed, upgraded, phase;
             public bool Done { get; private set; }
 
-            public Sequence(Ink ink)
+            public Sequence(Ink ink, bool expedition)
             {
+                this.expedition = expedition;
                 // Only override the temporary design surface. Changing the global
                 // Game view or screen resolution would affect the user's editor.
                 setScale = Setter<float>(ink, nameof(Ink.Scale));
@@ -237,7 +241,7 @@ namespace Neon.Editor
                     previousSector = d.Sector;
                     Debug.Log($"SIGNAL_CAPTURE_PAGE t={d.Clock:F2} page={d.Page} sector={d.Sector}");
                 }
-                if (d.Page == Panel.Presets) d.SeedInput = "7";
+                if (d.Page == Panel.Presets) d.SeedInput = expedition ? "24" : "7";
                 if (game.Busy || Done) return;
                 switch (d.Page)
                 {
@@ -249,11 +253,16 @@ namespace Neon.Editor
                         break;
                     case Panel.Briefing:
                         if (d.Age < (d.Sector == 0 ? 1.10f : .90f)) break;
-                        var pilot = new Pilot(1 + d.Sector, 2);
+                        var pilot = new Pilot((expedition ? 435 : 1) + d.Sector, 2);
                         game.TestPilot = f => pilot.Think(f, f.A);
                         game.Activate(0);
                         break;
                     case Panel.Field:
+                        if (expedition && !phase && d.Sector == 3 && d.Fight.SecondPhase(d.Fight.B))
+                        {
+                            phase = true;
+                            Debug.Log($"SIGNAL_CAPTURE_PHASE t={d.Clock:F2} tick={d.Fight.Tick} hp={d.Fight.B.Hp}");
+                        }
                         break;
                     case Panel.Recap:
                         if (d.Age < (d.Sector == 0 ? 1.35f : 1.60f)) break;
@@ -261,7 +270,7 @@ namespace Neon.Editor
                         if (trip.Fight.Winner != 0 || trip.Node != Node.Spoils || trip.Totals.Perfect < 1)
                             throw new InvalidDataException("演示缺少胜利或完美格挡。");
                         Debug.Log($"SIGNAL_CAPTURE_WIN tick={trip.Fight.Tick} perfect={trip.Totals.Perfect} finish={trip.Totals.Finishes}");
-                        if (d.Sector == 0) game.Activate(0);
+                        if (d.Sector == 0 || expedition) game.Activate(0);
                         else
                         {
                             if (!confirmed || trip.Battles != 2 || trip.Totals.Finishes < 1)
@@ -276,7 +285,26 @@ namespace Neon.Editor
                         confirmed = true;
                         break;
                     case Panel.Route:
-                        if (d.Age >= 1.60f) game.Activate(0);
+                        if (d.Age >= 1.60f) game.Activate(expedition ? 1 : 0);
+                        break;
+                    case Panel.Workshop when expedition:
+                        if (d.Age >= 1.40f) game.Activate(upgraded ? 3 : 1);
+                        break;
+                    case Panel.Library when expedition && d.Shelf == Shelf.Upgrade:
+                        if (d.Age >= 1.50f)
+                        {
+                            game.Activate(0);
+                            upgraded = true;
+                        }
+                        break;
+                    case Panel.Result when expedition:
+                        if (d.Age < 2.75f) break;
+                        var run = d.Trip;
+                        if (!phase || !confirmed || !upgraded || run.Node != Node.Complete || run.Battles != 4 ||
+                            run.Totals.Finishes < 1 || run.Totals.Perfect < 1 || run.Life <= 0)
+                            throw new InvalidDataException("远征缺少二阶段、胜利、完美格挡、工坊或终式。");
+                        Debug.Log($"SIGNAL_CAPTURE_RUN hp={run.Life} damage={run.Totals.Damage} perfect={run.Totals.Perfect} finish={run.Totals.Finishes}");
+                        Done = true;
                         break;
                     default:
                         throw new InvalidOperationException("演示意外进入 " + d.Page);

@@ -25,6 +25,28 @@ Unity 6000.3.10f1，Windows x64，URP，Input System。打开 [SampleScene](../A
 
 用同一份 Assets 做独立构建，在依赖表仅移除 `com.unity.2d.animation` 后，初始化清单不再含这项回调。对照高危线四场的结束刻、生命和伤害相同，退出警告消失。工程现在使用这份依赖表。Aseprite、PSD 导入和 Unity 的 Animation 模块仍在。将来若需要 SpriteSkin，可通过 Package Manager 加回 2D Animation，并重新核对退出日志。
 
+### 回到某个设计阶段
+
+以下为 `feature/neon-relay` 上的历史节点。工作分支保留了每个阶段的代码、配置和当时的测试。要单独比较旧版本，请在新的文件夹中检出，避免覆盖正在调的资源。
+
+| 提交 | 核对内容 |
+| --- | --- |
+| `d170d12`、`985addf` | 玩法设计、120 Hz 模拟、格挡与双槽 |
+| `7f900d5`、`4aa3684` | 时间轴、编辑技能段和敌人 |
+| `2cf9c73`、`535babc`、`19cecb2` | 房间、局间规则、复赛、邀请和连接记录 |
+| `154c14d`、`31625a8` | 按拍编排镜头，绑定远征入场和胜利 |
+| `36c4042`、`b53fb8d`、`404de8c` | 双席位结算对称、刀击动作与打击反馈调节 |
+| `4409198`、`a9e7719`、`f5d847e` | 灰格提示、变招与接刀、选牌动画 |
+| `edfd1c8`、`cc5b733` | 退出资源复核、变招批量验证工具 |
+
+在仓库根目录运行以下示例可把当前版本保留在原处，另开一个独立目录对照卡牌动画改动前的版本。目标目录需尚未存在。
+
+```powershell
+git worktree add --detach ..\RelayBeforeDeal a9e7719
+```
+
+若只有本地备份，可用 `git bundle verify` 在现有仓库中检查备份。独立恢复时使用 `git clone --branch feature/neon-relay`，后面跟 bundle 路径及新目录。Git 备份只包含受版本控制的内容，不含 Builds、Logs、Library 和个人存档。
+
 ## 第一版原型的历史记录
 
 以下内容仅适用于 `-classic` 和 `-relayVerify` 对应的原型与当时的构建。当前工程入口、程序集、配色、按键、验证路径和测试数量以上方说明及[最新验证](Verification.md)为准。

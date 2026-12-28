@@ -4,12 +4,13 @@ param(
     [switch]$Compare,
     [ValidateRange(640,3840)][int]$Width=1280,
     [ValidateRange(360,2160)][int]$Height=720,
-    [ValidateRange(30,600)][int]$TimeoutSeconds=200
+    [ValidateRange(30,600)][int]$TimeoutSeconds=200,
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Build='Signal'
 )
 $ErrorActionPreference='Stop'
 if ($Compare -and $ForceD3D11) { throw 'Use -Compare for both runs, or -ForceD3D11 for D3D11 alone.' }
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$folder=Join-Path $root 'Builds\Signal'
+$folder=Join-Path (Join-Path $root 'Builds') $Build
 $exe=Join-Path $folder 'NeonRelay.exe'
 if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Build the Windows player first. Missing $exe" }
 $logs=Join-Path $root ('Logs\Relay\Perf-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,6))

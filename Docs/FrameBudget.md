@@ -8,6 +8,9 @@
 # 项目默认图形接口
 & .\Tools\MeasureSignal.ps1
 
+# 测解压后的发行目录。-Build 取 Builds 目录下的子文件夹名
+& .\Tools\MeasureSignal.ps1 -Build SignalPreview08 -Width 1600 -Height 900
+
 # 强制 D3D11
 & .\Tools\MeasureSignal.ps1 -ForceD3D11
 
